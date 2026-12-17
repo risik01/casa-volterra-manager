@@ -1,0 +1,97 @@
+<?php
+namespace CVM;
+
+use CVM\Admin\Admin;
+use CVM\Rest\AdminApi;
+use CVM\Rest\PublicApi;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Punto di ingresso: registra hook, cron, REST e area amministrativa.
+ */
+final class Plugin {
+
+	private static bool $booted = false;
+
+	public static function boot(): void {
+		if ( self::$booted ) {
+			return;
+		}
+		self::$booted = true;
+
+		Installer::maybe_upgrade();
+
+		add_filter( 'cron_schedules', array( self::class, 'cron_schedules' ) );
+		add_action( 'init', array( self::class, 'ensure_cron' ) );
+
+		add_action( 'cvm_sync_tick', array( self::class, 'on_sync_tick' ) );
+		add_action( 'cvm_sync_now', array( self::class, 'on_sync_now' ) );
+		add_action( 'cvm_daily', array( self::class, 'on_daily' ) );
+
+		add_action( 'rest_api_init', array( AdminApi::class, 'register' ) );
+		add_action( 'rest_api_init', array( PublicApi::class, 'register' ) );
+
+		if ( Modules::enabled( 'homeassistant' ) ) {
+			HomeAssistant::init();
+		}
+		if ( Modules::enabled( 'direct' ) ) {
+			Direct\Module::init();
+		}
+		if ( Modules::enabled( 'pricing' ) ) {
+			Pricing\Module::init();
+		}
+		Updater::init();
+
+		if ( is_admin() ) {
+			Admin::init();
+		}
+	}
+
+	/**
+	 * @param array<string,array<string,mixed>> $schedules
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function cron_schedules( array $schedules ): array {
+		$schedules['cvm_every_5_min'] = array(
+			'interval' => 5 * MINUTE_IN_SECONDS,
+			'display'  => 'Casa Volterra Manager: ogni 5 minuti',
+		);
+		return $schedules;
+	}
+
+	public static function ensure_cron(): void {
+		if ( ! wp_next_scheduled( 'cvm_sync_tick' ) ) {
+			wp_schedule_event( time() + 60, 'cvm_every_5_min', 'cvm_sync_tick' );
+		}
+		if ( ! wp_next_scheduled( 'cvm_daily' ) ) {
+			$tz   = wp_timezone();
+			$next = new \DateTimeImmutable( 'tomorrow 07:00', $tz );
+			wp_schedule_event( $next->getTimestamp(), 'daily', 'cvm_daily' );
+		}
+	}
+
+	public static function on_sync_tick(): void {
+		set_transient( 'cvm_cron_seen', 1, HOUR_IN_SECONDS );
+		do_action( 'cvm_tick' );
+		$minutes = max( 5, (int) Settings::get( 'beds24.sync_minutes', 10 ) );
+		$state   = Sync::state();
+		$last    = (int) ( $state['last_run_ts'] ?? 0 );
+		if ( time() - $last < ( $minutes * MINUTE_IN_SECONDS ) - 30 ) {
+			return;
+		}
+		Sync::run( 'cron' );
+	}
+
+	public static function on_sync_now(): void {
+		Sync::run( 'webhook' );
+	}
+
+	public static function on_daily(): void {
+		Log::prune( (int) Settings::get( 'general.log_retention_days', 30 ) );
+		if ( Modules::enabled( 'homeassistant' ) ) {
+			HomeAssistant::send_daily_events();
+		}
+		do_action( 'cvm_daily_tasks' );
+	}
+}

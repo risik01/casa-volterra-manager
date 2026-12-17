@@ -1,0 +1,98 @@
+<?php
+namespace CVM;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Registro dei moduli. Ogni modulo si accende e si spegne da Casa Volterra → Moduli;
+ * il nucleo (calendario, prenotazioni, impostazioni, aggiornamenti) è sempre attivo.
+ */
+final class Modules {
+
+	/**
+	 * @return array<string,array{name:string,description:string,core?:bool,default?:bool,planned?:string,requires?:string[]}>
+	 */
+	public static function all(): array {
+		return array(
+			'core'          => array(
+				'name'        => 'Calendario e prenotazioni',
+				'description' => 'Calendario, elenco prenotazioni, cruscotto, registro attività, aggiornamenti da GitHub.',
+				'core'        => true,
+			),
+			'beds24'        => array(
+				'name'        => 'Collegamento Beds24',
+				'description' => 'Prenotazioni, prezzi, blocchi e messaggi da e verso Airbnb, Booking.com e Vrbo. Con verifica guidata del collegamento.',
+				'default'     => true,
+			),
+			'ical'          => array(
+				'name'        => 'Calendari iCal',
+				'description' => 'Calendari dei portali in ingresso (riserva) e feed iCal in uscita.',
+				'default'     => true,
+			),
+			'smoobu'        => array(
+				'name'        => 'Import da Smoobu',
+				'description' => 'Porta qui lo storico delle prenotazioni prima di disdire Smoobu.',
+				'default'     => true,
+			),
+			'homeassistant' => array(
+				'name'        => 'Home Assistant',
+				'description' => 'Stato della casa via API con token e notifiche via webhook.',
+				'default'     => true,
+			),
+			'direct'        => array(
+				'name'        => 'Prenotazione diretta',
+				'description' => 'Motore di prenotazione sul sito con pagamento Stripe, acconto e saldo automatico, cauzione, shortcode, blocco e iframe.',
+				'default'     => true,
+			),
+			'checkin'       => array(
+				'name'        => 'Check-in online e riconoscimento',
+				'description' => 'Dati e documenti degli ospiti, riconoscimento de visu, guida personalizzata.',
+				'planned'     => 'Fase 3',
+			),
+			'compliance'    => array(
+				'name'        => 'Adempimenti',
+				'description' => 'Alloggiati Web, imposta di soggiorno, statistiche Motourist.',
+				'planned'     => 'Fasi 3 e 7',
+			),
+			'messages'      => array(
+				'name'        => 'Messaggi e automazioni',
+				'description' => 'Casella unica dei portali, modelli e invii automatici.',
+				'planned'     => 'Fase 4',
+			),
+			'pricing'       => array(
+				'name'        => 'Prezzi: dinamici, per portale, radar eventi',
+				'description' => 'Motore prezzi con stagioni, giorni, eventi, ritmo, anticipo e buchi; un prezzo diverso per ogni portale; radar eventi con IA che impara dopo ogni evento.',
+				'default'     => true,
+			),
+		);
+	}
+
+	public static function enabled( string $id ): bool {
+		$all = self::all();
+		if ( ! isset( $all[ $id ] ) ) {
+			return false;
+		}
+		if ( ! empty( $all[ $id ]['core'] ) ) {
+			return true;
+		}
+		if ( ! empty( $all[ $id ]['planned'] ) ) {
+			return false;
+		}
+		return (bool) Settings::get( "modules.{$id}", $all[ $id ]['default'] ?? true );
+	}
+
+	/**
+	 * Moduli che si possono accendere e spegnere.
+	 *
+	 * @return string[]
+	 */
+	public static function toggleable(): array {
+		$out = array();
+		foreach ( self::all() as $id => $m ) {
+			if ( empty( $m['core'] ) && empty( $m['planned'] ) ) {
+				$out[] = $id;
+			}
+		}
+		return $out;
+	}
+}

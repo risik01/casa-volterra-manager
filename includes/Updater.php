@@ -1,0 +1,154 @@
+<?php
+namespace CVM;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Aggiornamenti dalle release di GitHub, senza caricare zip a mano.
+ *
+ * L'intestazione "Update URI: https://github.com/..." fa sì che WordPress chieda
+ * gli aggiornamenti al filtro update_plugins_github.com invece che a wordpress.org.
+ * Se la release ha un allegato .zip si usa quello, altrimenti l'archivio del tag;
+ * in entrambi i casi la cartella viene rinominata in casa-volterra-manager.
+ */
+final class Updater {
+
+	private const CACHE = 'cvm_update_release';
+
+	public static function init(): void {
+		add_filter( 'update_plugins_github.com', array( self::class, 'check' ), 10, 4 );
+		add_filter( 'upgrader_source_selection', array( self::class, 'fix_folder' ), 10, 4 );
+		add_filter( 'plugins_api', array( self::class, 'info' ), 20, 3 );
+	}
+
+	public static function enabled(): bool {
+		return (bool) Settings::get( 'general.updater_enabled', true ) && '' !== self::repo();
+	}
+
+	public static function repo(): string {
+		$repo = trim( (string) Settings::get( 'general.updater_repo', '' ), " /\t\n" );
+		return preg_match( '#^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$#', $repo ) ? $repo : '';
+	}
+
+	/**
+	 * @return array{version:string,url:string,package:string,notes:string,published:string}|null
+	 */
+	public static function latest( bool $force = false ): ?array {
+		if ( ! self::enabled() ) {
+			return null;
+		}
+		$cached = get_site_transient( self::CACHE );
+		if ( ! $force && is_array( $cached ) && ( $cached['repo'] ?? '' ) === self::repo() ) {
+			return $cached['release'];
+		}
+		$r = wp_remote_get(
+			'https://api.github.com/repos/' . self::repo() . '/releases/latest',
+			array(
+				'timeout' => 10,
+				'headers' => array(
+					'Accept'     => 'application/vnd.github+json',
+					'User-Agent' => 'CasaVolterraManager/' . CVM_VERSION,
+				),
+			)
+		);
+		$release = null;
+		if ( ! is_wp_error( $r ) && 200 === (int) wp_remote_retrieve_response_code( $r ) ) {
+			$json = json_decode( (string) wp_remote_retrieve_body( $r ), true );
+			if ( is_array( $json ) && ! empty( $json['tag_name'] ) ) {
+				$package = (string) ( $json['zipball_url'] ?? '' );
+				foreach ( (array) ( $json['assets'] ?? array() ) as $asset ) {
+					if ( isset( $asset['name'], $asset['browser_download_url'] ) && str_ends_with( strtolower( (string) $asset['name'] ), '.zip' ) ) {
+						$package = (string) $asset['browser_download_url'];
+						break;
+					}
+				}
+				$release = array(
+					'version'   => ltrim( (string) $json['tag_name'], 'vV' ),
+					'url'       => (string) ( $json['html_url'] ?? '' ),
+					'package'   => $package,
+					'notes'     => (string) ( $json['body'] ?? '' ),
+					'published' => (string) ( $json['published_at'] ?? '' ),
+				);
+			}
+		}
+		set_site_transient(
+			self::CACHE,
+			array(
+				'repo'    => self::repo(),
+				'release' => $release,
+			),
+			$release ? 6 * HOUR_IN_SECONDS : HOUR_IN_SECONDS
+		);
+		return $release;
+	}
+
+	/**
+	 * @param array|false $update
+	 * @param array       $plugin_data
+	 * @return array|false
+	 */
+	public static function check( $update, $plugin_data, $plugin_file, $locales ) {
+		if ( plugin_basename( CVM_FILE ) !== $plugin_file ) {
+			return $update;
+		}
+		$rel = self::latest();
+		if ( ! $rel || '' === $rel['package'] ) {
+			return $update;
+		}
+		return array(
+			'slug'         => CVM_SLUG,
+			'version'      => $rel['version'],
+			'url'          => $rel['url'],
+			'package'      => $rel['package'],
+			'requires_php' => '8.1',
+		);
+	}
+
+	/**
+	 * @param string|\WP_Error $source
+	 * @return string|\WP_Error
+	 */
+	public static function fix_folder( $source, $remote_source, $upgrader, $hook_extra ) {
+		if ( is_wp_error( $source ) || ( $hook_extra['plugin'] ?? '' ) !== plugin_basename( CVM_FILE ) ) {
+			return $source;
+		}
+		global $wp_filesystem;
+		$wanted = trailingslashit( $remote_source ) . CVM_SLUG . '/';
+		if ( trailingslashit( $source ) === $wanted ) {
+			return $source;
+		}
+		if ( $wp_filesystem && $wp_filesystem->move( untrailingslashit( $source ), untrailingslashit( $wanted ), true ) ) {
+			return $wanted;
+		}
+		return new \WP_Error( 'cvm_update_folder', 'Impossibile rinominare la cartella del pacchetto di aggiornamento.' );
+	}
+
+	/**
+	 * Scheda "Visualizza dettagli" nella pagina Plugin.
+	 *
+	 * @param false|object|array $result
+	 * @return false|object|array
+	 */
+	public static function info( $result, $action, $args ) {
+		if ( 'plugin_information' !== $action || ! isset( $args->slug ) || CVM_SLUG !== $args->slug ) {
+			return $result;
+		}
+		$rel = self::latest();
+		if ( ! $rel ) {
+			return $result;
+		}
+		return (object) array(
+			'name'          => 'Casa Volterra Manager',
+			'slug'          => CVM_SLUG,
+			'version'       => $rel['version'],
+			'author'        => 'Riccardo',
+			'homepage'      => $rel['url'],
+			'download_link' => $rel['package'],
+			'requires_php'  => '8.1',
+			'last_updated'  => $rel['published'],
+			'sections'      => array(
+				'changelog' => wpautop( esc_html( $rel['notes'] ) ),
+			),
+		);
+	}
+}

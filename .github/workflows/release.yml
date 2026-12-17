@@ -1,0 +1,39 @@
+# Quando pubblichi un tag "v0.1.1", GitHub crea la release con lo zip pronto.
+# Il plugin installato vede la release e propone l'aggiornamento in Bacheca.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Controlla che la versione del tag sia quella del plugin
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          HEAD_VERSION=$(grep -m1 -E "^\s*\*\s*Version:" casa-volterra-manager.php | sed -E 's/.*Version:\s*//')
+          CONST_VERSION=$(grep -m1 "CVM_VERSION'" casa-volterra-manager.php | sed -E "s/.*'([0-9.]+)'.*/\1/")
+          echo "tag=$TAG header=$HEAD_VERSION const=$CONST_VERSION"
+          test "$TAG" = "$HEAD_VERSION" && test "$TAG" = "$CONST_VERSION"
+
+      - name: Controllo sintassi PHP
+        run: find . -name "*.php" -not -path "./tests/*" -print0 | xargs -0 -n1 php -l
+
+      - name: Test JavaScript
+        run: node tests/calendar-layout.test.js
+
+      - name: Crea lo zip
+        run: bash build.sh
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/casa-volterra-manager.zip
+          generate_release_notes: true

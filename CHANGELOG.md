@@ -1,0 +1,36 @@
+# Changelog
+
+## 0.3.0 — prezzi dinamici, prezzi per portale, radar eventi
+
+- **Nuovo modulo Prezzi** con la pagina *Prezzi* (Proposte, Regole, Portali, Eventi e radar).
+- **Prezzi dinamici**: base di stagione × giorno della settimana × evento × ritmo di prenotazione × anticipo × notti isolate × mercato, sempre tra minimo e massimo (tetto più alto nei giorni di evento), con passo massimo di variazione, arrotondamento che non scavalca i limiti e minimo assoluto. Ogni notte ha i suoi motivi in chiaro.
+- Modalità *Propone* (applichi tu, anche solo i giorni scelti), *Automatico* (con email di riepilogo facoltativa) e *Spento*. Ricalcolo ogni notte e dopo ogni prenotazione.
+- Stagioni anche a cavallo dell'anno; festività italiane con la notte prima e Pasqua calcolata; notti isolate con sconto e soggiorno minimo pari al buco.
+- **Un prezzo per ogni portale**: ricarico %, copertura della commissione, ritocco fisso, minimo e massimo per Airbnb, Booking.com, Vrbo ed Expedia, inviati a Beds24 nei prezzi giornalieri dedicati insieme al prezzo base. Riallineamento automatico quando cambiano le regole; controllo "Prezzi dei portali" nella verifica Beds24.
+- **Blocco dei prezzi**: i prezzi messi a mano dal calendario restano bloccati (🔒) finché non li sblocchi; nel calendario si vedono i prezzi che vanno ai portali e quali giorni hanno una proposta.
+- **Eventi e radar con Claude**: eventi a mano o trovati sul web da Claude (chiave Anthropic cifrata), da approvare o approvati da soli se sicuri, con fonte, affidabilità, storia, aggiornamento delle date, tetto di scansioni e consumo del mese.
+- **Apprendimento**: misura dell'effetto vero di ogni evento passato (ricavo per notte contro le settimane intorno), stima corretta e riproposta l'anno dopo per gli eventi ricorrenti; categorie che imparano dagli eventi misurati.
+- *Collegamenti → Canali* ora tiene solo etichette, colori e commissioni: i ricarichi stanno in *Prezzi → Portali*.
+- Widget di prenotazione: la lingua di default segue il browser dell'ospite.
+
+## 0.2.0 — fase M2 (prenotazione diretta) e moduli
+
+- **Un plugin a moduli**: nuova pagina *Moduli* per accendere e spegnere Beds24, iCal, Smoobu, Home Assistant e Prenotazione diretta; i moduli delle fasi future sono già elencati.
+- **Verifica Beds24**: controllo guidato di permessi, camera, prenotazioni, dati ospiti, importi, portali riconosciuti, prezzi, scrittura prezzi, blocco di prova, messaggi, webhook, crediti API e sincronizzazione.
+- **Prenotazione diretta con Stripe**: disponibilità e prezzi da Beds24 con sconto diretto, regole di soggiorno (minimo, massimo, anticipo, giorni di arrivo e partenza), sconti settimana e mese, codici sconto, pulizie, ospiti in più, animali, servizi extra.
+- Pagamento su Stripe Checkout, date bloccate in Beds24 durante il pagamento, conferma da webhook firmato o al ritorno dell'ospite, liberazione automatica delle date non pagate.
+- Acconto e saldo automatico sulla carta salvata con nuovi tentativi ed email con link di pagamento; cauzione con pre-autorizzazione; rimborsi e cancellazioni (anche dall'ospite, secondo le tue regole).
+- Pagina *La tua prenotazione* per l'ospite; email in italiano e inglese con testi modificabili; avvisi a te.
+- Shortcode `[cvm_booking]`, `[cvm_calendar]`, `[cvm_search]`, `[cvm_booking_manage]`, blocco Gutenberg e iframe per altri siti con altezza automatica.
+- Aspetto personalizzabile (colori, angoli, carattere, disposizione, tema chiaro/scuro, CSS) con anteprima; tutti i testi in italiano e inglese modificabili.
+- Calendario: stato "In pagamento" per le prenotazioni dal sito; nella scheda della prenotazione pagamenti, rimborsi, saldo, cauzione e cancellazione.
+
+## 0.1.0 — fase M1 (fondamenta)
+
+- Calendario prenotazioni (mese e agenda) con colori per canale, prezzi e soggiorno minimo per giorno, pannello dettagli, blocco date e prezzi da selezione.
+- Connettore Beds24 API v2: codice invito, rinnovo token, prenotazioni, prezzi, blocchi. Modalità simulazione attiva finché non si collega l'account.
+- Calendari iCal in ingresso (riserva) e feed iCal in uscita senza dati personali.
+- Import dello storico da Smoobu con firma HMAC.
+- API per Home Assistant (stato con token, webhook in uscita, pacchetto YAML).
+- Cruscotto, elenco prenotazioni con esportazione CSV, Collegamenti, Impostazioni, Strumenti con registro attività.
+- Credenziali cifrate, ruolo "Casa Volterra · Staff", aggiornamenti dalle release GitHub.
