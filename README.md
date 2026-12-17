@@ -152,8 +152,10 @@ L'intestazione `Update URI` punta a `github.com/risik01/casa-volterra-manager`. 
 Per pubblicare una versione:
 
 1. Aggiorna la versione in `casa-volterra-manager.php` (intestazione `Version` e costante `CVM_VERSION`) e in `CHANGELOG.md`.
-2. `git tag v0.3.0 && git push --tags`.
-3. La GitHub Action `release.yml` controlla la sintassi, esegue i test JavaScript, crea `casa-volterra-manager.zip` e lo allega alla release.
+2. Fai il push su `main`. La GitHub Action `release.yml` vede la versione nuova, controlla la sintassi, esegue i test JavaScript, crea `casa-volterra-manager.zip` e pubblica la release `vX.Y.Z` con lo zip allegato. Funziona anche con un tag `vX.Y.Z` o a mano da *Actions → Release → Run workflow*.
+
+Lo zip dell'ultima versione si scarica sempre da:
+`https://github.com/risik01/casa-volterra-manager/releases/latest/download/casa-volterra-manager.zip`
 
 ## Test
 

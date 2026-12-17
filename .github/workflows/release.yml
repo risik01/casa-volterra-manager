@@ -1,39 +1,78 @@
-# Quando pubblichi un tag "v0.1.1", GitHub crea la release con lo zip pronto.
+# Crea la release con lo zip pronto da caricare su WordPress.
+# Parte da sola quando su main cambia la versione del plugin (o con un tag "v0.3.1"),
+# oppure a mano da Actions → Release → Run workflow.
 # Il plugin installato vede la release e propone l'aggiornamento in Bacheca.
 name: Release
 
 on:
   push:
+    branches: [main]
+    paths:
+      - casa-volterra-manager.php
+      - .github/workflows/release.yml
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Controlla che la versione del tag sia quella del plugin
+      - name: Leggi la versione
+        id: v
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          HEAD_VERSION=$(grep -m1 -E "^\s*\*\s*Version:" casa-volterra-manager.php | sed -E 's/.*Version:\s*//')
+          HEAD_VERSION=$(grep -m1 -E "^\s*\*\s*Version:" casa-volterra-manager.php | sed -E 's/.*Version:\s*//' | tr -d '[:space:]')
           CONST_VERSION=$(grep -m1 "CVM_VERSION'" casa-volterra-manager.php | sed -E "s/.*'([0-9.]+)'.*/\1/")
-          echo "tag=$TAG header=$HEAD_VERSION const=$CONST_VERSION"
-          test "$TAG" = "$HEAD_VERSION" && test "$TAG" = "$CONST_VERSION"
+          echo "header=$HEAD_VERSION const=$CONST_VERSION"
+          test "$HEAD_VERSION" = "$CONST_VERSION"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            test "${GITHUB_REF_NAME#v}" = "$HEAD_VERSION"
+          fi
+          echo "version=$HEAD_VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$HEAD_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Esiste già la release?
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.v.outputs.tag }}" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "La release ${{ steps.v.outputs.tag }} esiste già: niente da fare."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Controllo sintassi PHP
+        if: steps.exists.outputs.skip != 'true'
         run: find . -name "*.php" -not -path "./tests/*" -print0 | xargs -0 -n1 php -l
 
       - name: Test JavaScript
+        if: steps.exists.outputs.skip != 'true'
         run: node tests/calendar-layout.test.js
 
       - name: Crea lo zip
+        if: steps.exists.outputs.skip != 'true'
         run: bash build.sh
 
-      - uses: softprops/action-gh-release@v2
+      - name: Pubblica la release
+        if: steps.exists.outputs.skip != 'true'
+        uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.v.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Casa Volterra Manager ${{ steps.v.outputs.version }}
           files: dist/casa-volterra-manager.zip
           generate_release_notes: true
+          make_latest: true
