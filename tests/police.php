@@ -259,6 +259,19 @@ add_filter( 'cvm_motourist_transport', static fn() => static function ( string $
 	if ( str_contains( $body, '<ImpostaSoggiorno ' ) ) {
 		return $w( '<Regolamento Comune="409050039"><Regola><CodiceImpostaSoggiorno>MN</CodiceImpostaSoggiorno><Valore>12</Valore><Label>Minorenne</Label></Regola></Regolamento>' );
 	}
+	if ( 'RichiestaPresenze' === $act ) {
+		return $w( '<RispostaPresenze><Totale Arrivi="7" Partenze="7" Presenze="20"/></RispostaPresenze>' );
+	}
+	if ( str_contains( $body, '<Eventi ' ) ) {
+		return $w( '<Eventi><Evento Tipo="MovimentoNullo" Anno="2026" Mese="02" DataDichiarazione="2026-08-01"/></Eventi>' );
+	}
+	if ( str_contains( $act, 'Evento' ) ) {
+		$m  = $x->getElementsByTagName( 'Evento' )->item( 0 )->getAttribute( 'Mese' );
+		$on = isset( $GLOBALS['portal']['ev'][ $m ] );
+		[ $st, $co ] = 'InserimentoEvento' === $act ? ( $on ? array( 'duplicato', '401v' ) : array( 'ok', '' ) ) : ( $on ? array( 'ok', '' ) : array( 'non_trovato', '401w' ) );
+		$GLOBALS['portal']['ev'][ $m ] = 'non_trovato' === $st ? null : 1;
+		return $w( "<Risposta{$act}><Evento Mese=\"{$m}\" Stato=\"{$st}\"/></Risposta{$act}>" . ( $co ? "<Errors><Error Type=\"x\" Code=\"{$co}\"/></Errors>" : '' ) );
+	}
 	if ( 'RequestSegments' === $act ) {
 		return $w( $GLOBALS['portal']['have'] ? implode( '', array_map( static fn( $i ) => "<Ospite Id=\"{$i}\"/>", $GLOBALS['portal']['have'] ) ) : '<Errors><Error Type="No results" Code="902" ShortText="No results"/></Errors>' );
 	}
@@ -318,6 +331,14 @@ check( array( 200 ) === array_values( array_unique( array_column( $out, 0 ) ) ),
 check( empty( $GLOBALS['portal']['invalid'] ), 'prove conformi allo schema ufficiale', $GLOBALS['portal']['invalid'] ?? null );
 check( 1 === substr_count( $out['I03'][2], '<OspiteSingolo>' ) && 4 === substr_count( $out['I03'][2], 'TipoAlloggiato="19"' ) && 6 === substr_count( $out['I04'][2], '<OspiteSingolo>' ) && 2 === substr_count( $out['G01'][2], 'IdCamera="3"' ) && 1 === substr_count( $out['G01'][2], '<Gruppo ' ), 'composizione dei messaggi di prova' );
 check( 7 === count( $GLOBALS['portal']['have'] ) && ! in_array( 'VECCHIA-1', $GLOBALS['portal']['have'], true ), 'prova finale: archivio pulito e ricostruito' );
+$GLOBALS['portal']['ev'] = array();
+$out = array();
+foreach ( array_keys( CVM\Motourist\Certification::EXTRA ) as $k ) {
+	$r         = $prova( $k );
+	$out[ $k ] = array( $r->get_status(), $r->get_data()['message'] ?? '', $GLOBALS['portal']['body'] );
+}
+check( array( 200 ) === array_values( array_unique( array_column( $out, 0 ) ) ) && empty( $GLOBALS['portal']['invalid'] ), 'prove di tassa, presenze e mesi', array( array_column( $out, 1 ), $GLOBALS['portal']['invalid'] ?? null ) );
+check( str_contains( $out['M01'][2], '<ValoreImpostaUnitaria>2.50</ValoreImpostaUnitaria><NottiImponibili>3<' ) && str_contains( $out['M01'][2], '<ImpostaDiSoggiorno><CodiceImpostaSoggiorno>MN</CodiceImpostaSoggiorno></ImpostaDiSoggiorno>' ) && 2 === substr_count( $out['M07'][2], '>TFG<' ), 'blocco della tassa scritto bene' );
 Settings::update( array( 'motourist' => array( 'structure' => 'PIS&1' ) ) );
 delete_option( 'cvm_motourist_cert' );
 

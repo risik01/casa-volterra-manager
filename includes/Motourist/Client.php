@@ -74,6 +74,42 @@ final class Client {
 		return $out;
 	}
 
+	/**
+	 * Mese intero senza ospiti o chiuso: InserimentoEvento, AggiornamentoEvento, EliminazioneEvento.
+	 *
+	 * @return array{state:string,errors:array<string,string>}
+	 */
+	public function month( string $action, int $year, int $month, string $type = '' ): array {
+		$d = $this->call( $action, '<Evento' . ( $type ? ' Tipo="' . $type . '"' : '' ) . sprintf( ' Anno="%d" Mese="%02d"/>', $year, $month ) );
+		$e = $d->xpath( '//Evento[@Stato]' ) ?: array();
+		return array( 'state' => $e ? (string) $e[0]['Stato'] : '', 'errors' => self::errors( $d ) );
+	}
+
+	/** Mesi dichiarati in un anno: mese => tipo e data. @return array<string,string> */
+	public function months( int $year ): array {
+		$d = $this->call( 'RequestSegments', self::search( '<Eventi Anno="' . $year . '"/>' ) );
+		$e = self::errors( $d );
+		if ( $e && ! isset( $e['902'] ) ) {
+			throw new \RuntimeException( 'Motourist: ' . implode( ' · ', $e ) );
+		}
+		$out = array();
+		foreach ( $d->xpath( '//Evento' ) ?: array() as $v ) {
+			$out[ (string) $v['Mese'] ] = $v['Tipo'] . ' ' . $v['DataDichiarazione'];
+		}
+		return $out;
+	}
+
+	/** Arrivi, partenze e presenze contati dal Comune, al massimo 31 giorni. @return array{arrivals:int,departures:int,nights:int} */
+	public function presences( string $from, string $to ): array {
+		$d = $this->call( 'RichiestaPresenze', '', ' DataInizio="' . $from . '" DataFine="' . $to . '"' );
+		$e = self::errors( $d );
+		$t = $d->xpath( '//Totale' ) ?: array();
+		if ( $e || ! $t ) {
+			throw new \RuntimeException( 'Motourist: ' . ( $e ? implode( ' · ', $e ) : 'presenze non ricevute.' ) );
+		}
+		return array( 'arrivals' => (int) $t[0]['Arrivi'], 'departures' => (int) $t[0]['Partenze'], 'nights' => (int) $t[0]['Presenze'] );
+	}
+
 	/** Identificativi già presenti sul portale tra due date. @return string[] */
 	public function ids( string $from, string $to ): array {
 		$d = $this->call( 'RequestSegments', self::search( '<DateRange Start="' . $from . '" End="' . $to . '"/>' ) );

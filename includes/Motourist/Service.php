@@ -90,7 +90,12 @@ final class Service {
 				. $place( 'Provenienza', $from, 'residence', 'residenza', $src )
 				. $place( 'Nascita', $g, 'birth', 'nascita', $i )
 				. '<Cittadinanza Stato="' . $find( $g, 'citizenship', true, 'Stato di cittadinanza', $i ) . '"/>';
-			if ( $on ) {
+			if ( isset( $g['tax'] ) ) { // Importo, notti ed esenzione decisi a mano.
+				$tx = (array) $g['tax'];
+				$x .= '<ImpostaDiSoggiorno>' . ( ! empty( $tx['code'] ) ? '<CodiceImpostaSoggiorno>' . esc_html( (string) $tx['code'] ) . '</CodiceImpostaSoggiorno>' : '' )
+					. ( isset( $tx['rate'] ) ? '<ValoreImpostaUnitaria>' . number_format( (float) $tx['rate'], 2, '.', '' ) . '</ValoreImpostaUnitaria>' : '' )
+					. ( isset( $tx['nights'] ) ? '<NottiImponibili>' . (int) $tx['nights'] . '</NottiImponibili>' : '' ) . '</ImpostaDiSoggiorno>';
+			} elseif ( $on ) {
 				$why = Tax::reason( $g, (string) $b['arrival'] );
 				if ( '' !== $why ) {
 					$code = trim( (string) Settings::get( 'motourist.code_' . ( isset( Tax::LABELS[ $why ] ) ? $why : 'other' ), '' ) );
