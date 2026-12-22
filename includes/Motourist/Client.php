@@ -9,6 +9,8 @@ defined( 'ABSPATH' ) || exit;
 /** Web service di Motourist/Unicom (statistiche e imposta di soggiorno), protocollo 1.0. Trasporto sostituibile con "cvm_motourist_transport". */
 final class Client {
 
+	private const PMS_URL = 'https://ws.unicom.uno/MTO_PmsRQ.php';
+
 	public static function configured(): bool {
 		return '' !== (string) Settings::get( 'motourist.url', '' ) && '' !== (string) Settings::get( 'motourist.channel', '' ) && '' !== (string) Settings::get( 'motourist.structure', '' ) && Secrets::has( 'motourist_channel' ) && Secrets::has( 'motourist_structure' );
 	}
@@ -16,8 +18,9 @@ final class Client {
 	public static function wrap( string $action, string $attrs, string $inner ): string {
 		$x   = static fn( string $v ): string => htmlspecialchars( $v, ENT_XML1 | ENT_QUOTES, 'UTF-8' );
 		$id  = (string) Settings::get( 'motourist.structure', '' );
+		$ex  = (string) Settings::get( 'motourist.exercise', '' ) ?: $id;
 		$src = static fn( string $t, string $i, string $p ): string => '<Source><RequestorID Type="' . $t . '" ID="' . $x( $i ) . '" MessagePassword="' . $x( $p ) . '"/></Source>';
-		return '<?xml version="1.0" encoding="UTF-8"?><MTO_SchedineRQ Version="1.0" PrimaryLangID="it"><POS>' . $src( '4', (string) Settings::get( 'motourist.channel', '' ), Secrets::get( 'motourist_channel' ) ) . $src( '10', $id, Secrets::get( 'motourist_structure' ) ) . '</POS><' . $action . ' CodiceEsercizio="' . $x( $id ) . '"' . $attrs . '>' . $inner . '</' . $action . '></MTO_SchedineRQ>';
+		return '<?xml version="1.0" encoding="UTF-8"?><MTO_SchedineRQ Version="1.0" PrimaryLangID="it"><POS>' . $src( '4', (string) Settings::get( 'motourist.channel', '' ), Secrets::get( 'motourist_channel' ) ) . $src( '10', $id, Secrets::get( 'motourist_structure' ) ) . '</POS><' . $action . ' CodiceEsercizio="' . $x( $ex ) . '"' . $attrs . '>' . $inner . '</' . $action . '></MTO_SchedineRQ>';
 	}
 
 	public function call( string $action, string $inner, string $attrs = '' ): \SimpleXMLElement {
@@ -70,6 +73,37 @@ final class Client {
 		$out = array();
 		foreach ( $d->xpath( '//Regola' ) ?: array() as $r ) {
 			$out[ (string) $r->CodiceImpostaSoggiorno ] = html_entity_decode( trim( $r->Label . ' ' . $r->Valore ), ENT_QUOTES, 'UTF-8' );
+		}
+		return $out;
+	}
+
+	/**
+	 * Strutture che su Motourist hanno scelto questo gestionale, con i loro codici. Basta il canale vero.
+	 *
+	 * @return array<int,array{id:string,password:string,exercise:string,active:bool}>
+	 */
+	public function structures(): array {
+		$x    = static fn( string $v ): string => htmlspecialchars( $v, ENT_XML1 | ENT_QUOTES, 'UTF-8' );
+		$body = '<?xml version="1.0" encoding="UTF-8"?><MTO_PmsRQ><POS><Source><RequestorID Type="4" ID="' . $x( (string) Settings::get( 'motourist.channel', '' ) ) . '" MessagePassword="' . $x( Secrets::get( 'motourist_channel' ) ) . '"/></Source></POS><RequestSegments><RequestSegment><SearchCriteria><Criterion></Criterion></SearchCriteria></RequestSegment></RequestSegments></MTO_PmsRQ>';
+		$send = apply_filters( 'cvm_motourist_transport', array( self::class, 'wp_transport' ) );
+		[ $status, $text ] = $send( self::PMS_URL, $body );
+		$prev = libxml_use_internal_errors( true );
+		$doc  = str_contains( $text, '<!DOCTYPE' ) ? false : simplexml_load_string( $text, \SimpleXMLElement::class, LIBXML_NONET );
+		libxml_clear_errors();
+		libxml_use_internal_errors( $prev );
+		if ( ! $doc || 'MTO_PmsRS' !== $doc->getName() ) {
+			throw new \RuntimeException( "Unicom non risponde come previsto (HTTP {$status})." );
+		}
+		$e = self::errors( $doc );
+		if ( isset( $e['902'] ) ) {
+			return array();
+		}
+		if ( $e ) {
+			throw new \RuntimeException( isset( $e['168'] ) ? 'Codice o password del canale non validi.' : 'Unicom: ' . implode( ' · ', $e ) );
+		}
+		$out = array();
+		foreach ( $doc->xpath( '//RequestorID[@Type="10"]' ) ?: array() as $r ) {
+			$out[] = array( 'id' => (string) $r['ID'], 'password' => (string) $r['MessagePassword'], 'exercise' => (string) $r['CodiceEsercizio'], 'active' => '1' === (string) $r['Status'] );
 		}
 		return $out;
 	}

@@ -12,6 +12,7 @@
 		var box = b.closest('[data-police-booking]'), res = box.querySelector('.cvm-result'), body = { 'do': b.dataset.police, booking: Number(box.dataset.policeBooking) };
 		b.disabled = true; say(res, 'Un momento…');
 		var stop = function (x) { b.disabled = false; say(res, x.message || 'Non riuscito, riprova.', true); };
+		box.querySelectorAll('[data-send]').forEach(function (f) { body[f.dataset.send] = f.value; });
 		if (body['do'] === 'fix') { body.fix = {}; box.querySelectorAll('[data-fix]').forEach(function (f) { body.fix[f.dataset.fix] = f.value; }); }
 		if (body['do'] === 'receipts') {
 			var got = 0;

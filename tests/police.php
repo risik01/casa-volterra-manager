@@ -246,8 +246,11 @@ $xsd = '/tmp/ricestat/repo/webci.xsd';
 add_filter( 'cvm_motourist_transport', static fn() => static function ( string $url, string $body ) use ( $xsd ): array {
 	$x = new DOMDocument();
 	$x->loadXML( $body );
-	if ( is_file( $xsd ) && ! @$x->schemaValidate( $xsd ) ) {
+	if ( is_file( $xsd ) && 'MTO_PmsRQ' !== $x->documentElement->nodeName && ! @$x->schemaValidate( $xsd ) ) {
 		$GLOBALS['portal']['invalid'][] = libxml_get_last_error() ? libxml_get_last_error()->message : $body;
+	}
+	if ( 'MTO_PmsRQ' === $x->documentElement->nodeName ) {
+		return array( 200, '<MTO_PmsRS Version="1.0" PrimaryLangID="it">' . ( $GLOBALS['portal']['pms'] ?? '<Errors><Error Type="No results" Code="902" ShortText="No results"/></Errors>' ) . '</MTO_PmsRS>' );
 	}
 	$act = $x->documentElement->lastChild->nodeName;
 	$GLOBALS['portal']['log'][]  = $act;
@@ -341,6 +344,13 @@ check( array( 200 ) === array_values( array_unique( array_column( $out, 0 ) ) ) 
 check( str_contains( $out['M01'][2], '<ValoreImpostaUnitaria>2.50</ValoreImpostaUnitaria><NottiImponibili>3<' ) && str_contains( $out['M01'][2], '<ImpostaDiSoggiorno><CodiceImpostaSoggiorno>MN</CodiceImpostaSoggiorno></ImpostaDiSoggiorno>' ) && 2 === substr_count( $out['M07'][2], '>TFG<' ), 'blocco della tassa scritto bene' );
 Settings::update( array( 'motourist' => array( 'structure' => 'PIS&1' ) ) );
 delete_option( 'cvm_motourist_cert' );
+
+/* Struttura vera e mesi senza ospiti */
+check( str_contains( (string) ( rest( 'police', array( 'do' => 'motourist-link' ) )->get_data()['message'] ?? '' ), 'nessuna struttura' ), 'gestionale non ancora scelto: lo dice' );
+$GLOBALS['portal']['pms'] = '<POS><Source><RequestorID Type="10" ID="STR77" MessagePassword="segreta77" CodiceEsercizio="EX77" Status="1"/></Source></POS>';
+check( 200 === rest( 'police', array( 'do' => 'motourist-link' ) )->get_status() && 'STR77' === Settings::get( 'motourist.structure' ) && 'segreta77' === CVM\Secrets::get( 'motourist_structure' ) && str_contains( CVM\Motourist\Client::wrap( 'X', '', '' ), 'CodiceEsercizio="EX77"' ), 'codici della struttura presi da Unicom' );
+$GLOBALS['portal']['ev'] = array();
+check( 200 === rest( 'police', array( 'do' => 'month-empty', 'month' => '2021-02' ) )->get_status() && 200 === rest( 'police', array( 'do' => 'month-undo', 'month' => '2021-02' ) )->get_status() && 200 !== rest( 'police', array( 'do' => 'month-empty', 'month' => substr( Util::today(), 0, 7 ) ) )->get_status(), 'mese senza ospiti: dichiarato, tolto, mai quello in corso' );
 
 /* Pagina unica */
 $page = static function ( array $g ): string {

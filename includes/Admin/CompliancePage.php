@@ -8,6 +8,7 @@ use CVM\Police\Receipts;
 use CVM\Police\Service;
 use CVM\Police\Tables;
 use CVM\Secrets;
+use CVM\Settings;
 use CVM\Util;
 
 defined( 'ABSPATH' ) || exit;
@@ -144,10 +145,14 @@ final class CompliancePage {
 			echo '<tr><th><label for="cvm-mt-' . esc_attr( $k ) . '">' . esc_html( $l ) . '</label></th><td><input type="password" class="regular-text" id="cvm-mt-' . esc_attr( $k ) . '" name="' . esc_attr( $k ) . '" autocomplete="new-password" placeholder="' . ( Secrets::has( 'motourist_' . $k ) ? 'Salvata. Lascia vuoto per non cambiare' : '' ) . '"></td></tr>';
 		}
 		echo '</tbody></table><p><button class="button button-primary">Salva password</button></p><p class="cvm-result" aria-live="polite"></p></form>';
+		if ( Secrets::has( 'motourist_channel' ) && ! str_ends_with( (string) Settings::get( 'motourist.channel', '' ), '_stg' ) ) {
+			echo '<div data-police-booking="0"><p>' . self::btn( 'motourist-link', 'Prendi i codici della struttura da Unicom', ! MClient::configured() || \CVM\Motourist\Certification::sandbox() ) . '</p><p class="description">Dopo aver scelto Casa Volterra Manager come gestionale su Motourist. Codice e password della struttura si compilano da soli.</p><p class="cvm-result" aria-live="polite"></p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
 		if ( MClient::configured() && \CVM\Motourist\Certification::sandbox() ) {
 			\CVM\Motourist\Certification::render();
 		} elseif ( MClient::configured() ) {
 			echo '<div data-police-booking="0"><p>' . self::btn( 'motourist-connect', 'Prova il collegamento' ) . '</p><p class="description">Legge solo le esenzioni del Comune: non trasmette nulla.</p><p class="cvm-result" aria-live="polite"></p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo '<div data-police-booking="0"><h3>Mese senza ospiti</h3><p><label for="cvm-mt-month">Mese</label> <input type="month" id="cvm-mt-month" data-send="month" max="' . esc_attr( gmdate( 'Y-m', (int) strtotime( substr( Util::today(), 0, 8 ) . '01 -1 day UTC' ) ) ) . '"> ' . self::btn( 'month-empty', 'Dichiara', false, 'Dichiarare al Comune che in quel mese non c\'era nessuno?' ) . self::btn( 'month-undo', 'Annulla dichiarazione', false, 'Togliere la dichiarazione di quel mese?' ) . '</p><p class="cvm-result" aria-live="polite"></p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		echo '</section>';
 	}

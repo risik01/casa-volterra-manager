@@ -9,6 +9,8 @@ use CVM\GoLive;
 use CVM\Log;
 use CVM\Police\Service as Police;
 use CVM\Police\Tables;
+use CVM\Repo\Bookings;
+use CVM\Secrets;
 use CVM\Settings;
 use CVM\Util;
 
@@ -32,6 +34,7 @@ final class Service {
 			'motourist.tourism'   => array( 'type' => 'select', 'default' => '', 'options' => self::TOURISM, 'label' => 'Motivo del viaggio' ),
 			'motourist.means'     => array( 'type' => 'select', 'default' => '', 'options' => self::MEANS, 'label' => 'Mezzo di trasporto' ),
 		);
+		$s['motourist.exercise'] = array( 'type' => 'text', 'default' => '', 'label' => 'Codice esercizio', 'help' => 'Vuoto = uguale al codice della struttura.' );
 		foreach ( array( 'child', 'resident', 'hospital', 'group', 'student', 'other' ) as $k ) {
 			$s[ "motourist.code_{$k}" ] = array( 'type' => 'text', 'default' => 'child' === $k ? 'MN' : ( 'resident' === $k ? 'RES' : '' ), 'label' => 'Codice esenzione: ' . ( 'other' === $k ? 'le tue aggiuntive' : Tax::label( $k ) ) );
 		}
@@ -41,6 +44,59 @@ final class Service {
 	/** @return array<string,string> */
 	public static function rules(): array {
 		return (array) get_option( self::RULES, array() );
+	}
+
+	/** Prende da Unicom codice e password della struttura che ha scelto questo gestionale. */
+	public static function link(): string {
+		if ( '' === (string) Settings::get( 'motourist.channel', '' ) || ! Secrets::has( 'motourist_channel' ) ) {
+			throw new \RuntimeException( 'Prima salva codice e password del canale.' );
+		}
+		if ( str_ends_with( (string) Settings::get( 'motourist.channel', '' ), '_stg' ) ) {
+			throw new \RuntimeException( 'Questo è il canale di prova: serve quello vero.' );
+		}
+		$all = array_values( array_filter( ( new Client() )->structures(), static fn( $s ) => $s['active'] && '' !== $s['id'] && '' !== $s['password'] ) );
+		if ( ! $all ) {
+			throw new \RuntimeException( 'Il canale funziona, ma su Motourist nessuna struttura ha ancora scelto questo gestionale.' );
+		}
+		if ( count( $all ) > 1 ) {
+			throw new \RuntimeException( 'Unicom restituisce più strutture (' . implode( ', ', array_column( $all, 'id' ) ) . '): scrivi a mano quella giusta.' );
+		}
+		Settings::update( array( 'motourist' => array( 'structure' => $all[0]['id'], 'exercise' => $all[0]['exercise'] === $all[0]['id'] ? '' : $all[0]['exercise'] ) ) );
+		Secrets::set( 'motourist_structure', $all[0]['password'] );
+		Log::info( 'motourist', 'Struttura collegata', array( 'codice' => $all[0]['id'] ) );
+		return 'Struttura collegata: ' . $all[0]['id'] . '.';
+	}
+
+	/** Dichiara o revoca un mese senza ospiti. @param string $ym AAAA-MM */
+	public static function empty_month( string $ym, bool $revoke ): string {
+		if ( ! preg_match( '/^20\d\d-(0[1-9]|1[0-2])$/', $ym ) ) {
+			throw new \RuntimeException( 'Scegli un mese.' );
+		}
+		if ( ! GoLive::live() ) {
+			throw new \RuntimeException( GoLive::WHY );
+		}
+		if ( ! Client::configured() || Certification::sandbox() ) {
+			throw new \RuntimeException( 'Prima collega la struttura vera.' );
+		}
+		$first = $ym . '-01';
+		$last  = gmdate( 'Y-m-t', (int) strtotime( $first . ' UTC' ) );
+		if ( ! $revoke && $last >= Util::today() ) {
+			throw new \RuntimeException( 'Si dichiara solo un mese già finito.' );
+		}
+		foreach ( $revoke ? array() : Bookings::in_range( $first, Util::add_days( $last, 1 ) ) as $b ) {
+			if ( 'confirmed' === $b['status'] && ! Police::is_test( $b ) && $b['arrival'] <= $last && $b['departure'] > $first ) {
+				throw new \RuntimeException( 'In quel mese c\'è almeno una prenotazione: non è un mese senza ospiti.' );
+			}
+		}
+		$r = ( new Client() )->month( $revoke ? 'EliminazioneEvento' : 'InserimentoEvento', (int) substr( $ym, 0, 4 ), (int) substr( $ym, 5 ), $revoke ? '' : 'MovimentoNullo' );
+		if ( 'duplicato' === $r['state'] ) {
+			return 'Quel mese era già dichiarato.';
+		}
+		if ( 'ok' !== $r['state'] ) {
+			throw new \RuntimeException( $revoke && 'non_trovato' === $r['state'] ? 'Quel mese non era dichiarato.' : 'Il Comune non ha accettato: ' . ( implode( ' · ', $r['errors'] ) ?: 'risposta non riconosciuta' ) );
+		}
+		Log::info( 'motourist', $revoke ? 'Mese senza ospiti revocato' : 'Mese senza ospiti dichiarato', array( 'mese' => $ym ) );
+		return $revoke ? 'Dichiarazione tolta.' : 'Mese senza ospiti dichiarato.';
 	}
 
 	public static function connect(): string {

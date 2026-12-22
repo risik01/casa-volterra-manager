@@ -55,6 +55,11 @@ final class Rest {
 						}
 					}
 					return $n ? $ok( 'Password salvate, cifrate.' ) : $err( 'Nessun valore scritto.' );
+				case 'motourist-link':
+					return $ok( Motourist::link() );
+				case 'month-empty':
+				case 'month-undo':
+					return $ok( Motourist::empty_month( (string) $req->get_param( 'month' ), 'month-undo' === $do ) );
 				case 'motourist-connect':
 					return $ok( Motourist::connect() );
 				case 'receipts':
