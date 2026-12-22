@@ -120,6 +120,9 @@ final class CheckinPage {
 			$h .= $btn( 'reopen', 'Riapri il modulo', false, 'L\'ospite compilerà di nuovo il modulo. I dati di prima restano salvati finché non invia quelli corretti. Continuare?' );
 		}
 		echo $h . '<span class="cvm-result" aria-live="polite"></span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		if ( $s['ready'] && ! $s['row']['info_at'] ) {
+			echo '<div class="notice notice-error inline"><p><strong>Le informazioni non sono ancora partite.</strong> Premi "Manda le informazioni", oppure copia il link della guida e mandalo tu.</p></div>';
+		}
 		if ( $s['row']['info_at'] ) {
 			echo '<p>✓ Informazioni inviate all\'ospite il ' . esc_html( Admin::format_dt( (string) $s['row']['info_at'] ) ) . '</p>';
 		}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1
+
+- Avviso ben visibile se le informazioni per l'ospite non sono partite.
+
 ## 0.9.0 — accetti una volta, parte tutto da solo
 
 - L'ospite completa dati, tassa e foto del documento, poi aspetta. Tu guardi le foto e premi **Accetta e manda tutte le informazioni**: la guida si apre e il messaggio parte da solo, dal portale o per email. Tolto il pulsante "Sono alla porta".

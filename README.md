@@ -2,7 +2,7 @@
 
 Plugin WordPress che sostituisce Smoobu, PriceLabs e Vikey per Casa Volterra. Beds24 fa solo da collegamento certificato con Airbnb, Booking.com e Vrbo; tutto il resto vive qui.
 
-Versione **0.9.0**: calendario, collegamento Beds24 con verifica guidata, iCal, import da Smoobu, API per Home Assistant, prenotazione diretta sul sito con Stripe, **prezzi dinamici, prezzi diversi per ogni portale e radar eventi con Claude**, messaggi, guida ospiti, **check-in online con tassa di soggiorno**. È un unico plugin a moduli: in *Casa Volterra → Moduli* ogni parte si accende e si spegne. Le fasi successive (statistiche per Motourist) compariranno lì come nuovi moduli.
+Versione **0.9.1**: calendario, collegamento Beds24 con verifica guidata, iCal, import da Smoobu, API per Home Assistant, prenotazione diretta sul sito con Stripe, **prezzi dinamici, prezzi diversi per ogni portale e radar eventi con Claude**, messaggi, guida ospiti, **check-in online con tassa di soggiorno**. È un unico plugin a moduli: in *Casa Volterra → Moduli* ogni parte si accende e si spegne. Le fasi successive (statistiche per Motourist) compariranno lì come nuovi moduli.
 
 ## Requisiti
 
