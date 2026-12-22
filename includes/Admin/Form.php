@@ -85,6 +85,9 @@ final class Form {
 					isset( $def['max'] ) ? 'max="' . esc_attr( (string) $def['max'] ) . '"' : '',
 					esc_attr( (string) ( $def['step'] ?? ( 'float' === $def['type'] ? '0.01' : '1' ) ) )
 				);
+				if ( ! empty( $def['unit'] ) ) {
+					echo ' <span class="cvm-unit">' . esc_html( $def['unit'] ) . '</span>';
+				}
 				break;
 			case 'color':
 				printf( '<input type="color" class="cvm-color" id="%s" name="%s" value="%s">', esc_attr( $id ), esc_attr( $name ), esc_attr( (string) $value ) );

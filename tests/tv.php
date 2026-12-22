@@ -44,7 +44,7 @@ function active(): bool {
 global $wpdb;
 $wpdb->query( 'DELETE FROM ' . Bookings::table() );
 update_option( 'permalink_structure', '/%postname%/' );
-foreach ( array( 'cvm_tv_on', 'cvm_tv_old', 'cvm_tv_photo', 'cvm_tv_check' ) as $o ) {
+foreach ( array( 'cvm_tv_on', 'cvm_tv_source', 'cvm_tv_old', 'cvm_tv_photo', 'cvm_tv_check' ) as $o ) {
 	delete_option( $o );
 }
 update_option( 'active_plugins', array_values( array_diff( (array) get_option( 'active_plugins' ), array( OLD ) ) ) );
@@ -101,6 +101,34 @@ check( $set === md5( serialize( opt( 'cv_tv_settings' ) ) ) && $cr === wp_next_s
 check( 403 === http( 'GET', home_url( '/tv/' ) )[0], 'senza chiave resta chiusa' );
 check( 200 === http( 'GET', admin_url( 'edit.php?post_type=cv_tv_screen&page=cv-tv-settings' ), array( 'Cookie' => $jar ) )[0], 'le impostazioni della TV si aprono' );
 
+// Ospiti dalle prenotazioni.
+CVM\Settings::update( array( 'property' => array( 'checkin_time' => '15:00', 'checkout_time' => '10:00' ) ) );
+$mk = static fn( string $id, int $a, int $z, string $n, string $st = 'confirmed' ) => Bookings::upsert( array( 'uid' => "smoobu:$id", 'source' => 'smoobu', 'channel' => 'booking', 'external_id' => $id, 'status' => $st, 'arrival' => Util::add_days( $t, $a ), 'departure' => Util::add_days( $t, $z ), 'first_name' => $n, 'last_name' => 'Rossi', 'adults' => 2, 'children' => 0, 'total' => 1 ) );
+$mk( '101', -3, 0, 'Parte' );
+$mk( '102', 0, 3, 'Arriva' );
+$mk( '103', 5, 7, 'Dopo' );
+$mk( '104', 3, 5, 'Annullata', 'cancelled' );
+$at = static fn( string $h ): int => ( new DateTimeImmutable( "$t $h", wp_timezone() ) )->getTimestamp();
+$nm = static fn( int $ts ): array => array_map( static fn( $b ) => $b['first_name'] ?? '', CVM\Tv\Source::pick( $ts ) );
+check( array( 'Parte', 'Arriva' ) === $nm( $at( '09:00' ) ), 'prima dell\'uscita: in casa chi parte, poi chi arriva', $nm( $at( '09:00' ) ) );
+check( array( 'Arriva', 'Dopo' ) === $nm( $at( '10:00' ) ), 'dopo l\'uscita: in casa chi arriva', $nm( $at( '10:00' ) ) );
+$c0 = opt( 'cv_tv_settings' );
+CVM\Tv\Source::write();
+check( $c0 === opt( 'cv_tv_settings' ), 'spento: non scrive nulla' );
+check( CVM\Tv\Source::compare() && ! str_contains( (string) wp_json_encode( CVM\Tv\Source::compare() ), 'cvm_guide=' ), 'il confronto non mostra i collegamenti alla guida' );
+$r  = tv( array( 'do' => 'source-plugin' ) );
+$s  = opt( 'cv_tv_settings' );
+$ex = array_map( static fn( $b ) => trim( ( $b['first_name'] ?? '' ) . ' Rossi' ), CVM\Tv\Source::pick() );
+check( 200 === $r[0] && $s['current_guest_name'] === $ex[0] && $s['next_guest_name'] === $ex[1] && 'prova-1234' === $s['auth_token'] && 'Piede di prova' === $s['footer_text'], 'accesa: scrive gli ospiti e lascia il resto', array( $r, $s ) );
+$mk( '103', 5, 8, 'Cambiato' );
+http( 'GET', home_url( '/wp-cron.php?doing_wp_cron' ) );
+$hooks = http( 'POST', admin_url( 'admin-ajax.php' ), array( 'Cookie' => $jar ), array( 'action' => 'cv_tv_smoobu_sync', 'nonce' => wp_create_nonce( 'cv_tv_smoobu_nonce' ) ) );
+check( 200 === $hooks[0] && str_contains( $hooks[1], '"success":true' ) && 'Piede di prova' === opt( 'cv_tv_settings' )['footer_text'] && 'prova-1234' === opt( 'cv_tv_settings' )['auth_token'], '"Sincronizza ora" usa le prenotazioni', $hooks );
+check( 200 === http( 'GET', home_url( '/tv/' ), array( 'X-CV-Token' => 'prova-1234' ) )[0], 'la TV risponde con i nuovi ospiti' );
+check( 200 === tv( array( 'do' => 'source-smoobu' ) )[0] && 'smoobu' === opt( 'cvm_tv_source' ), 'si torna a Smoobu' );
+wp_clear_scheduled_hook( 'cv_tv_smoobu_cron' );
+$wpdb->query( 'DELETE FROM ' . Bookings::table() );
+
 // Un altro plugin riscrive gli indirizzi senza quelli della TV.
 $rules = array_filter( (array) opt( 'rewrite_rules' ), static fn( $k ) => ! str_contains( $k, 'tv' ), ARRAY_FILTER_USE_KEY );
 update_option( 'rewrite_rules', $rules );
@@ -111,6 +139,8 @@ $r = tv( array( 'do' => 'old' ) );
 check( 200 === $r[0] && active() && ! (int) opt( 'cvm_tv_on' ), 'ritorno al vecchio', $r );
 $b = http( 'GET', home_url( '/tv/' ), array( 'X-CV-Token' => 'prova-1234' ) );
 check( 200 === $b[0] && str_contains( $b[1], 'casa-volterra-tv-launcher-fixed/assets/tv-player.js' ), 'la TV risponde di nuovo dal vecchio' );
+
+check( 422 === tv( array( 'do' => 'source-plugin' ) )[0], 'con il vecchio acceso la fonte non si cambia' );
 
 // Riaccendere il vecchio dalla pagina Plugin mentre il nuovo è acceso.
 tv( array( 'do' => 'photo' ) );

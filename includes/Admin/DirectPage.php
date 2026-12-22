@@ -11,6 +11,7 @@ use CVM\Log;
 use CVM\Modules;
 use CVM\Secrets;
 use CVM\Settings;
+use CVM\Util;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -89,7 +90,8 @@ final class DirectPage {
 				self::embed_tab( $redirect );
 				break;
 			default:
-				self::section( 'Prezzi', 'Il prezzo di ogni notte è quello base di Beds24 (lo stesso del calendario), meno lo sconto per chi prenota diretto.', array( 'direct.discount_pct', 'direct.weekly_discount_pct', 'direct.monthly_discount_pct', 'direct.cleaning_fee', 'direct.extra_guest_from', 'direct.extra_guest_fee', 'direct.fallback_price' ), $redirect, 'prices' );
+				self::section( 'Prezzi', 'Quanto paga chi prenota sul tuo sito. Si parte dal prezzo di ogni notte del calendario.', array( 'direct.discount_pct', 'direct.weekly_discount_pct', 'direct.monthly_discount_pct', 'direct.cleaning_fee', 'direct.extra_guest_from', 'direct.extra_guest_fee', 'direct.fallback_price' ), $redirect, 'prices' );
+				self::example();
 				self::section( 'Soggiorno', 'Il soggiorno minimo di ogni giorno arriva da Beds24 e dal calendario; qui c\'è quello di riserva.', array( 'direct.min_nights_default', 'direct.max_nights', 'direct.min_advance_days', 'direct.same_day_cutoff', 'direct.max_advance_days', 'direct.arrival_days', 'direct.departure_days' ), $redirect, 'stay' );
 				self::section( 'Ospiti', 'Il numero massimo di ospiti si imposta in Impostazioni → Struttura (ora: ' . (int) Settings::get( 'property.max_guests', 4 ) . ').', array( 'direct.allow_children', 'direct.allow_infants', 'direct.infants_count', 'direct.allow_pets', 'direct.pet_fee' ), $redirect, 'guests' );
 		}
@@ -112,6 +114,41 @@ final class DirectPage {
 		}
 		Form::close();
 		echo '</section>';
+	}
+
+	/** Un conto vero con i valori salvati, per capire cosa fa ogni campo. */
+	private static function example(): void {
+		$get  = static fn( string $k ): float => (float) Settings::get( 'direct.' . $k, 0 );
+		$max  = max( 1, (int) Settings::get( 'property.max_guests', 4 ) );
+		$free = (int) $get( 'extra_guest_from' );
+		$pct  = static fn( float $v ): string => rtrim( rtrim( number_format( $v, 1, ',', '' ), '0' ), ',' ) . '%';
+		$cols = array_unique( array( min( 2, $max ), $max ) );
+		$rows = array(
+			'3 notti da 100 €' => static fn( int $g ): float => 300.0,
+			'Sconto sito ' . $pct( $get( 'discount_pct' ) ) => static fn( int $g ): float => -300 * $get( 'discount_pct' ) / 100,
+			'Ospiti in più'    => static fn( int $g ): float => $free > 0 ? max( 0, $g - $free ) * $get( 'extra_guest_fee' ) * 3 : 0.0,
+			'Pulizie finali'   => static fn( int $g ): float => $get( 'cleaning_fee' ),
+		);
+		$sum = array_fill_keys( $cols, 0.0 );
+		echo '<section class="cvm-card cvm-section" id="esempio"><h2>Esempio con i valori salvati</h2><p class="cvm-lead">Tre notti che nel calendario costano 100 € l\'una. La tassa di soggiorno è a parte.</p><table class="widefat striped" style="max-width:560px"><thead><tr><th></th>';
+		foreach ( $cols as $g ) {
+			echo '<th>' . esc_html( 1 === $g ? '1 ospite' : $g . ' ospiti' ) . '</th>';
+		}
+		echo '</tr></thead><tbody>';
+		foreach ( $rows as $label => $f ) {
+			echo '<tr><td>' . esc_html( $label ) . '</td>';
+			foreach ( $cols as $g ) {
+				$v          = round( $f( $g ), 2 );
+				$sum[ $g ] += $v;
+				echo '<td>' . esc_html( ( $v < 0 ? '−' : '' ) . Util::money( abs( $v ) ) ) . '</td>';
+			}
+			echo '</tr>';
+		}
+		echo '<tr><td><strong>Totale</strong></td>';
+		foreach ( $sum as $v ) {
+			echo '<td><strong>' . esc_html( Util::money( $v ) ) . '</strong></td>';
+		}
+		echo '</tr></tbody></table></section>';
 	}
 
 	private static function status_strip(): void {

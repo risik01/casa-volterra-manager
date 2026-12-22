@@ -2,6 +2,7 @@
 namespace CVM\Admin;
 
 use CVM\Tv\Service;
+use CVM\Tv\Source;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -60,6 +61,28 @@ final class TvPage {
 			}
 			echo '</tbody></table></section>';
 		}
-		echo '<section class="cvm-card cvm-section"><h2>Dopo il passaggio</h2><p>La TV prende ancora il nome dell\'ospite e gli orari da Smoobu. Prima di disdire Smoobu va collegata alle prenotazioni di questo plugin.</p></section></div>';
+		self::source( 'new' === $e );
+		echo '</div>';
+	}
+
+	private static function source( bool $ready ): void {
+		$on = $ready && Source::on();
+		echo '<section class="cvm-card cvm-section" id="ospiti"><h2>' . ( $on ? 'Gli ospiti sulla TV arrivano da questo plugin' : 'Gli ospiti sulla TV arrivano da Smoobu' ) . '</h2>';
+		if ( $on ) {
+			echo '<p>Nome, date e guida si aggiornano da soli, senza Smoobu. <button type="button" class="button" data-tv="source-smoobu" data-ask="Tornare a leggere Smoobu?">Torna a Smoobu</button></p></section>';
+			return;
+		}
+		echo '<p>Qui sotto vedi cosa mostra la TV ora e cosa mostrerebbe con le prenotazioni di questo plugin. Va cambiato <strong>prima di disdire Smoobu</strong>.</p>';
+		$rows = Source::compare();
+		if ( $rows ) {
+			echo '<table class="widefat striped"><thead><tr><th></th><th></th><th>Ora, da Smoobu</th><th>Da questo plugin</th></tr></thead><tbody>';
+			foreach ( $rows as $r ) {
+				echo '<tr><td>' . esc_html( $r['who'] ) . '</td><td>' . esc_html( $r['name'] ) . '</td><td>' . esc_html( $r['now'] ?: '—' ) . '</td><td>' . ( $r['same'] ? '✓ ' : '<strong style="color:#996800">≠</strong> ' ) . esc_html( $r['new'] ?: '—' ) . '</td></tr>';
+			}
+			echo '</tbody></table>';
+		} else {
+			echo '<p class="cvm-muted">Nessun ospite in casa o in arrivo.</p>';
+		}
+		echo '<p style="margin-top:12px"><button type="button" class="button" data-tv="source-plugin" data-ask="Prendere gli ospiti da questo plugin?"' . disabled( $ready, false, false ) . '>Prendi gli ospiti da qui</button> ' . ( $ready ? '' : '<span class="description">Si può premere solo dopo il passaggio della TV.</span>' ) . '</p></section>';
 	}
 }

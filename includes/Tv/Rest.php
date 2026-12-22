@@ -37,6 +37,10 @@ final class Rest {
 			$e = Service::to_new();
 			return '' === $e ? self::ok( 'Passaggio fatto.' ) : self::error( $e );
 		}
+		if ( 'source-plugin' === $do || 'source-smoobu' === $do ) {
+			$e = Source::set( 'source-plugin' === $do );
+			return '' === $e ? self::ok( 'source-plugin' === $do ? 'Ora la TV prende gli ospiti da qui.' : 'La TV torna a leggere Smoobu.' ) : self::error( $e );
+		}
 		if ( 'old' === $do ) {
 			$e = Service::to_old();
 			return '' === $e ? self::ok( 'Tornato al vecchio plugin.' ) : self::error( $e );

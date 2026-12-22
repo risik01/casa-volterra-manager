@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0 — ospiti della TV dalle prenotazioni, prezzi più chiari
+
+- ScreenTV: nome, date e guida dell'ospite si possono prendere dalle prenotazioni del plugin invece che da Smoobu. Spento; la pagina mostra il confronto campo per campo. Si accende solo dopo il passaggio della TV.
+- Prenotazione diretta: unità accanto a ogni importo, spiegazioni più chiare e un esempio di conto con i valori salvati.
+
 ## 0.21.0 — ScreenTV pronto, ancora spento
 
 - Dentro il plugin c'è la copia identica del TV Launcher 4.3.0. Resta spenta finché non si fa il passaggio: la TV continua con il vecchio plugin.

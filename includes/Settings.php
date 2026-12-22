@@ -276,17 +276,17 @@ final class Settings {
 		);
 		return array(
 			// Prezzi e regole.
-			'direct.discount_pct'         => array( 'type' => 'float', 'default' => 5.0, 'min' => 0, 'max' => 50, 'step' => 0.5, 'label' => 'Sconto per chi prenota diretto (%)', 'help' => 'Applicato al prezzo base letto da Beds24. Il ricarico dei portali si imposta in Collegamenti → Canali.' ),
-			'direct.weekly_discount_pct'  => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 50, 'step' => 0.5, 'label' => 'Sconto da 7 notti (%)' ),
-			'direct.monthly_discount_pct' => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 60, 'step' => 0.5, 'label' => 'Sconto da 28 notti (%)', 'help' => 'Se valgono entrambi si applica il maggiore.' ),
-			'direct.cleaning_fee'         => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 1000, 'step' => 1, 'label' => 'Pulizie finali' ),
-			'direct.extra_guest_from'     => array( 'type' => 'int', 'default' => 0, 'min' => 0, 'max' => 30, 'label' => 'Supplemento oltre questo numero di ospiti', 'help' => '0 = nessun supplemento.' ),
-			'direct.extra_guest_fee'      => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 500, 'step' => 1, 'label' => 'Supplemento per ospite in più, a notte' ),
+			'direct.discount_pct'         => array( 'type' => 'float', 'default' => 5.0, 'min' => 0, 'max' => 50, 'step' => 0.5, 'unit' => '%', 'label' => 'Sconto per chi prenota sul sito', 'help' => 'Tolto dal prezzo di ogni notte del calendario. Non tocca Airbnb, Booking e Vrbo.' ),
+			'direct.weekly_discount_pct'  => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 50, 'step' => 0.5, 'unit' => '%', 'label' => 'Altro sconto da 7 notti in su', 'help' => 'Si aggiunge allo sconto qui sopra. 0 = nessuno.' ),
+			'direct.monthly_discount_pct' => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 60, 'step' => 0.5, 'unit' => '%', 'label' => 'Altro sconto da 28 notti in su', 'help' => 'Da 28 notti vale il più alto tra questo e quello da 7. 0 = nessuno.' ),
+			'direct.cleaning_fee'         => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 1000, 'step' => 1, 'unit' => '€ a soggiorno', 'label' => 'Pulizie finali, pagate dall\'ospite', 'help' => 'Si aggiunge una volta sola al totale, qualunque sia il numero di notti. Non è quanto paghi tu a chi pulisce: quello sta in Pulizie → Tariffa.' ),
+			'direct.extra_guest_from'     => array( 'type' => 'int', 'default' => 0, 'min' => 0, 'max' => 30, 'unit' => 'ospiti', 'label' => 'Ospiti compresi nel prezzo della notte', 'help' => 'Chi è in più paga il supplemento qui sotto. 0 = compresi tutti, nessun supplemento.' ),
+			'direct.extra_guest_fee'      => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 500, 'step' => 1, 'unit' => '€ a notte', 'label' => 'Supplemento per ogni ospite in più', 'help' => 'Contano adulti e bambini, non i neonati.' ),
 			'direct.allow_children'       => array( 'type' => 'bool', 'default' => true, 'label' => 'Bambini ammessi' ),
 			'direct.allow_infants'        => array( 'type' => 'bool', 'default' => true, 'label' => 'Neonati ammessi (sotto i 2 anni)' ),
 			'direct.infants_count'        => array( 'type' => 'bool', 'default' => false, 'label' => 'I neonati contano negli ospiti massimi' ),
 			'direct.allow_pets'           => array( 'type' => 'bool', 'default' => false, 'label' => 'Animali ammessi' ),
-			'direct.pet_fee'              => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 500, 'step' => 1, 'label' => 'Supplemento animali, per soggiorno' ),
+			'direct.pet_fee'              => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 500, 'step' => 1, 'unit' => '€ a soggiorno', 'label' => 'Supplemento animali' ),
 			'direct.min_nights_default'   => array( 'type' => 'int', 'default' => 2, 'min' => 1, 'max' => 60, 'label' => 'Soggiorno minimo predefinito', 'help' => 'Usato quando Beds24 non indica un minimo per il giorno di arrivo.' ),
 			'direct.max_nights'           => array( 'type' => 'int', 'default' => 30, 'min' => 1, 'max' => 365, 'label' => 'Soggiorno massimo (notti)' ),
 			'direct.min_advance_days'     => array( 'type' => 'int', 'default' => 0, 'min' => 0, 'max' => 60, 'label' => 'Anticipo minimo (giorni)', 'help' => '0 = si può arrivare anche oggi, entro l\'orario sotto.' ),
@@ -294,7 +294,7 @@ final class Settings {
 			'direct.same_day_cutoff'      => array( 'type' => 'time', 'default' => '12:00', 'label' => 'Arrivo in giornata prenotabile fino alle' ),
 			'direct.arrival_days'         => array( 'type' => 'multi', 'default' => array( '1', '2', '3', '4', '5', '6', '0' ), 'options' => $weekdays, 'label' => 'Giorni di arrivo ammessi' ),
 			'direct.departure_days'       => array( 'type' => 'multi', 'default' => array( '1', '2', '3', '4', '5', '6', '0' ), 'options' => $weekdays, 'label' => 'Giorni di partenza ammessi' ),
-			'direct.fallback_price'       => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 10000, 'step' => 1, 'label' => 'Prezzo se il giorno non ha prezzo', 'help' => '0 = il giorno non è prenotabile dal sito.' ),
+			'direct.fallback_price'       => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 10000, 'step' => 1, 'unit' => '€ a notte', 'label' => 'Prezzo di riserva', 'help' => 'Si usa solo per i giorni che nel calendario non hanno un prezzo. 0 = quei giorni non si possono prenotare dal sito.' ),
 
 			// Pagamento.
 			'direct.stripe_mode'          => array( 'type' => 'select', 'default' => 'test', 'options' => array( 'test' => 'Test (nessun addebito reale)', 'live' => 'Reale' ), 'label' => 'Modalità Stripe' ),
