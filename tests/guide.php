@@ -117,5 +117,6 @@ Settings::update( array( 'x' => 1 ) );
 update_option( Store::OPTION, $keep[0] ?: array(), false );
 update_option( 'cvm_settings', $keep[1] );
 update_option( 'cvm_secrets', $keep[2] ?: array(), false );
+check( CVM\Guide\Store::hash( array( 'title' => 'A', 'body' => "<p>Uno</p>\n<p>Due <strong>x</strong> y</p>" ) ) === CVM\Guide\Store::hash( array( 'title' => 'A', 'body' => '<p>Uno</p><p>Due <strong>x</strong> y</p>' ) ) && CVM\Guide\Store::hash( array( 'title' => 'A', 'body' => '<p>Uno</p>' ) ) !== CVM\Guide\Store::hash( array( 'title' => 'A', 'body' => '<p>Una</p>' ) ), 'gli a capo non fanno invecchiare le traduzioni' );
 echo "\n{$GLOBALS['p']} superati, {$GLOBALS['f']} falliti\n";
 exit( $GLOBALS['f'] ? 1 : 0 );

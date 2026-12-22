@@ -51,7 +51,13 @@ final class Store {
 
 	/** Impronta del testo di partenza: se cambia, la traduzione è da rifare. */
 	public static function hash( array $s ): string {
-		return md5( $s['title'] . "\n" . $s['body'] );
+		// L'editor aggiunge e toglie a capo tra un paragrafo e l'altro: non è una modifica del testo.
+		return md5( $s['title'] . "\n" . trim( (string) preg_replace( '/(>)\s+|\s+(?=<(?:p|h[1-6]|ul|ol|li|\/ul|\/ol)\b)/', '$1', $s['body'] ) ) );
+	}
+
+	/** @param array<string,mixed> $s @param array<string,mixed>|null $t */
+	private static function is_current( array $s, ?array $t ): bool {
+		return $t && in_array( $t['hash'], array( self::hash( $s ), md5( $s['title'] . "\n" . $s['body'] ) ), true );
 	}
 
 	/**
@@ -142,7 +148,7 @@ final class Store {
 			}
 			foreach ( $g['settings']['langs'] as $l ) {
 				$t = $s['tr'][ $l ] ?? null;
-				if ( ! $t || $t['hash'] !== self::hash( $s ) ) {
+				if ( ! self::is_current( $s, $t ) ) {
 					$out[] = array( 'id' => $s['id'], 'lang' => $l, 'stale' => (bool) $t );
 				}
 			}
