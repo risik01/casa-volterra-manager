@@ -185,13 +185,17 @@ final class Events {
 	 *
 	 * @return array<string,mixed>|null
 	 */
-	public static function find_similar( string $name, string $start ): ?array {
+	public static function find_similar( string $name, string $start, array $skip = array() ): ?array {
 		global $wpdb;
 		$key  = self::key( $name );
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE start_date >= %s AND start_date <= %s', Util::add_days( $start, -45 ), Util::add_days( $start, 45 ) ), ARRAY_A ); // phpcs:ignore
 		$best = null;
 		$best_score = 0.0;
+		$best_gap   = INF;
 		foreach ( (array) $rows as $r ) {
+			if ( in_array( (int) $r['id'], $skip, true ) ) {
+				continue;
+			}
 			$other = self::key( (string) $r['name'] );
 			if ( '' === $key || '' === $other ) {
 				continue;
@@ -202,7 +206,10 @@ final class Events {
 				similar_text( $key, $other, $pct );
 				$score = $pct / 100;
 			}
-			if ( $score > $best_score ) {
+			// A parità di nome vince la data più vicina (es. i due Palii di Siena, a luglio e ad agosto).
+			$gap = abs( strtotime( (string) $r['start_date'] ) - strtotime( $start ) ) / DAY_IN_SECONDS;
+			if ( $score > $best_score || ( $score === $best_score && $gap < $best_gap ) ) {
+				$best_gap   = $gap;
 				$best_score = $score;
 				$best       = $r;
 			}

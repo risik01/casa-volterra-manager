@@ -3,7 +3,7 @@
  * Plugin Name:       Casa Volterra Manager
  * Plugin URI:        https://github.com/risik01/casa-volterra-manager
  * Description:       Gestionale unico di Casa Volterra, a moduli: calendario, collegamento ai portali tramite Beds24, prenotazione diretta con Stripe, prezzi dinamici e per portale con radar eventi, iCal, import da Smoobu, Home Assistant.
- * Version:           0.3.0
+ * Version:           0.3.1
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            Riccardo
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CVM_VERSION', '0.3.0' );
+define( 'CVM_VERSION', '0.3.1' );
 define( 'CVM_DB_VERSION', 3 );
 define( 'CVM_FILE', __FILE__ );
 define( 'CVM_DIR', plugin_dir_path( __FILE__ ) );

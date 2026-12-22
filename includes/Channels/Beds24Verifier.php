@@ -334,7 +334,7 @@ final class Beds24Verifier {
 				$entries[] = $e;
 			}
 		}
-		$days = $this->adapter->fetch_rates_from( $entries, $today, Util::add_days( $today, 400 ) );
+		$days = $this->adapter->with_availability( $this->adapter->fetch_rates_from( $entries, $today, Util::add_days( $today, 400 ) ), $today, Util::add_days( $today, 400 ) );
 		$n    = count( $days );
 		if ( 0 === $n ) {
 			$this->add( 'rates', 'Prezzi e disponibilità', 'warn', 'Il calendario di Beds24 è vuoto per i prossimi mesi: imposta i prezzi base in Beds24 (o con il calendario qui).' );
@@ -442,7 +442,7 @@ final class Beds24Verifier {
 		$today = Util::today();
 		$from  = Util::add_days( $today, 300 );
 		$to    = Util::add_days( $today, 400 );
-		$days  = $this->adapter->fetch_rates_from( (array) $entries, $from, $to );
+		$days  = $this->adapter->with_availability( $this->adapter->fetch_rates_from( (array) $entries, $from, $to ), $from, $to );
 		$busy  = array();
 		foreach ( Bookings::in_range( $from, $to ) as $b ) {
 			for ( $d = $b['arrival']; $d < $b['departure']; $d = Util::add_days( $d, 1 ) ) {

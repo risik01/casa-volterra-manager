@@ -387,6 +387,31 @@ check( false === Radar::scan( 'cron' )['ok'] && str_contains( (string) Radar::st
 check( array() === Radar::parse( 'niente json qui' ) && 1 === count( Radar::parse( '{"events":[{"name":"x"}]}' ) ), 'lettura robusta della risposta' );
 Settings::update( array( 'pricing' => array( 'radar_max_scans' => 50 ) ) );
 
+// Due edizioni con lo stesso nome nella stessa scansione restano due eventi, anche alla scansione dopo.
+$prov  = array( 'name' => 'Corsa dei Ceri – Prima', 'start_date' => "{$y}-04-02", 'end_date' => "{$y}-04-02", 'category' => 'rievocazione', 'confidence' => 0.6 );
+$assu  = array( 'name' => 'Corsa dei Ceri – Seconda', 'start_date' => "{$y}-05-10", 'end_date' => "{$y}-05-10", 'category' => 'rievocazione', 'confidence' => 0.6 );
+$one   = Radar::store( array( $prov, $assu ) );
+$two   = Radar::store( array( $prov, $assu ) );
+check( 2 === $one['added'] && 0 === $one['updated'] && 0 === $two['added'] && 0 === $two['updated'], 'due edizioni ravvicinate restano due eventi', array( $one, $two ) );
+
+/* ---------- Disponibilità da Beds24 (non da numAvail) ---------- */
+$urls = array();
+$fake = static function ( $pre, $args, $url ) use ( &$urls ) {
+	$urls[] = $url;
+	$body   = str_contains( $url, '/availability' )
+		? array( 'success' => true, 'data' => array( array( 'roomId' => 777, 'availability' => array( '2030-01-01' => true, '2030-01-02' => false ) ) ) )
+		: array( 'success' => true, 'data' => array( array( 'roomId' => 777, 'calendar' => array( array( 'from' => '2030-01-01', 'to' => '2030-01-03', 'price1' => 100, 'numAvail' => 0 ) ) ) ), 'token' => 't', 'expiresIn' => 86400 );
+	return array( 'headers' => array(), 'body' => wp_json_encode( $body ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+};
+add_filter( 'pre_http_request', $fake, 10, 3 );
+Secrets::set( 'beds24_refresh_token', 'finto' );
+$old_room = Settings::get( 'beds24.room_id' );
+Settings::update( array( 'beds24' => array( 'simulation' => false, 'room_id' => '777' ) ) );
+$fr = Beds24Adapter::make()->fetch_rates( '2030-01-01', '2030-01-03' );
+Settings::update( array( 'beds24' => array( 'simulation' => true, 'room_id' => $old_room ) ) );
+remove_filter( 'pre_http_request', $fake, 10 );
+check( true === ( $fr['2030-01-01']['available'] ?? 0 ) && false === ( $fr['2030-01-02']['available'] ?? 0 ) && array_key_exists( '2030-01-03', $fr ) && null === $fr['2030-01-03']['available'], 'disponibilità vera di Beds24 anche con numAvail 0', array( $fr, $urls ) );
+
 /* ---------- Apprendimento ---------- */
 $past_start = Util::add_days( $today, -60 );
 $past_end   = Util::add_days( $today, -59 );

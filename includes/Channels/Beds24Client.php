@@ -304,6 +304,36 @@ final class Beds24Client {
 	}
 
 	/**
+	 * Notti prenotabili secondo Beds24. È il dato affidabile: il campo numAvail del calendario
+	 * può valere 0 anche con la camera libera.
+	 *
+	 * @return array<string,bool> giorno => libero
+	 */
+	public function get_availability( string $room_id, string $start, string $end ): array {
+		$json = $this->request(
+			'GET',
+			'/inventory/rooms/availability',
+			array(
+				'roomId'    => $room_id,
+				'startDate' => $start,
+				'endDate'   => $end,
+			)
+		);
+		$out  = array();
+		foreach ( (array) ( $json['data'] ?? array() ) as $room ) {
+			if ( ! is_array( $room ) || ( isset( $room['roomId'] ) && (string) $room['roomId'] !== $room_id ) ) {
+				continue;
+			}
+			foreach ( (array) ( $room['availability'] ?? array() ) as $day => $free ) {
+				if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $day ) ) {
+					$out[ (string) $day ] = (bool) $free;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * @param array<int,array<string,mixed>> $calendar Voci {from, to, price1..price16, minStay}.
 	 * @return array<string,mixed>
 	 */

@@ -227,6 +227,17 @@ final class Beds24Simulator {
 	}
 
 	/**
+	 * @return array<string,bool>
+	 */
+	public function get_availability( string $room_id, string $start, string $end ): array {
+		$out = array();
+		foreach ( $this->get_calendar( $room_id, $start, $end )[0]['calendar'] as $e ) {
+			$out[ $e['from'] ] = $e['numAvail'] > 0;
+		}
+		return $out;
+	}
+
+	/**
 	 * @param array<int,array<string,mixed>> $calendar
 	 * @return array<string,mixed>
 	 */

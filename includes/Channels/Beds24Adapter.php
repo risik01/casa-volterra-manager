@@ -166,7 +166,27 @@ final class Beds24Adapter implements ChannelAdapter {
 				$entries[] = $entry;
 			}
 		}
-		return $this->fetch_rates_from( $entries, $from, $to );
+		return $this->with_availability( $this->fetch_rates_from( $entries, $from, $to ), $from, $to );
+	}
+
+	/**
+	 * Sostituisce la disponibilità del calendario con quella vera; se la lettura fallisce resta sconosciuta
+	 * (decidono le prenotazioni), mai "occupato" per errore.
+	 *
+	 * @param array<string,array<string,mixed>> $days
+	 * @return array<string,array<string,mixed>>
+	 */
+	public function with_availability( array $days, string $from, string $to ): array {
+		try {
+			$free = $this->api->get_availability( $this->room_id(), $from, $to );
+		} catch ( \Throwable $e ) {
+			\CVM\Log::warning( 'beds24', 'Disponibilità non letta: ' . $e->getMessage() );
+			$free = array();
+		}
+		foreach ( $days as $d => $v ) {
+			$days[ $d ]['available'] = $free[ $d ] ?? null;
+		}
+		return $days;
 	}
 
 	/**

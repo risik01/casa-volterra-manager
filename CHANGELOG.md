@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- **Disponibilità**: letta da `/inventory/rooms/availability` di Beds24. Prima il plugin usava il campo `numAvail` del calendario, che può valere 0 anche con la casa libera: la prenotazione diretta mostrava tutto occupato.
+- **Radar**: due edizioni con lo stesso nome nella stessa scansione (Palio di Siena a luglio e ad agosto) restano due eventi distinti.
+
 ## 0.3.0 — prezzi dinamici, prezzi per portale, radar eventi
 
 - **Nuovo modulo Prezzi** con la pagina *Prezzi* (Proposte, Regole, Portali, Eventi e radar).

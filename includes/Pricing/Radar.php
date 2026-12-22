@@ -312,6 +312,8 @@ final class Radar {
 			'skipped'     => 0,
 			'added_names' => array(),
 		);
+		// Ogni evento in archivio vale per una sola voce della scansione: due date diverse restano due eventi.
+		$used = array();
 		foreach ( $items as $it ) {
 			$name  = trim( sanitize_text_field( (string) ( $it['name'] ?? '' ) ) );
 			$start = Util::to_date( (string) ( $it['start_date'] ?? '' ) );
@@ -334,8 +336,9 @@ final class Radar {
 			$url      = esc_url_raw( (string) ( $it['source_url'] ?? '' ), array( 'http', 'https' ) );
 			$notes    = mb_substr( sanitize_text_field( (string) ( $it['notes'] ?? '' ) ), 0, 400 );
 
-			$match = Events::find_similar( $name, $start );
+			$match = Events::find_similar( $name, $start, $used );
 			if ( $match ) {
+				$used[] = (int) $match['id'];
 				if ( 'rejected' === $match['status'] || ( $match['start_date'] === $start && $match['end_date'] === $end ) ) {
 					++$out['skipped'];
 					continue;
@@ -377,6 +380,7 @@ final class Radar {
 				)
 			);
 			Events::add_history( (array) Events::find( $id ), array( 'type' => 'created', 'note' => 'Trovato dal radar' . ( 'confirmed' === $status ? ' e approvato da solo (fonte e affidabilità alte).' : '.' ), 'url' => $url ) );
+			$used[] = (int) $id;
 			++$out['added'];
 			$out['added_names'][] = $name . ' (' . Util::format_date_it( $start ) . ')';
 		}
