@@ -79,6 +79,11 @@ final class Modules {
 				'description' => 'Bozze scritte con l\'IA, con fonti verificate e la tua approvazione. Elenco eventi sempre aggiornato per il sito. Prende il posto di AI Editor.',
 				'default'     => true,
 			),
+			'site'          => array(
+				'name'        => 'Sito nuovo',
+				'description' => 'Il sito rifatto senza Elementor e Hotel Booking, con prezzi, date e regole prese dal plugin. Per ora solo in anteprima.',
+				'default'     => true,
+			),
 			'app'           => array(
 				'name'        => 'App per il telefono',
 				'description' => 'Oggi, messaggi, ospiti e calendario in un\'app da mettere sulla schermata Home, con notifiche.',

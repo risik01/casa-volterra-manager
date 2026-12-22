@@ -1,0 +1,50 @@
+<?php
+namespace CVM\Site;
+
+use CVM\Installer;
+
+defined( 'ABSPATH' ) || exit;
+
+/** Sito nuovo, per ora solo in anteprima: /?cvm_site=it per chi gestisce. Il sito pubblico non cambia. */
+final class Module {
+
+	public static function init(): void {
+		add_action( 'template_redirect', array( self::class, 'preview' ), 1 );
+		add_action( 'admin_post_cvm_site_save', array( self::class, 'save' ) );
+	}
+
+	public static function preview_url( string $l = 'it' ): string {
+		return add_query_arg( 'cvm_site', $l, home_url( '/' ) );
+	}
+
+	public static function preview(): void {
+		if ( empty( $_GET['cvm_site'] ) || ! is_string( $_GET['cvm_site'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+		if ( ! current_user_can( Installer::CAP_MANAGE ) ) {
+			wp_safe_redirect( home_url( '/' ) );
+			exit;
+		}
+		$l = sanitize_key( wp_unslash( $_GET['cvm_site'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		do_action( 'litespeed_control_set_nocache', 'anteprima sito' );
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=utf-8' );
+		header( 'X-Robots-Tag: noindex, nofollow' );
+		status_header( 200 );
+		echo Page::html( isset( Content::LANGS[ $l ] ) ? $l : 'it', array( self::class, 'preview_url' ), true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		exit;
+	}
+
+	public static function save(): void {
+		if ( ! current_user_can( Installer::CAP_MANAGE ) ) {
+			wp_die( 'Non autorizzato.', '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'cvm_site_save' );
+		Content::save( (array) wp_unslash( $_POST['site'] ?? array() ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		wp_safe_redirect( admin_url( 'admin.php?page=cvm-site&salvato=1' ) );
+		exit;
+	}
+}

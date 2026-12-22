@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.0 — sito nuovo, in anteprima
+
+- Pagina unica in italiano e inglese, senza Elementor, temi o caratteri da altri siti. Prezzi, date, regole, eventi e domande arrivano dal plugin. La vede solo chi gestisce.
+- Pagina "Sito nuovo" per cambiare testi e foto.
+
 ## 0.24.0 — foto e notizie negli articoli
 
 - Foto importate da sole nella libreria: da Wikimedia Commons con licenza libera, con autore e licenza sotto; dalla pagina dell'evento solo per i siti che ti hanno dato il permesso.

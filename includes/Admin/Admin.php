@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Admin {
 
-	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-golive', 'cvm-app', 'cvm-cleaning', 'cvm-tv', 'cvm-articles', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
+	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-golive', 'cvm-app', 'cvm-cleaning', 'cvm-tv', 'cvm-articles', 'cvm-site', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
 
 	public static function init(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
@@ -71,6 +71,9 @@ final class Admin {
 		}
 		if ( Modules::enabled( 'articles' ) ) {
 			add_submenu_page( 'cvm-calendar', 'Articoli', 'Articoli', Installer::CAP_MANAGE, 'cvm-articles', array( ArticlesPage::class, 'render' ) );
+		}
+		if ( Modules::enabled( 'site' ) && Modules::enabled( 'direct' ) ) {
+			add_submenu_page( 'cvm-calendar', 'Sito nuovo', 'Sito nuovo', Installer::CAP_MANAGE, 'cvm-site', array( SitePage::class, 'render' ) );
 		}
 		add_submenu_page( 'cvm-calendar', 'ScreenTV', 'ScreenTV', 'activate_plugins', 'cvm-tv', array( TvPage::class, 'render' ) );
 		if ( Modules::enabled( 'app' ) ) {
@@ -165,6 +168,10 @@ final class Admin {
 			if ( 'cvm-articles' === $page ) {
 				wp_enqueue_media();
 				wp_enqueue_script( 'cvm-articles-admin', CVM_URL . 'assets/js/articles-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
+			}
+			if ( 'cvm-site' === $page ) {
+				wp_enqueue_media();
+				wp_enqueue_script( 'cvm-site-admin', CVM_URL . 'assets/js/site-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
 			}
 			if ( 'cvm-tv' === $page ) {
 				wp_enqueue_script( 'cvm-tv-admin', CVM_URL . 'assets/js/tv-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );

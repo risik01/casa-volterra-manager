@@ -62,6 +62,9 @@ final class Plugin {
 		if ( Modules::enabled( 'articles' ) ) {
 			Articles\Module::init();
 		}
+		if ( Modules::enabled( 'site' ) && Modules::enabled( 'direct' ) ) {
+			Site\Module::init();
+		}
 		if ( Modules::enabled( 'app' ) ) {
 			App\Module::init();
 		}

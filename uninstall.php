@@ -25,7 +25,7 @@ foreach ( array( 'bookings', 'rates', 'events', 'log', 'payments', 'messages', '
 	}
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}cvm_{$cvm_table}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 }
-foreach ( array( 'cvm_settings', 'cvm_secrets', 'cvm_db_version', 'cvm_sync_state', 'cvm_beds24_state', 'cvm_sim_anchor', 'cvm_sim_extra', 'cvm_sim_rates', 'cvm_sim_purged', 'cvm_beds24_verify', 'cvm_direct_lock', 'cvm_direct_push_queue', 'cvm_direct_cancel_queue', 'cvm_stripe_webhook_seen', 'cvm_messages_state', 'cvm_guide', 'cvm_police_tables', 'cvm_police_map', 'cvm_vault', 'cvm_golive', 'cvm_ai_queue', 'cvm_ai_cards', 'cvm_ai_gaps', 'cvm_push', 'cvm_push_retry', 'cvm_clean_rates', 'cvm_clean_invoices', 'cvm_ai_credit', 'cvm_articles', 'cvm_articles_usage', 'cvm_tv_on', 'cvm_tv_source', 'cvm_tv_old', 'cvm_tv_photo', 'cvm_tv_check', 'cvm_motourist_cert', 'cvm_motourist_rules', 'cvm_smoobu_error' ) as $cvm_option ) {
+foreach ( array( 'cvm_settings', 'cvm_secrets', 'cvm_db_version', 'cvm_sync_state', 'cvm_beds24_state', 'cvm_sim_anchor', 'cvm_sim_extra', 'cvm_sim_rates', 'cvm_sim_purged', 'cvm_beds24_verify', 'cvm_direct_lock', 'cvm_direct_push_queue', 'cvm_direct_cancel_queue', 'cvm_stripe_webhook_seen', 'cvm_messages_state', 'cvm_guide', 'cvm_police_tables', 'cvm_police_map', 'cvm_vault', 'cvm_golive', 'cvm_ai_queue', 'cvm_ai_cards', 'cvm_ai_gaps', 'cvm_push', 'cvm_push_retry', 'cvm_clean_rates', 'cvm_clean_invoices', 'cvm_ai_credit', 'cvm_articles', 'cvm_site', 'cvm_articles_usage', 'cvm_tv_on', 'cvm_tv_source', 'cvm_tv_old', 'cvm_tv_photo', 'cvm_tv_check', 'cvm_motourist_cert', 'cvm_motourist_rules', 'cvm_smoobu_error' ) as $cvm_option ) {
 	if ( in_array( $cvm_option, $cvm_keep, true ) ) {
 		continue;
 	}
