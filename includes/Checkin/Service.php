@@ -26,7 +26,7 @@ final class Service {
 	 * Situazione di una prenotazione.
 	 *
 	 * @param array<string,mixed> $b
-	 * @return array{row:array<string,mixed>,submitted:bool,due:float,paid:float,left:float,identified:bool,complete:bool,ready:bool}
+	 * @return array{row:array<string,mixed>,submitted:bool,docs:bool,due:float,paid:float,left:float,identified:bool,complete:bool,ready:bool}
 	 */
 	public static function state( array $b ): array {
 		$row       = Store::get( (int) $b['id'] );
@@ -36,6 +36,7 @@ final class Service {
 			$g   = Store::guests( $row );
 			$due = $g ? Tax::compute( $b, $g )['amount'] : $due; // Le date possono essere cambiate dopo l'invio.
 		}
+		$docs = Documents::ok( $row );
 		$left = max( 0.0, round( $due - (float) $row['tax_paid'], 2 ) );
 		return array(
 			'row'        => $row,
@@ -44,8 +45,9 @@ final class Service {
 			'paid'       => (float) $row['tax_paid'],
 			'left'       => $left,
 			'identified' => ! empty( $row['identified_at'] ),
-			'complete'   => $submitted && $left < 0.01,
-			'ready'      => $submitted && ( $left < 0.01 || ! Settings::get( 'checkin.guide_needs_tax', true ) ),
+			'docs'       => $docs,
+			'complete'   => $submitted && $docs && $left < 0.01,
+			'ready'      => $submitted && $docs && ( $left < 0.01 || ! Settings::get( 'checkin.guide_needs_tax', true ) ),
 		);
 	}
 
@@ -230,6 +232,7 @@ final class Service {
 		global $wpdb;
 		$b = self::test_booking();
 		if ( $b ) {
+			Documents::drop( (int) $b['id'] );
 			$wpdb->delete( Store::table(), array( 'booking_id' => (int) $b['id'] ) );
 			$wpdb->delete( Bookings::table(), array( 'id' => (int) $b['id'] ) );
 		}

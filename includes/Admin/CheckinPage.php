@@ -2,6 +2,7 @@
 namespace CVM\Admin;
 
 use CVM\Channels;
+use CVM\Checkin\Documents;
 use CVM\Checkin\Module;
 use CVM\Checkin\Service;
 use CVM\Checkin\Store;
@@ -41,9 +42,9 @@ final class CheckinPage {
 			$p = array_keys( Module::schema() );
 			Form::open( 'checkin', $p, 'cvm-checkin&tab=opzioni' );
 			echo '<section class="cvm-card cvm-section"><h2>Guida e riconoscimento</h2>';
-			Form::table( array_slice( $p, 0, 3 ) );
+			Form::table( array_slice( $p, 0, 4 ) );
 			echo '</section><section class="cvm-card cvm-section"><h2>Tassa di soggiorno</h2><p class="description">Valori del Comune di Volterra per le locazioni brevi, in vigore dal 1° marzo 2025. Se cambiano, aggiornali qui.</p>';
-			Form::table( array_slice( $p, 3 ) );
+			Form::table( array_slice( $p, 4 ) );
 			echo '</section>';
 			Form::close( 'Salva' );
 		} elseif ( 'tassa' === $tab ) {
@@ -69,6 +70,9 @@ final class CheckinPage {
 		$h = self::pill( $s['submitted'], 'Dati', 'Dati mancanti' );
 		if ( $s['submitted'] && Settings::get( 'checkin.tax_enabled', true ) ) {
 			$h .= ' ' . self::pill( $s['left'] < 0.01, $s['paid'] > 0 ? 'Tassa ' . Util::money( $s['paid'] ) : 'Tassa: niente da pagare', 'Tassa da pagare ' . Util::money( $s['left'] ) );
+		}
+		if ( $s['submitted'] && 'off' !== Documents::mode() ) {
+			$h .= ' ' . self::pill( $s['docs'], 'Documento', 'Documento mancante' );
 		}
 		return Settings::get( 'checkin.require_id', true ) ? $h . ' ' . self::pill( $s['identified'], 'Riconosciuto', 'Da riconoscere' ) : $h;
 	}
@@ -99,7 +103,7 @@ final class CheckinPage {
 		$h = '<button type="button" class="button" data-ci-copy="' . esc_url( Service::url( $b ) ) . '">Copia link del check-in</button> ';
 		if ( $s['submitted'] ) {
 			if ( Settings::get( 'checkin.require_id', true ) ) {
-				$h .= $s['identified'] ? $btn( 'unidentify', 'Annulla riconoscimento' ) : $btn( 'identify', 'Identità verificata', true, 'Hai visto l\'ospite dal vivo, in videochiamata o di persona, e il volto corrisponde al documento?' );
+				$h .= $s['identified'] ? $btn( 'unidentify', 'Annulla riconoscimento' ) : $btn( 'identify', 'L\'ho visto alla porta: mostra il codice', true, 'Lo stai vedendo adesso, dalla telecamera o di persona, e il volto corrisponde al documento?' );
 			}
 			if ( $s['left'] >= 0.01 ) {
 				$h .= $btn( 'cash', 'Tassa ricevuta a mano', false, 'Hai già incassato ' . Util::money( $s['left'] ) . '?' );
@@ -107,6 +111,9 @@ final class CheckinPage {
 			$h .= $btn( 'reopen', 'Riapri il modulo', false, 'L\'ospite compilerà di nuovo il modulo. I dati di prima restano salvati finché non invia quelli corretti. Continuare?' );
 		}
 		echo $h . '<span class="cvm-result" aria-live="polite"></span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		if ( ! $s['identified'] && (string) $s['row']['door_at'] > Util::ts_to_mysql( time() - 30 * MINUTE_IN_SECONDS ) ) {
+			echo '<div class="notice notice-warning inline"><p><strong>🚪 È alla porta</strong> dalle ' . esc_html( substr( (string) $s['row']['door_at'], 11, 5 ) ) . '. Guarda la telecamera e conferma.</p></div>';
+		}
 		if ( $s['paid'] - $s['due'] >= 0.01 ) {
 			echo '<div class="notice notice-warning inline"><p>Ha pagato ' . esc_html( Util::money( $s['paid'] - $s['due'] ) ) . ' in più del dovuto: valuta un rimborso.</p></div>';
 		}
@@ -126,12 +133,38 @@ final class CheckinPage {
 			return;
 		}
 		$place = static fn( array $x, string $p ): string => 'IT' === $x[ $p . '_country' ] ? $x[ $p . '_town' ] . ' (' . $x[ $p . '_prov' ] . ')' : $x[ $p . '_country' ];
+		self::document( (int) $b['id'], $s );
 		echo '<section class="cvm-card cvm-section"><h2>Persone</h2><div class="cvm-table-scroll"><table class="widefat striped"><thead><tr><th>Cognome e nome</th><th>Nascita</th><th>Cittadinanza</th><th>Documento</th><th>Tassa</th></tr></thead><tbody>';
 		foreach ( $g as $x ) {
 			$child = Tax::age( $x['birth'], (string) $b['arrival'] ) < (int) Settings::get( 'checkin.tax_child_age', 12 );
 			echo '<tr><td><strong>' . esc_html( $x['last'] . ' ' . $x['first'] ) . '</strong><br>' . esc_html( self::ROLES[ $x['role'] ] . ' · ' . $x['sex'] ) . '</td><td>' . esc_html( Util::format_date_it( $x['birth'], false ) . ' · ' . $place( $x, 'birth' ) ) . '</td><td>' . esc_html( $x['citizenship'] ) . '</td><td>' . ( isset( $x['doc'] ) ? esc_html( self::DOCS[ $x['doc'] ] . ' ' . $x['num'] . ' · ' . $place( $x, 'doc' ) ) : '—' ) . '</td><td>' . esc_html( Tax::label( $child ? 'child' : $x['exempt'] ) ) . ( ! $child && '' !== $x['exempt'] ? '<br><strong>Da verificare</strong>' : '' ) . '</td></tr>';
 		}
 		echo '</tbody></table></div></section>';
+	}
+
+	/** @param array<string,mixed> $s */
+	private static function document( int $id, array $s ): void {
+		if ( 'off' === Documents::mode() ) {
+			return;
+		}
+		$i    = Documents::info( $s['row'] );
+		$say  = array( '' => 'L\'ospite non lo ha ancora inviato.', 'redo' => 'Hai chiesto all\'ospite di rifare le foto.', 'check' => 'Stripe sta aspettando o controllando il documento.', 'done' => 'stripe' === $i['mode'] ? 'Stripe ha verificato che il documento è autentico.' : ( 'manuale' === $i['mode'] ? 'Accettato a mano.' : 'Foto ricevute: guardale prima di dare il codice.' ) );
+		$warn = array( 'grey' => 'Le foto sono quasi senza colore: potrebbe essere una fotocopia.', 'name' => 'Il nome letto da Stripe è diverso da quello scritto dall\'ospite.' );
+		echo '<section class="cvm-card cvm-section" data-ci-booking="' . $id . '"><h2>Documento</h2><p>' . esc_html( $say[ $i['status'] ] ?? '' ) . '</p>';
+		foreach ( $i['flags'] as $f ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html( $warn[ $f ] ?? $f ) . '</p></div>';
+		}
+		foreach ( Documents::stored( $id ) as $side ) {
+			$u = wp_nonce_url( add_query_arg( array( 'action' => 'cvm_doc', 'booking' => $id, 'side' => $side ), admin_url( 'admin-post.php' ) ), 'cvm_doc' );
+			echo '<a href="' . esc_url( $u ) . '" target="_blank" rel="noopener"><img class="cvm-doc" src="' . esc_url( $u ) . '" alt="' . ( 'back' === $side ? 'Retro' : 'Fronte' ) . '"></a> ';
+		}
+		if ( '' !== $i['sid'] ) {
+			echo '<p><a class="button" target="_blank" rel="noopener" href="https://dashboard.stripe.com/' . ( 'live' === $i['smode'] ? '' : 'test/' ) . 'identity/verification-sessions/' . esc_attr( $i['sid'] ) . '">Vedi il documento su Stripe</a></p>';
+		}
+		if ( ! empty( $i['gone'] ) ) {
+			echo '<p class="description">Immagini cancellate: la registrazione è conclusa.</p>';
+		}
+		echo '<p>' . ( 'done' === $i['status'] ? '<button type="button" class="button" data-ci-do="doc-redo" data-ask="Le foto di adesso vengono cancellate e l\'ospite dovrà rifarle. Continuare?">Non va bene: falle rifare</button>' : '<button type="button" class="button" data-ci-do="doc-ok" data-ask="Accettare il documento senza foto o verifica?">Accetta a mano</button>' ) . '</p><p class="cvm-result" aria-live="polite"></p></section>';
 	}
 
 	private static function register(): void {

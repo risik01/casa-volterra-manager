@@ -32,6 +32,17 @@
 	root.addEventListener('click', function (e) {
 		var b = e.target.closest('[data-vault]'); if (!b) { return; }
 		if (b.dataset.vault === 'start') { setup(); }
+		if (b.dataset.vault === 'login-on' && window.confirm('Dal prossimo accesso, a tutti gli amministratori elencati servirà anche il codice. Hai salvato i codici di recupero?')) { post({ 'do': 'login-on' }).then(function () { location.reload(); }).catch(fail); }
+		if (b.dataset.vault === 'login-off' && window.confirm('Tornare alla sola password?')) { post({ 'do': 'login-off' }).then(function () { location.reload(); }).catch(fail); }
+		if (b.dataset.vault === 'key') {
+			post({ 'do': 'key' }).then(function (d) {
+				var pre = el('pre', d.line, 'cvm-vault-codes'), copy = el('button', 'Copia', 'button'), done = el('button', 'L\'ho salvata', 'button button-primary');
+				copy.type = done.type = 'button'; pre.style.whiteSpace = 'pre-wrap'; pre.style.wordBreak = 'break-all';
+				copy.addEventListener('click', function () { navigator.clipboard.writeText(d.line).then(function () { copy.textContent = 'Copiata'; }); });
+				done.addEventListener('click', function () { post({ 'do': 'key-saved' }).then(function () { location.reload(); }).catch(fail); });
+				box.replaceChildren(el('h3', 'La tua chiave di cifratura'), el('p', 'Incollala in una nota del tuo gestore di password, con titolo "Casa Volterra, chiave archivio". Non mandarla per email o in chat.'), pre, copy, document.createTextNode(' '), done);
+			}).catch(fail);
+		}
 		if (b.dataset.vault === 'lock') { post({ 'do': 'lock' }).then(function () { location.reload(); }).catch(fail); }
 		if (b.dataset.vault === 'recovery' && window.confirm('I codici di recupero di prima smettono di valere. Continuare?')) { post({ 'do': 'recovery' }).then(function (r) { codes(r.recovery); }).catch(fail); }
 	});

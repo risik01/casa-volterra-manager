@@ -34,12 +34,14 @@ $adm  = get_users( array( 'role' => 'administrator', 'number' => 1 ) )[0]->ID;
 $wpdb->query( 'DELETE FROM ' . Bookings::table() );
 $wpdb->query( 'DELETE FROM ' . Messages::table() );
 $wpdb->query( 'DELETE FROM ' . Store::table() );
+$wpdb->query( 'DELETE FROM ' . CVM\Checkin\Documents::table() );
 $GLOBALS['mails'] = array();
 add_filter( 'pre_wp_mail', static function ( $n, $a ) { $GLOBALS['mails'][] = $a; return true; }, 10, 2 );
 $def = array();
 foreach ( Module::schema() as $k => $d ) {
 	$def[ substr( $k, 8 ) ] = $d['default'];
 }
+$def['doc_mode'] = 'off'; // I primi controlli riguardano dati e tassa; il documento ha i suoi più sotto.
 $set = static fn( array $x ) => Settings::update( array( 'checkin' => $x ) );
 Settings::update( array( 'checkin' => $def, 'modules' => array( 'checkin' => true, 'guide' => true, 'messages' => true, 'direct' => true ), 'property' => array( 'max_guests' => 4, 'phone' => '+39 000 1', 'checkin_time' => '15:00' ), 'direct' => array( 'stripe_mode' => 'test' ), 'messages' => array( 'checkin_url' => '', 'guide_url' => '', 'auto_enabled' => true, 'documents_mode' => 'suggest', 'documents_days' => 0, 'documents_time' => '09:00' ) ) );
 Secrets::set( 'stripe_test_secret', 'sk_test_x' );
@@ -141,7 +143,7 @@ check( Guide::unlocked( $b ) && '' !== Templates::vars( $b, 'it' )['guide_link']
 Msg::automate( $noon );
 check( ! Messages::find_by_dedupe( "auto:documents:{$b['id']}" ), 'nessun promemoria a chi ha finito' );
 $h = GuidePage::html( $b, $tok, 'it' );
-check( ! str_contains( $h, '9341' ) && str_contains( $h, 'videochiamata' ), 'codice nascosto finché non lo riconosci' );
+check( ! str_contains( $h, '9341' ) && str_contains( $h, 'alla porta' ), 'codice nascosto finché non lo riconosci' );
 
 /* Azioni */
 $do = static fn( array $bk, string $a ) => rest( 'admin/checkin', array( 'booking' => (int) $bk['id'], 'do' => $a ) );
@@ -155,7 +157,7 @@ check( ! Guide::code_visible( $b, $noon ), 'riconoscimento annullato: codice di 
 $b2 = $mk( 'b', 3, 5 );
 check( 409 === $do( $b2, 'cash' )->get_status(), 'niente incasso senza dati' );
 $tk2 = Guide::token( $b2 );
-$_SERVER['REMOTE_ADDR'] = '10.2.0.9';
+$_SERVER['REMOTE_ADDR'] = '10.5.' . random_int( 1, 250 ) . '.' . random_int( 1, 250 );
 rest( 'checkin/submit', array( 'token' => $tk2, 'confirm' => true, 'party' => 'group', 'guests' => array( $main, $two ) ) );
 $g = Store::guests( Store::get( (int) $b2['id'] ) );
 check( '18' === $g[0]['role'] && '20' === $g[1]['role'], 'capogruppo e membro del gruppo' );
@@ -178,6 +180,84 @@ $set( array( 'retention_days' => 30 ) );
 check( 1 === Service::purge() && ! Store::guests( Store::get( (int) $b3['id'] ) ) && Store::guests( Store::get( (int) $b['id'] ) ), 'dati vecchi cancellati, recenti no' );
 $s = Service::state( Bookings::find( (int) $b3['id'] ) );
 check( 4.0 === $s['due'], 'riepilogo della tassa conservato' );
+/* Documento e porta */
+$set( array( 'doc_mode' => 'photo' ) );
+$_SERVER['REMOTE_ADDR'] = '10.4.' . random_int( 1, 250 ) . '.' . random_int( 1, 250 );
+$b4 = $mk( 'd', 0, 2, array( 'channel' => 'airbnb' ) );
+$tk = Guide::token( $b4 );
+$set( array( 'tax_by_airbnb' => true ) );
+$jpg = static function ( int $w, int $h, bool $colour, int $seed = 1 ): string {
+	$i = imagecreatetruecolor( $w, $h );
+	mt_srand( $seed );
+	for ( $n = 0; $n < 400; $n++ ) {
+		$c = mt_rand( 40, 220 );
+		imagefilledrectangle( $i, $x = mt_rand( 0, $w ), $y = mt_rand( 0, $h ), $x + 90, $y + 60, $colour ? imagecolorallocate( $i, $c, 255 - $c, mt_rand( 0, 255 ) ) : imagecolorallocate( $i, $c, $c, $c ) );
+	}
+	ob_start();
+	imagejpeg( $i, null, 85 );
+	return 'data:image/jpeg;base64,' . base64_encode( ob_get_clean() );
+};
+$send = static fn( $f, $r = null ) => rest( 'checkin/document', array( 'token' => $tk, 'front' => $f, 'back' => $r ) );
+check( 409 === $send( $jpg( 1600, 1000, true ), $jpg( 1600, 1000, true, 2 ) )->get_status(), 'foto solo dopo i dati' );
+rest( 'checkin/submit', array( 'token' => $tk, 'confirm' => true, 'guests' => array( $main ) ) );
+check( ! Guide::unlocked( $b4 ) && str_contains( Page::html( $b4, $tk, 'it' ), 'data-side="back"' ), 'manca la foto: guida chiusa, fronte e retro richiesti' );
+$r = $send( $jpg( 1600, 1000, true ), $jpg( 400, 300, true ) );
+check( 422 === $r->get_status() && 'small' === $r->get_data()['code'] && 'back' === $r->get_data()['side'], 'foto troppo piccola rifiutata' );
+check( 'photo' === $send( 'data:image/jpeg;base64,' . base64_encode( '<?php echo 1;' ), 'x' )->get_data()['code'], 'file che non è una foto rifiutato' );
+check( 'same' === $send( $jpg( 1600, 1000, true ), $jpg( 1600, 1000, true ) )->get_data()['code'], 'stessa foto due volte rifiutata' );
+check( 200 === $send( $jpg( 3200, 2000, false ), $jpg( 1600, 1000, false, 2 ) )->get_status() && Guide::unlocked( $b4 ), 'foto accettate: guida aperta' );
+$doc = CVM\Checkin\Documents::class;
+$im  = getimagesizefromstring( $doc::image( (int) $b4['id'], 'front' ) );
+check( 2000 === $im[0] && ! str_contains( (string) $wpdb->get_var( 'SELECT img FROM ' . $doc::table() ), 'JFIF' ) && array( 'grey' ) === $doc::info( Store::get( (int) $b4['id'] ) )['flags'], 'foto ridotte, cifrate, sospetta fotocopia segnalata' );
+$GLOBALS['mails'] = array();
+$far = $mk( 'e', 20, 22 );
+check( 409 === rest( 'checkin/door', array( 'token' => Guide::token( $far ) ) )->get_status(), 'alla porta: non settimane prima' );
+Settings::update( array( 'property' => array( 'checkin_time' => '00:00' ) ) );
+rest( 'checkin/door', array( 'token' => $tk ) );
+rest( 'checkin/door', array( 'token' => $tk ) );
+check( 1 === count( $GLOBALS['mails'] ) && str_contains( $GLOBALS['mails'][0]['subject'], 'alla porta' ) && ! str_contains( Page::html( $b4, $tk, 'it' ), '9341' ), 'alla porta: un solo avviso, codice ancora nascosto', array( array_column( $GLOBALS['mails'], 'subject' ), wp_strip_all_tags( Page::html( $b4, $tk, 'it' ) ) ) );
+$do( $b4, 'identify' );
+check( str_contains( Page::html( $b4, $tk, 'it' ), '9341' ), 'ti ho visto: il codice compare sul telefono' );
+$do( $b4, 'doc-redo' );
+check( ! $doc::stored( (int) $b4['id'] ) && ! Guide::unlocked( $b4 ) && str_contains( Page::html( $b4, $tk, 'it' ), 'rifalle' ), 'foto rifiutate: da rifare' );
+$send( $jpg( 1600, 1000, true ), $jpg( 1600, 1000, true, 2 ) );
+check( 0 === $doc::cleanup(), 'soggiorno in corso: foto conservate' );
+Store::put( (int) $b4['id'], array( 'police_status' => 'sent', 'police_at' => Util::now_mysql() ) );
+$wpdb->replace( CVM\Police\Receipts::table(), array( 'day' => Util::today(), 'pdf' => 'x', 'fetched_at' => Util::now_mysql() ) );
+check( 1 === $doc::cleanup() && ! $doc::stored( (int) $b4['id'] ) && Store::guests( Store::get( (int) $b4['id'] ) ) && Guide::unlocked( $b4 ), 'ricevuta arrivata: via le foto, restano i dati' );
+$wpdb->query( 'DELETE FROM ' . CVM\Police\Receipts::table() );
+
+/* Stripe Identity */
+$set( array( 'doc_mode' => 'stripe' ) );
+$GLOBALS['vs'] = array( 'id' => 'vs_1', 'status' => 'requires_input', 'url' => 'https://verify.stripe.test/1' );
+$GLOBALS['vsn'] = 0;
+add_filter( 'cvm_stripe_transport', static fn( $old ) => static function ( $m, $url, $h, $body ) use ( $old ) {
+	if ( str_contains( $url, '/identity/' ) ) {
+		$GLOBALS['vsn'] += str_ends_with( $url, '/verification_sessions' ) ? 1 : 0;
+		$GLOBALS['vsb']  = $body;
+		return ! empty( $GLOBALS['vs']['off'] ) ? array( 'status' => 400, 'body' => '{"error":{"message":"not activated"}}' ) : array( 'status' => 200, 'body' => wp_json_encode( $GLOBALS['vs'] ) );
+	}
+	return $old( $m, $url, $h, $body );
+}, 20 );
+$b5 = $mk( 'f', 1, 4, array( 'channel' => 'airbnb' ) );
+$t5 = Guide::token( $b5 );
+rest( 'checkin/submit', array( 'token' => $t5, 'confirm' => true, 'guests' => array( $main ) ) );
+$u = rest( 'checkin/identity', array( 'token' => $t5 ) )->get_data()['url'];
+rest( 'checkin/identity', array( 'token' => $t5 ) );
+check( 'https://verify.stripe.test/1' === $u && 1 === $GLOBALS['vsn'], 'Stripe: una sola verifica anche con due clic' );
+$GLOBALS['vs']['last_error'] = array( 'code' => 'document_unverified_other' );
+$doc::refresh( Store::get( (int) $b5['id'] ) );
+check( ! Guide::unlocked( $b5 ) && str_contains( Page::html( $b5, $t5, 'it' ), 'non è riuscita' ), 'documento non autentico: non passa' );
+$GLOBALS['vs'] = array( 'id' => 'vs_1', 'status' => 'verified', 'verified_outputs' => array( 'first_name' => 'MARIA', 'last_name' => 'VERDI' ) );
+$doc::refresh( Store::get( (int) $b5['id'] ) );
+check( Guide::unlocked( $b5 ) && array( 'name' ) === $doc::info( Store::get( (int) $b5['id'] ) )['flags'], 'documento autentico: passa, e il nome diverso è segnalato' );
+$b6 = $mk( 'g', 2, 6, array( 'channel' => 'airbnb' ) );
+$t6 = Guide::token( $b6 );
+rest( 'checkin/submit', array( 'token' => $t6, 'confirm' => true, 'guests' => array( $main ) ) );
+$GLOBALS['vs'] = array( 'off' => 1 );
+rest( 'checkin/identity', array( 'token' => $t6 ) );
+check( str_contains( Page::html( $b6, $t6, 'it' ), 'cvm-docs' ), 'Stripe Identity spento: l\'ospite passa alle foto' );
+
 ob_start();
 $_GET = array( 'page' => 'cvm-checkin', 'tab' => 'tassa' );
 CVM\Admin\CheckinPage::render();

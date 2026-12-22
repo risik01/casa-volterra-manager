@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 — documento, arrivo alla porta, accesso con codice
+
+- **Niente videochiamate.** Il terzo passo del check-in è la foto del documento, fronte e retro (una sola pagina per il passaporto). Il telefono rifiuta foto mosse, scure, piccole o con riflessi; se sono senza colore, la scheda segnala una possibile fotocopia.
+- **Stripe Identity** (facoltativo, a pagamento): verifica che il documento sia autentico e fisicamente presente. Se non è disponibile, l'ospite passa alle foto.
+- Le foto sono cifrate, si vedono solo ad archivio aperto e si cancellano con la ricevuta della Polizia o 7 giorni dopo la partenza.
+- **Sono alla porta**: l'ospite preme il pulsante, tu ricevi un'email (e l'evento `guest_at_door` in Home Assistant), guardi la telecamera e confermi. Il codice compare da solo sul suo telefono.
+- **Accesso a WordPress con lo stesso codice** dell'archivio, per gli amministratori. Si attiva da *Archivio aperto → Sicurezza*.
+- Copia della chiave di cifratura con un pulsante.
+
 ## 0.7.0 — Alloggiati Web, ricevute e archivio protetto
 
 - **Archivio protetto**: dati degli ospiti e ricevute si aprono solo con il codice di un'app authenticator, oltre alla password di WordPress. Resta aperto 15 minuti. Codici di recupero, blocco dopo 5 errori, avvisi per email, registro degli accessi. Telefono e codici persi: `define( 'CVM_VAULT_RESET', true );` in wp-config.php.

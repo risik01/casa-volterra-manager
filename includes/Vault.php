@@ -15,12 +15,16 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Vault {
 
+	private static string $who = '';
+
 	private const OPTION   = 'cvm_vault';
 	private const MINUTES  = 15;
 	private const FAILURES = 5;
 	private const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 	public static function init(): void {
+		add_filter( 'authenticate', array( self::class, 'gate' ), 9999, 1 );
+		add_action( 'login_form_cvm_2fa', array( self::class, 'second_step' ) );
 		add_action(
 			'rest_api_init',
 			static function (): void {
@@ -39,9 +43,9 @@ final class Vault {
 		return is_array( $all ) && ! empty( $all['vault_totp'] );
 	}
 
-	private static function session(): string {
-		$t = wp_get_session_token();
-		return '' === $t ? '' : 'cvm_vault_' . substr( hash_hmac( 'sha256', get_current_user_id() . '|' . $t, wp_salt( 'nonce' ) ), 0, 32 );
+	private static function session( string $t = '', int $user = 0 ): string {
+		$t = '' !== $t ? $t : wp_get_session_token();
+		return '' === $t ? '' : 'cvm_vault_' . substr( hash_hmac( 'sha256', ( $user ?: get_current_user_id() ) . '|' . $t, wp_salt( 'nonce' ) ), 0, 32 );
 	}
 
 	public static function open(): bool {
@@ -49,8 +53,8 @@ final class Vault {
 		return '' !== $k && self::configured() && current_user_can( Installer::CAP_MANAGE ) && (int) get_transient( $k ) > time();
 	}
 
-	private static function grant(): void {
-		set_transient( self::session(), time() + self::MINUTES * MINUTE_IN_SECONDS, self::MINUTES * MINUTE_IN_SECONDS );
+	private static function grant( string $key = '' ): void {
+		set_transient( '' !== $key ? $key : self::session(), time() + self::MINUTES * MINUTE_IN_SECONDS, self::MINUTES * MINUTE_IN_SECONDS );
 	}
 
 	public static function lock(): void {
@@ -62,7 +66,7 @@ final class Vault {
 	/** @return array<string,mixed> */
 	private static function data(): array {
 		$d = get_option( self::OPTION, array() );
-		return ( is_array( $d ) ? $d : array() ) + array( 'recovery' => array(), 'step' => 0, 'fails' => array() );
+		return ( is_array( $d ) ? $d : array() ) + array( 'recovery' => array(), 'step' => 0, 'fails' => array(), 'login' => false, 'key_saved' => false );
 	}
 
 	/** @param array<string,mixed> $d */
@@ -129,9 +133,104 @@ final class Vault {
 
 	/** @param string[] $lines */
 	private static function tell( string $title, array $lines ): void {
-		$who = wp_get_current_user()->user_login;
+		$who = wp_get_current_user()->user_login ?: self::$who;
 		Log::warning( 'vault', $title, array( 'utente' => $who ) );
 		Mailer::notice( $title, array_merge( array( 'Utente: ' . $who, '' ), $lines, array( '', 'Se non sei stato tu, cambia subito la password di WordPress.' ) ) );
+	}
+
+	/** Prova un codice. '' se va bene, altrimenti il motivo. */
+	private static function attempt( string $code ): string {
+		$fails = array_values( array_filter( (array) self::data()['fails'], static fn( $t ) => $t > time() - 15 * MINUTE_IN_SECONDS ) );
+		if ( count( $fails ) >= self::FAILURES ) {
+			return 'Troppi tentativi: riprova tra 15 minuti.';
+		}
+		if ( self::check( $code ) ) {
+			self::put( array( 'fails' => array() ) );
+			return '';
+		}
+		$fails[] = time();
+		self::put( array( 'fails' => $fails ) );
+		if ( count( $fails ) >= self::FAILURES ) {
+			self::tell( 'Troppi codici sbagliati per l\'archivio protetto', array( 'Archivio e accesso con codice restano chiusi per 15 minuti.' ) );
+		}
+		return 'Codice non valido o già usato.';
+	}
+
+	/* ---------- Accesso a WordPress ---------- */
+
+	public static function login_on(): bool {
+		return self::configured() && ! empty( self::data()['login'] );
+	}
+
+	/**
+	 * Dopo la password giusta, chi gestisce il sito deve dare anche il codice. Le password per applicazioni non passano da qui.
+	 *
+	 * @param mixed $user
+	 * @return mixed
+	 */
+	public static function gate( $user ) {
+		if ( ! $user instanceof \WP_User || ! self::login_on() || did_action( 'application_password_did_authenticate' ) || ! ( $user->has_cap( Installer::CAP_MANAGE ) || $user->has_cap( 'manage_options' ) ) ) {
+			return $user;
+		}
+		if ( 'wp-login.php' !== ( $GLOBALS['pagenow'] ?? '' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) ) {
+			return new \WP_Error( 'cvm_2fa', 'Per questo utente serve il codice dell\'authenticator: accedi da wp-login.php.' );
+		}
+		// phpcs:disable WordPress.Security.NonceVerification
+		$key = bin2hex( random_bytes( 20 ) );
+		set_transient(
+			'cvm_2fa_' . hash( 'sha256', $key ),
+			array(
+				'user'     => $user->ID,
+				'remember' => ! empty( $_POST['rememberme'] ),
+				'to'       => isset( $_REQUEST['redirect_to'] ) && is_string( $_REQUEST['redirect_to'] ) ? esc_url_raw( wp_unslash( $_REQUEST['redirect_to'] ) ) : '',
+				'interim'  => isset( $_REQUEST['interim-login'] ),
+				'pass'     => substr( $user->user_pass, -12 ),
+			),
+			10 * MINUTE_IN_SECONDS
+		);
+		// phpcs:enable
+		self::form( $key );
+	}
+
+	private static function form( string $key, string $error = '' ): void {
+		nocache_headers();
+		login_header( 'Codice di verifica', '' !== $error ? '' : '<p class="message">Scrivi il codice dell\'app authenticator, lo stesso dell\'archivio di Casa Volterra. Vale anche un codice di recupero.</p>', '' !== $error ? new \WP_Error( 'cvm_2fa', $error ) : null );
+		echo '<form method="post" action="' . esc_url( site_url( 'wp-login.php?action=cvm_2fa', 'login_post' ) ) . '"><input type="hidden" name="cvm_key" value="' . esc_attr( $key ) . '"><p><label for="cvm_code">Codice</label><input type="text" name="cvm_code" id="cvm_code" class="input" size="20" maxlength="20" autocomplete="one-time-code" autofocus required></p><p class="submit"><button class="button button-primary button-large">Accedi</button></p></form>';
+		login_footer( 'cvm_code' );
+		exit;
+	}
+
+	public static function second_step(): void {
+		// phpcs:disable WordPress.Security.NonceVerification
+		$key = isset( $_POST['cvm_key'] ) && is_string( $_POST['cvm_key'] ) ? preg_replace( '/[^a-f0-9]/', '', $_POST['cvm_key'] ) : '';
+		$in  = isset( $_POST['cvm_code'] ) && is_string( $_POST['cvm_code'] ) ? sanitize_text_field( wp_unslash( $_POST['cvm_code'] ) ) : '';
+		// phpcs:enable
+		$id   = 'cvm_2fa_' . hash( 'sha256', (string) $key );
+		$p    = '' !== $key ? get_transient( $id ) : false;
+		$user = is_array( $p ) ? get_user_by( 'id', $p['user'] ) : false;
+		if ( ! $user || substr( $user->user_pass, -12 ) !== $p['pass'] || ! self::configured() ) {
+			wp_safe_redirect( wp_login_url() );
+			exit;
+		}
+		self::$who = $user->user_login;
+		$bad       = self::attempt( $in );
+		if ( '' !== $bad ) {
+			self::form( (string) $key, $bad );
+		}
+		delete_transient( $id );
+		$token = \WP_Session_Tokens::get_instance( $user->ID )->create( time() + ( $p['remember'] ? 14 : 2 ) * DAY_IN_SECONDS );
+		wp_set_auth_cookie( $user->ID, (bool) $p['remember'], '', $token );
+		wp_set_current_user( $user->ID );
+		self::grant( self::session( $token, $user->ID ) );
+		do_action( 'wp_login', $user->user_login, $user );
+		if ( $p['interim'] ) {
+			$GLOBALS['interim_login'] = 'success'; // La finestrella "sessione scaduta" si chiude da sola.
+			login_header( '', '<p class="message">Accesso eseguito.</p>' );
+			echo '</div></body></html>';
+			exit;
+		}
+		wp_safe_redirect( '' !== $p['to'] ? $p['to'] : admin_url() );
+		exit;
 	}
 
 	/* ---------- REST ---------- */
@@ -175,23 +274,27 @@ final class Vault {
 			self::tell( 'Authenticator attivato per l\'archivio protetto', array() );
 			return $ok( array( 'recovery' => self::new_recovery() ) );
 		}
+		if ( self::open() && in_array( $do, array( 'login-on', 'login-off' ), true ) ) {
+			self::put( array( 'login' => 'login-on' === $do ) );
+			self::tell( 'login-on' === $do ? 'Doppia verifica all\'accesso attivata' : 'Doppia verifica all\'accesso disattivata', array() );
+			return $ok();
+		}
+		if ( 'key' === $do && self::open() ) {
+			Log::warning( 'vault', 'Chiave di cifratura mostrata', array( 'utente' => wp_get_current_user()->user_login ) );
+			return defined( 'CVM_SECRET_KEY' ) && '' !== (string) CVM_SECRET_KEY ? $ok( array( 'line' => "define( 'CVM_SECRET_KEY', '" . CVM_SECRET_KEY . "' );" ) ) : $err( 'In wp-config.php manca CVM_SECRET_KEY.' );
+		}
+		if ( 'key-saved' === $do && self::open() ) {
+			self::put( array( 'key_saved' => true ) );
+			return $ok();
+		}
 		if ( 'recovery' === $do && self::open() ) {
 			return $ok( array( 'recovery' => self::new_recovery() ) );
 		}
 		if ( 'unlock' === $do && self::configured() ) {
-			$fails = array_values( array_filter( (array) self::data()['fails'], static fn( $t ) => $t > time() - 15 * MINUTE_IN_SECONDS ) );
-			if ( count( $fails ) >= self::FAILURES ) {
-				return $err( 'Troppi tentativi: riprova tra 15 minuti.', 429 );
+			$bad = self::attempt( $code );
+			if ( '' !== $bad ) {
+				return $err( $bad, str_starts_with( $bad, 'Troppi' ) ? 429 : 422 );
 			}
-			if ( ! self::check( $code ) ) {
-				$fails[] = time();
-				self::put( array( 'fails' => $fails ) );
-				if ( count( $fails ) >= self::FAILURES ) {
-					self::tell( 'Troppi codici sbagliati per l\'archivio protetto', array( 'L\'archivio resta chiuso per 15 minuti.' ) );
-				}
-				return $err( 'Codice non valido o già usato.' );
-			}
-			self::put( array( 'fails' => array() ) );
 			self::grant();
 			Log::info( 'vault', 'Archivio protetto aperto', array( 'utente' => wp_get_current_user()->user_login ) );
 			return $ok();
@@ -205,6 +308,10 @@ final class Vault {
 		echo '<section class="cvm-card cvm-section cvm-vault" data-state="' . esc_attr( $state ) . '">';
 		if ( 'open' === $state ) {
 			echo '<p><strong>🔓 Archivio aperto</strong> per 15 minuti. <button type="button" class="button" data-vault="lock">Chiudi ora</button> <button type="button" class="button-link" data-vault="recovery">Nuovi codici di recupero</button> · <button type="button" class="button-link" data-vault="start">Cambia telefono</button></p><p class="description">Codici di recupero rimasti: ' . count( self::data()['recovery'] ) . '</p>';
+			$on  = self::login_on();
+			$who = array_map( static fn( $u ) => $u->user_login, get_users( array( 'capability' => 'manage_options' ) ) );
+			echo '<details' . ( $on && self::data()['key_saved'] ? '' : ' open' ) . '><summary><strong>Sicurezza</strong></summary><p><strong>Accesso a WordPress:</strong> ' . ( $on ? 'password più codice, attivo. <button type="button" class="button" data-vault="login-off">Disattiva</button>' : 'solo password. <button type="button" class="button button-primary" data-vault="login-on">Chiedi il codice anche all\'accesso</button>' ) . '</p><p class="description">Usa lo stesso codice di questo archivio, nessuna voce in più nell\'app. Vale per gli amministratori: ' . esc_html( implode( ', ', $who ) ) . '. Chi non ha il codice sul telefono non entra più.</p>';
+			echo '<p><strong>Chiave di cifratura:</strong> ' . ( self::data()['key_saved'] ? 'copia messa al sicuro ✓ ' : 'da copiare una volta. ' ) . '<button type="button" class="button" data-vault="key">Mostra e copia</button></p><p class="description">È la chiave che apre dati e ricevute. Se il sito si perde e va ripristinato altrove, senza questa riga restano illeggibili.</p></details>';
 		} elseif ( 'locked' === $state ) {
 			echo '<h2>🔒 Archivio protetto</h2><p>Scrivi il codice a 6 cifre dell\'app authenticator, o un codice di recupero.</p><form class="cvm-vault-form"><label class="screen-reader-text" for="cvm-vault-code">Codice</label><input type="text" id="cvm-vault-code" class="regular-text" autocomplete="one-time-code" maxlength="20" required> <button class="button button-primary">Apri</button></form>';
 		} else {

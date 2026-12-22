@@ -86,13 +86,14 @@ final class Settings {
 			'ha.webhook_url'        => array( 'type' => 'url', 'default' => '', 'label' => 'URL del webhook', 'help' => 'Per esempio https://<tuo-home-assistant>/api/webhook/casa_volterra. Serve che Home Assistant sia raggiungibile dal server del sito. Se non lo è, basta la lettura periodica con il token.' ),
 			'ha.events'             => array(
 				'type'    => 'multi',
-				'default' => array( 'booking_created', 'booking_updated', 'booking_cancelled', 'arrival_today', 'departure_today' ),
+				'default' => array( 'booking_created', 'booking_updated', 'booking_cancelled', 'arrival_today', 'departure_today', 'guest_at_door' ),
 				'options' => array(
 					'booking_created'   => 'Nuova prenotazione',
 					'booking_updated'   => 'Prenotazione modificata',
 					'booking_cancelled' => 'Prenotazione cancellata',
 					'arrival_today'     => 'Arrivo oggi (alle 7:00)',
 					'departure_today'   => 'Partenza oggi (alle 7:00)',
+					'guest_at_door'     => 'L\'ospite è alla porta',
 				),
 				'label'   => 'Eventi da inviare',
 			),

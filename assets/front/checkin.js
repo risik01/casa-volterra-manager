@@ -12,6 +12,65 @@
 				.catch(function () { pay.disabled = false; pay.textContent = label; box.textContent = pay.dataset.error; });
 		});
 	}
+	/* Pulsanti che chiamano il server e poi vanno alla pagina indicata, o ricaricano. */
+	['identity', 'door'].forEach(function (what) {
+		var b = document.getElementById('cvm-' + what); if (!b) { return; }
+		b.addEventListener('click', function () {
+			var label = b.textContent, box = b.parentNode.querySelector('.err[role=alert]');
+			b.disabled = true; b.textContent = b.dataset.wait; box.textContent = '';
+			fetch(b.dataset.base + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: b.dataset.token, lang: b.dataset.lang }) })
+				.then(function (r) { return r.json(); })
+				.then(function (d) { if (!d.ok && d.code !== 'already') { throw 0; } if (d.url) { location.href = d.url; } else { location.reload(); } })
+				.catch(function () { b.disabled = false; b.textContent = label; box.textContent = b.dataset.error; });
+		});
+	});
+	var again = document.querySelector('[data-reload]');
+	if (again) { setTimeout(function () { location.reload(); }, again.dataset.reload * 1000); }
+
+	/* Foto del documento: controllo di nitidezza, luce e riflessi sul telefono, prima di inviare. */
+	var docs = document.getElementById('cvm-docs');
+	function quality(cv) {
+		var w = 480, h = Math.max(1, Math.round(cv.height * w / cv.width)), c = document.createElement('canvas'), x, d, g = new Float32Array(w * h), i, sum = 0, hot = 0, lap = 0, lap2 = 0, n = 0, v;
+		c.width = w; c.height = h; x = c.getContext('2d'); x.drawImage(cv, 0, 0, w, h); d = x.getImageData(0, 0, w, h).data;
+		for (i = 0; i < w * h; i++) { g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; sum += g[i]; if (g[i] > 252) { hot++; } }
+		for (var y = 1; y < h - 1; y++) { for (var k = 1; k < w - 1; k++) { i = y * w + k; v = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]; lap += v; lap2 += v * v; n++; } }
+		if (sum / g.length < 45) { return 'dark'; }
+		if (hot / g.length > 0.25) { return 'glare'; }
+		return lap2 / n - Math.pow(lap / n, 2) < 35 ? 'blur' : '';
+	}
+	if (docs) {
+		var W = JSON.parse(docs.dataset.t), shots = {}, go = docs.querySelector('[type=submit]'), all = docs.querySelectorAll('.shot'), out = go.nextElementSibling;
+		all.forEach(function (box) {
+			var inp = box.querySelector('input'), img = box.querySelector('img'), err = box.querySelector('.err'), lab = box.querySelector('label span');
+			inp.addEventListener('change', function () {
+				var f = inp.files[0], u; if (!f) { return; }
+				u = URL.createObjectURL(f); err.textContent = '';
+				var pic = new Image();
+				pic.onerror = function () { err.textContent = W.e_photo; };
+				pic.onload = function () {
+					var k = Math.min(1, 1800 / Math.max(pic.naturalWidth, pic.naturalHeight)), c = document.createElement('canvas'), bad;
+					c.width = Math.round(pic.naturalWidth * k); c.height = Math.round(pic.naturalHeight * k); c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height);
+					bad = Math.max(c.width, c.height) < 900 || Math.min(c.width, c.height) < 500 ? 'small' : quality(c);
+					img.src = u; img.hidden = false; lab.textContent = '📷 ' + W.retake; inp.value = '';
+					if (bad) { delete shots[box.dataset.side]; err.textContent = W['e_' + bad]; } else { shots[box.dataset.side] = c.toDataURL('image/jpeg', 0.86); }
+					go.disabled = Object.keys(shots).length < all.length;
+				};
+				pic.src = u;
+			});
+		});
+		docs.addEventListener('submit', function (e) {
+			e.preventDefault(); go.disabled = true; go.textContent = W.wait; out.textContent = '';
+			fetch(docs.dataset.base + 'document', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: docs.dataset.token, front: shots.front, back: shots.back }) })
+				.then(function (r) { return r.json(); })
+				.then(function (d) {
+					if (d.ok || d.code === 'already') { location.reload(); return; }
+					go.textContent = W.doc_send; go.disabled = false;
+					var b = d.side && docs.querySelector('[data-side=' + d.side + '] .err');
+					(b || out).textContent = W['e_' + d.code] || W.e_generic;
+				})
+				.catch(function () { go.textContent = W.doc_send; go.disabled = false; out.textContent = W.e_generic; });
+		});
+	}
 	window.addEventListener('pageshow', function (e) { if (e.persisted) { location.reload(); } });
 	var form = document.getElementById('cvm-checkin');
 	if (!form) { return; }

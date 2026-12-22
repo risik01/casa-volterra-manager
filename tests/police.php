@@ -35,7 +35,7 @@ delete_transient( 'cvm_police_receipts' );
 Secrets::set( 'vault_totp', '' );
 $GLOBALS['mails'] = array();
 add_filter( 'pre_wp_mail', static function ( $n, $a ) { $GLOBALS['mails'][] = $a; return true; }, 10, 2 );
-Settings::update( array( 'modules' => array( 'checkin' => true, 'compliance' => true ), 'checkin' => array( 'require_id' => true ), 'police' => array( 'user' => 'PI000001', 'mode' => 'manual' ), 'property' => array( 'max_guests' => 4, 'checkin_time' => '00:00' ) ) );
+Settings::update( array( 'modules' => array( 'checkin' => true, 'compliance' => true ), 'checkin' => array( 'require_id' => true, 'doc_mode' => 'off' ), 'police' => array( 'user' => 'PI000001', 'mode' => 'manual' ), 'property' => array( 'max_guests' => 4, 'checkin_time' => '00:00' ) ) );
 
 /* Archivio protetto */
 check( '94287082' === '94' . Vault::code( 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 1 ) && '005924' === Vault::code( 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', intdiv( 1234567890, 30 ) ), 'codici uguali agli esempi dello standard RFC 6238' );
@@ -67,6 +67,14 @@ $v['fails'] = array();
 update_option( 'cvm_vault', $v );
 rest( 'vault', array( 'do' => 'unlock', 'code' => $rec[1] ) );
 check( Vault::open(), 'sblocco dopo l\'attesa' );
+
+/* Accesso con lo stesso codice */
+$usr = get_user_by( 'id', $adm );
+check( Vault::gate( $usr ) === $usr, 'accesso: senza doppia verifica basta la password' );
+rest( 'vault', array( 'do' => 'login-on' ) );
+check( Vault::login_on() && is_wp_error( Vault::gate( $usr ) ) && is_wp_error( Vault::gate( new WP_Error( 'x' ) ) ), 'accesso: da fuori la pagina di login la sola password non basta' );
+$sub = new WP_User( (object) array( 'ID' => 0, 'user_login' => 'ospite' ) );
+check( Vault::gate( $sub ) === $sub, 'accesso: chi non gestisce il sito non cambia' );
 
 /* Portale finto */
 $GLOBALS['log'] = array();

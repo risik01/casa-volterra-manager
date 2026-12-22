@@ -27,6 +27,14 @@ final class Page {
 		// phpcs:enable
 		$b = Guide::find( $token );
 		$b = $b && 'confirmed' === $b['status'] && $b['departure'] >= Util::today() ? $b : null;
+		if ( $b && ! get_transient( 'cvm_doc_poll_' . (int) $b['id'] ) ) {
+			set_transient( 'cvm_doc_poll_' . (int) $b['id'], 1, 4 );
+			try {
+				Documents::refresh( Store::get( (int) $b['id'] ) );
+			} catch ( \Throwable $e ) {
+				Log::warning( 'checkin', 'Verifica del documento non letta: ' . $e->getMessage() );
+			}
+		}
 		GuidePage::headers( (bool) $b );
 		if ( $b && '' !== $paid ) {
 			$row = Store::get( (int) $b['id'] );
@@ -40,6 +48,46 @@ final class Page {
 		}
 		echo self::html( $b, $token, $asked, sanitize_text_field( wp_unslash( $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '' ) ), '' !== $paid ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		exit;
+	}
+
+	/** @param array<string,mixed> $s */
+	private static function document( array $s, callable $t, callable $step, string $attr, string $lang ): string {
+		if ( 'off' === Documents::mode() ) {
+			return '';
+		}
+		$i = Documents::info( $s['row'] );
+		if ( 'done' === $i['status'] ) {
+			return $step( 3, 'step3', true, '<p>' . $t( 'doc_done' ) . '</p>' );
+		}
+		if ( 'stripe' === $i['mode'] ) {
+			$wait = 'processing' === $i['error'];
+			return $step( 3, 'step3', false, $wait ? '<p data-reload="20">' . $t( 'doc_wait' ) . '</p>' : ( '' !== $i['error'] ? '<p class="err">' . $t( 'doc_fail' ) . '</p>' : '' ) . '<p>' . $t( 'doc_intro' ) . ' ' . $t( 'doc_stripe' ) . '</p><button type="button" class="act main" id="cvm-identity" ' . $attr . ' data-wait="' . $t( 'wait' ) . '" data-error="' . $t( 'e_generic' ) . '">' . $t( 'doc_start' ) . '</button><p class="err" role="alert"></p>' );
+		}
+		$sides = Documents::sides( $s['row'] );
+		$body  = ( 'redo' === $i['status'] ? '<p class="err">' . $t( 'doc_redo' ) . '</p>' : '' ) . '<p>' . $t( 'doc_intro' ) . '</p><p>' . $t( 'doc_tips' ) . '</p><form id="cvm-docs" ' . $attr . ' data-t="' . esc_attr( (string) wp_json_encode( Texts::all( $lang ) ) ) . '">';
+		foreach ( $sides as $x ) {
+			$body .= '<div class="shot" data-side="' . $x . '"><strong>' . $t( 1 === count( $sides ) ? 'photo_page' : $x ) . '</strong><img alt="" hidden><label class="act"><span>📷 ' . $t( 'take' ) . '</span><input type="file" accept="image/*" capture="environment" class="sr"></label><p class="err" role="alert"></p></div>';
+		}
+		return $step( 3, 'step3', false, $body . '<button type="submit" class="act main" disabled>' . $t( 'doc_send' ) . '</button><p class="err" role="alert"></p><p class="small">' . $t( 'doc_privacy' ) . '</p></form>' );
+	}
+
+	/** @param array<string,mixed> $b @param array<string,mixed> $s */
+	private static function door( array $b, array $s, callable $t, callable $step, string $attr ): string {
+		$test = \CVM\Police\Service::is_test( $b );
+		if ( ! $s['ready'] ) {
+			return $step( 4, 'step4', false, '<p>' . $t( 'after' ) . '</p>' );
+		}
+		if ( $s['identified'] ) {
+			$code = $test ? '0000' : ( Guide::code_visible( $b ) ? \CVM\Secrets::get( 'lockbox_code' ) : '' );
+			return $step( 4, 'step4', true, '' !== $code ? '<p>' . $t( 'door_ok' ) . '</p><p class="code">' . esc_html( $code ) . '</p>' : '<p>' . $t( 'doc_done' ) . '</p>' );
+		}
+		$body = '<p>' . $t( 'door_info' ) . '</p>';
+		if ( $test || Guide::code_window( $b ) ) {
+			$sent  = (string) $s['row']['door_at'] > Util::ts_to_mysql( time() - 15 * MINUTE_IN_SECONDS );
+			$body  = $sent ? '<p data-reload="6"><strong>' . $t( 'door_wait' ) . '</strong></p>' : $body;
+			$body .= '<button type="button" class="act' . ( $sent ? '' : ' main' ) . '" id="cvm-door" ' . $attr . ' data-wait="' . $t( 'wait' ) . '" data-error="' . $t( 'e_generic' ) . '">🚪 ' . $t( 'door_btn' ) . '</button><p class="err" role="alert"></p>';
+		}
+		return $step( 4, 'step4', false, $body );
 	}
 
 	private static function money( float $v ): string {
@@ -103,8 +151,10 @@ final class Page {
 			}
 			$h .= $step( 2, 'step2', $s['left'] < 0.01, $body );
 		}
+		$attr = 'data-base="' . esc_url( rest_url( 'cvm/v1/checkin/' ) ) . '" data-token="' . esc_attr( $token ) . '" data-lang="' . esc_attr( $lang ) . '"';
+		$h   .= self::document( $s, $t, $step, $attr, $lang );
 		if ( Settings::get( 'checkin.require_id', true ) ) {
-			$h .= $step( 3, 'step3', $s['identified'], '<p>' . $t( $s['identified'] ? 'id_done' : ( $s['ready'] ? 'id_todo' : 'id_after' ) ) . '</p>' );
+			$h .= self::door( $b, $s, $t, $step, $attr );
 		}
 		if ( Modules::enabled( 'guide' ) && array_filter( GuideStore::get()['sections'], static fn( $x ) => ! empty( $x['active'] ) ) && Guide::unlocked( $b ) ) {
 			$h .= '<div class="acts"><a class="act main" href="' . esc_url( add_query_arg( 'l', $lang, Guide::url( $b ) ) ) . '">📖 ' . $t( 'guide' ) . '</a></div>';

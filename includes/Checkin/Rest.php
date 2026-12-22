@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 final class Rest {
 
 	public static function register(): void {
-		foreach ( array( 'submit', 'pay' ) as $cb ) {
+		foreach ( array( 'submit', 'pay', 'document', 'identity', 'door' ) as $cb ) {
 			register_rest_route( 'cvm/v1', '/checkin/' . $cb, array( 'methods' => 'POST', 'callback' => array( self::class, $cb ), 'permission_callback' => '__return_true' ) );
 		}
 		register_rest_route( 'cvm/v1', '/admin/checkin', array( 'methods' => 'POST', 'callback' => array( self::class, 'admin' ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) ) );
@@ -78,6 +78,68 @@ final class Rest {
 		}
 	}
 
+	public static function document( \WP_REST_Request $req ): \WP_REST_Response {
+		$b = self::booking( $req );
+		if ( $b instanceof \WP_REST_Response ) {
+			return $b;
+		}
+		$s = Service::state( $b );
+		if ( ! $s['submitted'] || $s['docs'] || 'photo' !== Documents::info( $s['row'] )['mode'] ) {
+			return self::fail( 'already', 409 );
+		}
+		try {
+			Documents::upload( $b, $s['row'], (array) $req->get_json_params() );
+		} catch ( \InvalidArgumentException $e ) {
+			[ $side, $why ] = explode( '.', $e->getMessage() );
+			return self::fail( $why, 422, array( 'side' => $side ) );
+		} catch ( \Throwable $e ) {
+			Log::error( 'checkin', $e->getMessage(), array( 'booking_id' => (int) $b['id'] ) );
+			return self::fail( 'generic', 500 );
+		}
+		return new \WP_REST_Response( array( 'ok' => true ) );
+	}
+
+	public static function identity( \WP_REST_Request $req ): \WP_REST_Response {
+		$b = self::booking( $req );
+		if ( $b instanceof \WP_REST_Response ) {
+			return $b;
+		}
+		$s = Service::state( $b );
+		if ( ! $s['submitted'] || $s['docs'] || 'stripe' !== Documents::info( $s['row'] )['mode'] ) {
+			return self::fail( 'already', 409 );
+		}
+		try {
+			return new \WP_REST_Response( array( 'ok' => true, 'url' => Documents::start( $b, $s['row'], self::lang( $req ) ) ) );
+		} catch ( \Throwable $e ) {
+			// Stripe Identity spento o fermo: l'ospite non resta bloccato, passa alle foto.
+			Log::error( 'checkin', 'Stripe Identity non disponibile, uso le foto: ' . $e->getMessage(), array( 'booking_id' => (int) $b['id'] ) );
+			Documents::put( (int) $b['id'], array( 'status' => '', 'mode' => 'photo' ) );
+			return new \WP_REST_Response( array( 'ok' => true, 'url' => '' ) );
+		}
+	}
+
+	/** L'ospite è davanti alla telecamera. */
+	public static function door( \WP_REST_Request $req ): \WP_REST_Response {
+		$b = self::booking( $req );
+		if ( $b instanceof \WP_REST_Response ) {
+			return $b;
+		}
+		$s = Service::state( $b );
+		if ( ! $s['ready'] || $s['identified'] || ! ( Guide::code_window( $b ) || \CVM\Police\Service::is_test( $b ) ) ) {
+			return self::fail( 'already', 409 );
+		}
+		$id = (int) $b['id'];
+		if ( (string) $s['row']['door_at'] < Util::ts_to_mysql( time() - 2 * MINUTE_IN_SECONDS ) ) {
+			Store::put( $id, array( 'door_at' => Util::now_mysql() ) );
+			Log::info( 'checkin', 'L\'ospite è alla porta', array( 'booking_id' => $id ) );
+			\CVM\Direct\Mailer::notice( '🚪 ' . trim( $b['first_name'] . ' ' . $b['last_name'] ) . ' è alla porta', array( 'Guarda la telecamera, confronta il volto con il documento e conferma: il codice comparirà sul suo telefono.', '', admin_url( 'admin.php?page=cvm-checkin&booking=' . $id ) ) );
+			if ( \CVM\Modules::enabled( 'homeassistant' ) ) {
+				\CVM\HomeAssistant::notify( 'guest_at_door', $b );
+			}
+		}
+		return new \WP_REST_Response( array( 'ok' => true, 'url' => '' ) );
+	}
+
 	/** @return \WP_REST_Response|\WP_Error */
 	public static function admin( \WP_REST_Request $req ) {
 		$do = (string) $req->get_param( 'do' );
@@ -102,6 +164,16 @@ final class Rest {
 			case 'identify':
 				Store::put( $id, array( 'identified_at' => Util::now_mysql() ) );
 				$msg = 'Identità verificata.';
+				break;
+			case 'doc-redo':
+				Documents::drop( $id );
+				Documents::put( $id, array( 'status' => 'redo', 'mode' => Documents::mode() ) );
+				Store::put( $id, array( 'identified_at' => null ) );
+				$msg = 'Foto rifiutate: sulla sua pagina l\'ospite trova la richiesta di rifarle.';
+				break;
+			case 'doc-ok':
+				Documents::put( $id, array( 'status' => 'done', 'mode' => 'manuale' ) );
+				$msg = 'Documento accettato a mano.';
 				break;
 			case 'unidentify':
 				Store::put( $id, array( 'identified_at' => null ) );
