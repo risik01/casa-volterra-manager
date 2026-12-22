@@ -44,19 +44,20 @@ final class LegalPages {
 
 	private static function privacy(): string {
 		$name = self::v( 'property.name', 'nome' );
+		$cam  = (int) Settings::get( 'property.camera_days', 0 );
 		return self::html(
-			array(
+			array_filter( array(
 				array( 'Chi tratta i tuoi dati', 'Titolare del trattamento: ' . self::owner() . '. Gestisce la locazione turistica ' . $name . '.' ),
 				array( 'Quali dati raccogliamo', array( 'Prenotazione: nome, contatti, date, numero di ospiti e importi, ricevuti da te o dal portale su cui hai prenotato.', 'Check-in online: per ogni ospite nome, cognome, sesso, data e luogo di nascita, cittadinanza, residenza; per l\'ospite principale anche tipo, numero e luogo di rilascio del documento.', 'Foto del documento dell\'ospite principale, fronte e retro.', 'Tassa di soggiorno: importo, esito del pagamento ed eventuale motivo di esenzione. I dati della carta li tratta solo Stripe: noi non li vediamo.', 'Messaggi che ci scambiamo.' ) ),
 				array( 'Perché li usiamo', array( 'Per gestire la prenotazione e il soggiorno: è necessario per eseguire il contratto.', 'Per comunicare le persone alloggiate alla Polizia di Stato (articolo 109 del TULPS): è un obbligo di legge.', 'Per la rilevazione statistica del turismo e per l\'imposta di soggiorno: è un obbligo di legge.', 'Per controllare che i dati inseriti corrispondano al documento, tramite le foto.', 'Per gli obblighi fiscali e contabili.' ) ),
 				array( 'È obbligatorio?', 'I dati degli ospiti richiesti dalla legge sono obbligatori: senza, non possiamo ospitarti.' ),
 				array( 'Chi li riceve', array( 'Polizia di Stato, attraverso il portale Alloggiati Web.', 'Comune di Volterra e Regione Toscana, attraverso la piattaforma Motourist/Unicom: ricevono dati statistici e imposta, senza nome né documento.', 'Stripe, per i pagamenti.', 'Beds24, che collega il nostro calendario ai portali.', 'Aruba, che ospita il sito.', 'Il portale su cui hai prenotato, che tratta i dati per conto proprio.', 'Il consulente fiscale e le autorità, quando la legge lo richiede.' ) ),
 				array( 'Trasferimenti fuori dall\'Unione Europea', 'Alcuni fornitori, come Stripe, possono trattare dati fuori dall\'Unione Europea con le garanzie previste dagli articoli 45 e 46 del GDPR.' ),
-				array( 'Per quanto tempo', array( 'Foto del documento: fino alla ricevuta della Polizia, e comunque non oltre 7 giorni dopo la partenza.', 'Dati degli ospiti inseriti nel check-in: [DA DECIDERE: per quanto tempo].', 'Ricevute di Alloggiati Web: 5 anni.', 'Documenti fiscali e dell\'imposta di soggiorno: 10 anni.', 'Messaggi e contatti: [DA DECIDERE, per esempio 2 anni].' ) ),
-				array( 'Telecamere', '[DA CONTROLLARE: scrivi dove sono, togli questa parte se non ci sono] All\'ingresso esterno è attiva una telecamera, segnalata da un cartello, per la sicurezza e per verificare gli arrivi. Non ci sono telecamere all\'interno dell\'appartamento. Le immagini si conservano per [DA SCRIVERE, di norma non oltre 72 ore].' ),
+				array( 'Per quanto tempo', array( 'Foto del documento: fino alla ricevuta della Polizia, e comunque non oltre 7 giorni dopo la partenza.', 'Dati degli ospiti per la Polizia: fino alla ricevuta della comunicazione, poi si cancellano.', 'Ricevute di Alloggiati Web: 5 anni.', 'Documenti fiscali e dell\'imposta di soggiorno: 10 anni.', 'Messaggi: ' . (int) Settings::get( 'messages.retention_months', 24 ) . ' mesi dopo la partenza.' ) ),
+				$cam ? array( 'Telecamera', 'All\'esterno c\'è una sola telecamera, che inquadra soltanto gli accessi. Serve per la sicurezza e per verificare gli arrivi, nel nostro legittimo interesse. Non ci sono telecamere all\'interno. Le registrazioni si cancellano dopo ' . $cam . ( 1 === $cam ? ' giorno' : ' giorni' ) . '.' ) : null,
 				array( 'I tuoi diritti', 'Puoi chiedere accesso, correzione, cancellazione, limitazione e copia dei tuoi dati, oppure opporti, scrivendo a ' . self::v( 'property.owner_email', 'email per la privacy' ) . '. Alcuni dati non si possono cancellare finché la legge ci obbliga a tenerli. Puoi anche presentare reclamo al Garante per la protezione dei dati personali (garanteprivacy.it).' ),
 				array( 'Aggiornamenti', 'Versione del ' . wp_date( 'j F Y' ) . '.' ),
-			)
+			) )
 		);
 	}
 

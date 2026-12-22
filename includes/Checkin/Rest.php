@@ -199,6 +199,14 @@ final class Rest {
 				Store::put( $id, array( 'tax_paid' => $s['paid'] + $s['left'], 'tax_method' => 'manuale', 'stripe_session' => '', 'paid_at' => Util::now_mysql() ) );
 				$msg = trim( 'Tassa segnata come pagata. ' . Service::advance( $b ) );
 				break;
+			case 'erase':
+				$why = Service::erase_blocker( $b, $s['row'] );
+				if ( '' !== $why ) {
+					return new \WP_Error( 'cvm_error', $why, array( 'status' => 409 ) );
+				}
+				Service::erase_now( $b );
+				$msg = 'Dati delle persone cancellati. Restano le ricevute e il riepilogo della tassa.';
+				break;
 			case 'reopen':
 				Store::put( $id, array( 'status' => 'open', 'identified_at' => null, 'notified_at' => null, 'info_at' => null ) );
 				$msg = 'Check-in riaperto: l\'ospite può compilarlo di nuovo.';

@@ -345,6 +345,15 @@ check( str_contains( $out['M01'][2], '<ValoreImpostaUnitaria>2.50</ValoreImposta
 Settings::update( array( 'motourist' => array( 'structure' => 'PIS&1' ) ) );
 delete_option( 'cvm_motourist_cert' );
 
+/* Cancellazione a mano dei dati */
+$be = $mk( 't:12', -5, array( $main ) );
+$wpdb->update( Bookings::table(), array( 'departure' => Util::add_days( Util::today(), -2 ) ), array( 'id' => (int) $be['id'] ) );
+$ne = rest( 'checkin', array( 'do' => 'erase', 'booking' => $be['id'] ) )->get_status();
+Store::put( (int) $be['id'], array( 'police_status' => 'sent', 'stat_status' => 'manual' ) );
+$ye = rest( 'checkin', array( 'do' => 'erase', 'booking' => $be['id'] ) )->get_status();
+$re = Store::get( (int) $be['id'] );
+check( 409 === $ne && 200 === $ye && array() === Store::guests( $re ) && 'sent' === $re['police_status'] && '' !== (string) $re['summary'], 'dati delle persone cancellati solo dopo gli invii', array( $ne, $ye ) );
+
 /* Struttura vera e mesi senza ospiti */
 check( str_contains( (string) ( rest( 'police', array( 'do' => 'motourist-link' ) )->get_data()['message'] ?? '' ), 'nessuna struttura' ), 'gestionale non ancora scelto: lo dice' );
 $GLOBALS['portal']['pms'] = '<POS><Source><RequestorID Type="10" ID="STR77" MessagePassword="segreta77" CodiceEsercizio="EX77" Status="1"/></Source></POS>';

@@ -688,10 +688,11 @@ $sec   = ( new CVM\Direct\Stripe( 'sk_test_x', static function ( string $m, stri
 	return array( 'status' => 200, 'body' => wp_json_encode( 'GET' === $m ? array( 'data' => $hooks ) : array( 'id' => 'we_new', 'secret' => 'whsec_nuovo' ) ) );
 } ) )->create_webhook( 'https://x.test/h' );
 check( 'whsec_nuovo' === $sec && array( 'GET webhook_endpoints', 'POST webhook_endpoints', 'DELETE we_old' ) === $calls, 'webhook creato, il vecchio sostituito e gli altri intatti', $calls );
+Settings::update( array( 'property' => array( 'camera_days' => 7 ) ) );
 $d1 = CVM\Direct\LegalPages::draft( 'privacy' );
 $d2 = CVM\Direct\LegalPages::draft( 'privacy' );
 $tp = CVM\Direct\LegalPages::draft( 'terms' );
-check( $d1['id'] === $d2['id'] && 'draft' === get_post_status( $d1['id'] ) && str_contains( get_post( $d1['id'] )->post_content, 'Alloggiati Web' ) && str_contains( get_post( $tp['id'] )->post_content, 'Cancellazione' ), 'bozze di privacy e condizioni, mai doppie' );
+check( $d1['id'] === $d2['id'] && 'draft' === get_post_status( $d1['id'] ) && str_contains( get_post( $d1['id'] )->post_content, 'Alloggiati Web' ) && str_contains( get_post( $d1['id'] )->post_content, 'dopo 7 giorni' ) && str_contains( get_post( $tp['id'] )->post_content, 'Cancellazione' ), 'bozze di privacy e condizioni, mai doppie' );
 wp_delete_post( $d1['id'], true );
 wp_delete_post( $tp['id'], true );
 echo "\n{$GLOBALS['cvm_passed']} superati, {$GLOBALS['cvm_failed']} falliti\n";

@@ -281,6 +281,9 @@ final class CheckinPage {
 				$h .= $btn( 'cash', 'Tassa ricevuta a mano', false, 'Hai già incassato ' . Util::money( $s['left'] ) . '?' );
 			}
 			$h .= $btn( 'reopen', 'Riapri il modulo', false, 'L\'ospite compilerà di nuovo il modulo. I dati di prima restano salvati finché non invia quelli corretti. Continuare?' );
+			if ( '' === Service::erase_blocker( $b, $s['row'] ) ) {
+				$h .= $btn( 'erase', 'Cancella i dati delle persone', false, 'Nomi, date di nascita e documenti di tutti gli ospiti di questa prenotazione spariscono per sempre. Restano ricevute e riepilogo della tassa. Continuare?' );
+			}
 		}
 		echo $h . '<span class="cvm-result" aria-live="polite"></span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		if ( $s['ready'] && ! $s['row']['info_at'] ) {

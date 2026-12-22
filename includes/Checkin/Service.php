@@ -338,6 +338,41 @@ final class Service {
 		}
 	}
 
+	/** Toglie i dati delle persone; restano ricevute, invii e riepilogo della tassa. @param array<string,mixed> $row @param array<string,mixed>|null $b */
+	private static function erase( array $row, ?array $b ): void {
+		$f = array( 'guests' => '' );
+		$g = $b && 'submitted' === $row['status'] ? Store::guests( $row ) : array();
+		if ( $g ) {
+			$t  = Tax::compute( $b, $g );
+			$f += array( 'tax_due' => $t['amount'], 'summary' => (string) wp_json_encode( $t + array( 'guests' => count( $g ) ) ) );
+		}
+		Store::put( (int) $row['booking_id'], $f );
+	}
+
+	/** Perché i dati delle persone non si possono ancora cancellare; vuoto = si può. @param array<string,mixed> $b @param array<string,mixed> $row */
+	public static function erase_blocker( array $b, array $row ): string {
+		if ( ! Store::guests( $row ) ) {
+			return 'Non ci sono dati di persone da cancellare.';
+		}
+		if ( str_starts_with( (string) $b['uid'], 'test:' ) ) {
+			return '';
+		}
+		if ( $b['departure'] >= Util::today() ) {
+			return 'Il soggiorno non è ancora finito.';
+		}
+		foreach ( array( 'police_status' => 'alla Polizia', 'stat_status' => 'al Comune' ) as $k => $who ) {
+			if ( ! in_array( (string) $row[ $k ], array( 'sent', 'manual' ), true ) ) {
+				return "I dati non risultano ancora inviati {$who}.";
+			}
+		}
+		return '';
+	}
+
+	/** @param array<string,mixed> $b */
+	public static function erase_now( array $b ): void {
+		self::erase( Store::get( (int) $b['id'] ), $b );
+	}
+
 	/** Cancella i dati delle persone solo se è impostato un numero di giorni; resta il riepilogo della tassa. */
 	public static function purge(): int {
 		$n    = 0;
@@ -348,15 +383,7 @@ final class Service {
 		foreach ( Store::where( "guests <> ''" ) as $row ) {
 			$b = Bookings::find( (int) $row['booking_id'] );
 			if ( ! $b || Util::add_days( (string) $b['departure'], $keep ) < Util::today() ) {
-				$f = array( 'guests' => '' );
-				if ( $b && 'submitted' === $row['status'] ) {
-					$g = Store::guests( $row );
-					if ( $g ) {
-						$t = Tax::compute( $b, $g );
-						$f += array( 'tax_due' => $t['amount'], 'summary' => (string) wp_json_encode( $t + array( 'guests' => count( $g ) ) ) );
-					}
-				}
-				Store::put( (int) $row['booking_id'], $f );
+				self::erase( $row, $b );
 				++$n;
 			}
 		}
