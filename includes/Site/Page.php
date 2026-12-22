@@ -1,9 +1,9 @@
 <?php
 namespace CVM\Site;
 
+use CVM\Articles\Service as Articles;
 use CVM\Direct\Availability;
 use CVM\Direct\Frontend;
-use CVM\Articles\Service as Articles;
 use CVM\Repo\Events;
 use CVM\Repo\Rates;
 use CVM\Settings;
@@ -11,35 +11,71 @@ use CVM\Util;
 
 defined( 'ABSPATH' ) || exit;
 
-/** La pagina del sito nuovo, completa e senza tema: niente Elementor, niente caratteri o script da altri siti. */
+/** Le pagine del sito nuovo, complete e senza tema. Niente caratteri, foto o script da altri siti. */
 final class Page {
 
+	public const PAGES = array( 'home', 'casa', 'servizi', 'dintorni', 'zona', 'eventi', 'news', 'articolo', 'contatti' );
+	private const MENU = array( 'home', 'casa', 'servizi', 'dintorni', 'eventi', 'news', 'contatti' );
+
 	private const UI = array(
-		'skip'    => array( 'Vai al contenuto', 'Skip to content' ),
-		'house'   => array( 'La casa', 'The house' ),
-		'know'    => array( 'Da sapere', 'Good to know' ),
-		'where'   => array( 'Dove siamo', 'Where we are' ),
-		'faq'     => array( 'Domande', 'Questions' ),
-		'book'    => array( 'Prenota', 'Book' ),
-		'arrival' => array( 'Arrivo', 'Arrival' ),
-		'leave'   => array( 'Partenza', 'Departure' ),
-		'guests'  => array( 'Ospiti', 'Guests' ),
-		'check'   => array( 'Guarda se è libera', 'Check availability' ),
-		'photos'  => array( 'Guarda le foto', 'See the photos' ),
-		'close'   => array( 'Chiudi', 'Close' ),
-		'prev'    => array( 'Foto precedente', 'Previous photo' ),
-		'next'    => array( 'Foto successiva', 'Next photo' ),
-		'dates'   => array( 'Scegliete le date', 'Choose your dates' ),
-		'direct'  => array( 'Prenotate direttamente da noi, senza commissioni di mezzo.', 'You book directly with us, with no commission in between.' ),
-		'map'     => array( 'Apri la mappa', 'Open the map' ),
-		'events'  => array( 'Cosa succede in città', 'What is on in town' ),
-		'info'    => array( 'Informazioni', 'Details' ),
-		'write'   => array( 'Scriveteci', 'Get in touch' ),
-		'preview' => array( 'Anteprima: la vedi solo tu. Il sito pubblico non è cambiato.', 'Preview: only you can see this. The public site has not changed.' ),
+		'home'     => array( 'Home', 'Home' ),
+		'casa'     => array( 'La casa', 'The house' ),
+		'servizi'  => array( 'Servizi', 'Amenities' ),
+		'dintorni' => array( 'Cosa vedere', 'What to see' ),
+		'eventi'   => array( 'Eventi', 'Events' ),
+		'news'     => array( 'News', 'News' ),
+		'contatti' => array( 'Contatti', 'Contact' ),
+		'skip'     => array( 'Vai al contenuto', 'Skip to content' ),
+		'menu'     => array( 'Menu', 'Menu' ),
+		'book'     => array( 'Prenota', 'Book' ),
+		'arrival'  => array( 'Arrivo', 'Arrival' ),
+		'leave'    => array( 'Partenza', 'Departure' ),
+		'guests'   => array( 'Ospiti', 'Guests' ),
+		'check'    => array( 'Cerca', 'Search' ),
+		'close'    => array( 'Chiudi', 'Close' ),
+		'prev'     => array( 'Precedente', 'Previous' ),
+		'next'     => array( 'Successiva', 'Next' ),
+		'pause'    => array( 'Ferma le foto', 'Pause the photos' ),
+		'photos'   => array( 'Foto', 'Photo' ),
+		'all'      => array( 'Vedi tutte le foto', 'See all photos' ),
+		'discover' => array( 'Scopri la casa', 'Discover the house' ),
+		'more'     => array( 'Scopri di più', 'Find out more' ),
+		'read'     => array( 'Leggi l\'articolo', 'Read the article' ),
+		'all_news' => array( 'Tutte le news', 'All news' ),
+		'all_ev'   => array( 'Tutti gli eventi', 'All events' ),
+		'info'     => array( 'Informazioni', 'Details' ),
+		'faq'      => array( 'Domande frequenti', 'Frequently asked questions' ),
+		'map'      => array( 'Apri la mappa', 'Open the map' ),
+		'sqm'      => array( 'Metri quadri', 'Square metres' ),
+		'beds'     => array( 'Ospiti', 'Guests' ),
+		'rooms'    => array( 'Camere', 'Bedrooms' ),
+		'baths'    => array( 'Bagno', 'Bathroom' ),
+		'none_ev'  => array( 'Nessun evento in programma per ora.', 'No events scheduled for now.' ),
+		'none_nw'  => array( 'Ancora nessun articolo.', 'No articles yet.' ),
+		'older'    => array( 'Articoli precedenti', 'Older articles' ),
+		'newer'    => array( 'Articoli più recenti', 'Newer articles' ),
+		'others'   => array( 'Leggi anche', 'Read next' ),
+		'preview'  => array( 'Anteprima: la vedi solo tu. Il sito pubblico non è cambiato.', 'Preview: only you can see this. The public site has not changed.' ),
 	);
 
-	private static function t( string $k, string $l ): string {
-		return self::UI[ $k ][ 'en' === $l ? 1 : 0 ];
+	private static string $l = 'it';
+	/** @var callable(string,string,int):string */
+	private static $url;
+
+	private static function t( string $k ): string {
+		return esc_html( self::UI[ $k ][ 'en' === self::$l ? 1 : 0 ] );
+	}
+
+	private static function c( string $k ): string {
+		return esc_html( Content::text( $k, self::$l ) );
+	}
+
+	private static function link( string $p, int $id = 0 ): string {
+		return esc_url( ( self::$url )( self::$l, $p, $id ) );
+	}
+
+	private static function title( string $h ): string {
+		return '<h2 class="s-title">' . $h . '<svg viewBox="0 0 48 10" aria-hidden="true"><path d="m1 8 6-6 6 6 6-6 6 6 6-6 6 6 6-6 4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg></h2>';
 	}
 
 	/** Prezzo più basso prenotabile nei prossimi 120 giorni, con lo sconto del sito. */
@@ -58,115 +94,377 @@ final class Page {
 		return $min;
 	}
 
-	private static function img( int $id, string $size, string $sizes, string $alt, bool $first = false ): string {
-		return wp_get_attachment_image( $id, $size, false, array( 'sizes' => $sizes, 'alt' => $alt, 'loading' => $first ? 'eager' : 'lazy', 'decoding' => 'async', 'class' => '' ) + ( $first ? array( 'fetchpriority' => 'high' ) : array() ) );
+	/** @param callable(string,string,int):string $url indirizzo per lingua, pagina e numero */
+	public static function html( string $l, callable $url, bool $preview, string $page = 'home', int $id = 0 ): string {
+		self::$l   = isset( Content::LANGS[ $l ] ) ? $l : 'it';
+		self::$url = $url;
+		$page      = in_array( $page, self::PAGES, true ) ? $page : 'home';
+		$name      = (string) Settings::get( 'property.name', 'Casa Volterra' );
+		$sub       = '';
+		switch ( $page ) {
+			case 'casa':
+				$body = self::house();
+				break;
+			case 'servizi':
+				$body = self::banner( self::t( 'servizi' ), 'cucina' ) . self::services() . self::know() . self::faq();
+				break;
+			case 'dintorni':
+				$body = self::banner( self::t( 'dintorni' ), 'luoghi' ) . self::around() . self::events( 6 );
+				break;
+			case 'zona':
+				$k    = array_keys( Content::AREA )[ $id ] ?? 'luoghi';
+				$sub  = Content::text( $k, self::$l );
+				$body = self::area( $k );
+				break;
+			case 'eventi':
+				$body = self::banner( self::t( 'eventi' ), 'cultura' ) . self::events( 0 );
+				break;
+			case 'news':
+				$body = self::banner( self::t( 'news' ), 'hero' ) . self::news( max( 1, $id ) );
+				break;
+			case 'articolo':
+				$p    = get_post( $id );
+				$ok   = $p && 'post' === $p->post_type && 'publish' === $p->post_status && ! post_password_required( $p );
+				$sub  = $ok ? wp_strip_all_tags( get_the_title( $p ) ) : '';
+				$body = $ok ? self::article( $p ) : self::banner( self::t( 'news' ), 'hero' ) . self::news( 1 );
+				break;
+			case 'contatti':
+				$body = self::banner( self::t( 'contatti' ), 'hero' ) . self::contact() . self::faq();
+				break;
+			default:
+				$body = self::home();
+		}
+		$base = 'en' === self::$l ? 'holiday apartment in the old town of Volterra' : 'casa vacanze nel centro storico di Volterra';
+		$sub  = '' !== $sub ? $sub : ( 'home' === $page ? '' : self::UI[ $page ][ 'en' === self::$l ? 1 : 0 ] ?? '' );
+		return self::head( '' === $sub ? "{$name}, {$base}" : "{$sub} | {$name}", $page, $id, $preview, $name ) . '<main id="main">' . $body . '</main>' . self::foot( $name );
 	}
 
-	/** @param callable(string):string $url indirizzo della pagina in una lingua */
-	public static function html( string $l, callable $url, bool $preview ): string {
-		$c     = static fn( string $k ): string => esc_html( Content::text( $k, $l ) );
-		$t     = static fn( string $k ): string => esc_html( self::t( $k, $l ) );
-		$name  = (string) Settings::get( 'property.name', 'Casa Volterra' );
-		$addr  = (string) Settings::get( 'property.address', '' );
-		$phone = (string) Settings::get( 'property.phone', '' );
-		$mail  = (string) Settings::get( 'property.email', '' );
-		$cin   = (string) Settings::get( 'property.cin', '' );
-		$max   = max( 1, (int) Settings::get( 'property.max_guests', 4 ) );
-		$desc  = Content::text( 'lead', $l );
-		$title = $name . ', ' . ( 'en' === $l ? 'holiday apartment in the old town of Volterra' : 'casa vacanze nel centro storico di Volterra' );
-		$hero  = Content::photos( 'hero' );
-		$price = self::from_price();
-		$map   = '' !== $addr ? 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode( $name . ', ' . $addr ) : '';
-
-		$h  = '<!doctype html><html lang="' . esc_attr( $l ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . esc_html( $title ) . '</title><meta name="description" content="' . esc_attr( $desc ) . '">';
-		$h .= $preview ? '<meta name="robots" content="noindex,nofollow">' : '<link rel="canonical" href="' . esc_url( $url( $l ) ) . '">';
-		if ( ! $preview ) {
+	private static function head( string $title, string $page, int $id, bool $preview, string $name ): string {
+		$desc = Content::text( 'lead', self::$l );
+		$hero = Content::photos( 'hero' );
+		$h    = '<!doctype html><html lang="' . esc_attr( self::$l ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . esc_html( $title ) . '</title><meta name="description" content="' . esc_attr( $desc ) . '">';
+		if ( $preview ) {
+			$h .= '<meta name="robots" content="noindex,nofollow">';
+		} else {
+			$h .= '<link rel="canonical" href="' . self::link( $page, $id ) . '">';
 			foreach ( Content::LANGS as $k => $n ) {
-				$h .= '<link rel="alternate" hreflang="' . esc_attr( $k ) . '" href="' . esc_url( $url( $k ) ) . '">';
+				$h .= '<link rel="alternate" hreflang="' . esc_attr( $k ) . '" href="' . esc_url( ( self::$url )( $k, $page, $id ) ) . '">';
 			}
 		}
-		$h .= '<meta name="theme-color" content="#1f4552"><meta property="og:type" content="website"><meta property="og:title" content="' . esc_attr( $title ) . '"><meta property="og:description" content="' . esc_attr( $desc ) . '">' . ( $hero ? '<meta property="og:image" content="' . esc_url( (string) wp_get_attachment_image_url( $hero[0], 'large' ) ) . '">' : '' );
-		$h .= '<link rel="preload" as="font" type="font/woff2" crossorigin href="' . esc_url( CVM_URL . 'assets/site/marcellus.woff2' ) . '">';
-		$h .= '<link rel="stylesheet" href="' . esc_url( CVM_URL . 'assets/front/booking.css?ver=' . CVM_VERSION ) . '"><style>' . Frontend::inline_css() . '</style><link rel="stylesheet" href="' . esc_url( CVM_URL . 'assets/site/site.css?ver=' . CVM_VERSION ) . '">';
-		$h .= '<script type="application/ld+json">' . wp_json_encode( self::schema( $l, $url( $l ), $name, $desc, $addr, $phone, $mail, $max, $hero ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . '</script></head><body>';
-		$h .= $preview ? '<p class="s-preview">' . $t( 'preview' ) . '</p>' : '';
-		$h .= '<a class="s-skip" href="#main">' . $t( 'skip' ) . '</a><header class="s-head"><a class="s-name" href="' . esc_url( $url( $l ) ) . '">' . esc_html( $name ) . '</a><nav aria-label="' . esc_attr( $name ) . '">';
-		foreach ( array( 'casa' => 'house', 'sapere' => 'know', 'dove' => 'where', 'domande' => 'faq' ) as $id => $k ) {
-			$h .= '<a href="#' . $id . '">' . $t( $k ) . '</a>';
+		$h .= '<meta property="og:title" content="' . esc_attr( $title ) . '"><meta property="og:description" content="' . esc_attr( $desc ) . '">' . ( $hero ? '<meta property="og:image" content="' . esc_url( (string) wp_get_attachment_image_url( $hero[0], 'large' ) ) . '">' : '' );
+		$h .= '<link rel="preload" as="font" type="font/woff2" crossorigin href="' . esc_url( CVM_URL . 'assets/site/oswald.woff2' ) . '">';
+		if ( 'home' === $page ) {
+			$h .= '<link rel="stylesheet" href="' . esc_url( CVM_URL . 'assets/front/booking.css?ver=' . CVM_VERSION ) . '"><style>' . Frontend::inline_css() . '</style>';
 		}
-		$h .= '</nav><span class="s-lang">';
+		$h .= '<link rel="stylesheet" href="' . esc_url( CVM_URL . 'assets/site/site.css?ver=' . CVM_VERSION ) . '">';
+		$h .= '<script type="application/ld+json">' . wp_json_encode( self::schema( self::$l, ( self::$url )( self::$l, 'home', 0 ), $name, $desc, (string) Settings::get( 'property.address', '' ), (string) Settings::get( 'property.phone', '' ), (string) Settings::get( 'property.email', '' ), max( 1, (int) Settings::get( 'property.max_guests', 4 ) ), $hero ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . '</script></head><body class="p-' . esc_attr( $page ) . '">';
+		$h .= $preview ? '<p class="s-preview">' . self::t( 'preview' ) . '</p>' : '';
+		$logo = self::logo();
+		$h   .= '<a class="s-skip" href="#main">' . self::t( 'skip' ) . '</a><header class="s-head"><a class="s-logo" href="' . self::link( 'home' ) . '">' . ( $logo ? '<img src="' . esc_url( $logo ) . '" alt="' . esc_attr( $name ) . '">' : esc_html( $name ) ) . '</a><button type="button" class="s-burger" aria-expanded="false" aria-controls="menu" aria-label="' . self::t( 'menu' ) . '">' . Icons::get( 'menu' ) . '</button><nav id="menu">';
+		$on   = array( 'articolo' => 'news', 'zona' => 'dintorni' )[ $page ] ?? $page;
+		foreach ( self::MENU as $m ) {
+			$h .= '<a href="' . self::link( $m ) . '"' . ( $m === $on ? ' aria-current="page"' : '' ) . '>' . self::t( $m ) . '</a>';
+		}
+		$h .= '<span class="s-lang">';
 		foreach ( Content::LANGS as $k => $n ) {
-			$h .= '<a href="' . esc_url( $url( $k ) ) . '" lang="' . esc_attr( $k ) . '" hreflang="' . esc_attr( $k ) . '"' . ( $k === $l ? ' aria-current="true"' : '' ) . '>' . esc_html( $n ) . '</a>';
+			$h .= '<a href="' . esc_url( ( self::$url )( $k, $page, $id ) ) . '" hreflang="' . esc_attr( $k ) . '" lang="' . esc_attr( $k ) . '" aria-label="' . esc_attr( $n ) . '"' . ( $k === self::$l ? ' aria-current="true"' : '' ) . '>' . esc_html( strtoupper( $k ) ) . '</a>';
 		}
-		$h .= '</span><a class="s-btn" href="#prenota">' . $t( 'book' ) . '</a></header><main id="main">';
+		return $h . '</span></nav><a class="s-btn" href="' . self::link( 'home' ) . '#prenota">' . self::t( 'book' ) . '</a></header>';
+	}
 
-		// Apertura: la foto ha la forma delle volte della casa.
-		$h .= '<section class="s-hero"><div class="s-hero-text"><h1>' . $c( 'hero' ) . '</h1><p class="s-lead">' . $c( 'lead' ) . '</p>';
-		$h .= '<form class="s-search" method="get" action="' . esc_url( strtok( $url( $l ), '?' ) ?: '' ) . '#prenota">';
-		wp_parse_str( (string) wp_parse_url( $url( $l ), PHP_URL_QUERY ), $args );
+	private static function logo(): string {
+		$id = (int) get_theme_mod( 'custom_logo' );
+		return $id ? (string) wp_get_attachment_image_url( $id, 'full' ) : '';
+	}
+
+	/* ---------- Pagine ---------- */
+
+	private static function home(): string {
+		$h = self::hero();
+		$w = Content::photos( 'welcome' );
+		$h .= '<section class="s-welcome"><div class="s-card" data-in="left">' . self::title( self::c( 'welcome' ) ) . self::paras( 'welcome_text' ) . '<a class="s-more" href="' . self::link( 'casa' ) . '">' . self::t( 'discover' ) . Icons::get( 'right' ) . '</a></div><div class="s-pic" data-in="right">' . ( $w ? Images::tag( $w[0], '(min-width: 900px) 60vw, 100vw', self::UI['casa'][0] ) : '' ) . '</div><ul class="s-count" data-in="up">';
+		foreach ( array( array( 'area', 96, 'sqm' ), array( 'people', max( 1, (int) Settings::get( 'property.max_guests', 4 ) ), 'beds' ), array( 'bed', 2, 'rooms' ), array( 'bath', 1, 'baths' ) ) as [ $i, $n, $k ] ) {
+			$h .= '<li>' . Icons::get( $i ) . '<strong data-count="' . (int) $n . '">' . (int) $n . '</strong><span>' . self::t( $k ) . '</span></li>';
+		}
+		$h .= '</ul></section>';
+		$h .= '<section class="s-house">' . self::title( self::c( 'house' ) ) . '<p class="s-sub">' . self::c( 'house_text' ) . '</p>' . self::rooms() . '</section>';
+		$h .= self::services() . self::gallery( 6 ) . self::around() . self::events( 6 ) . self::latest( 6 );
+		$h .= '<section id="prenota" class="s-book">' . self::title( self::c( 'book' ) ) . '<p class="s-sub">' . self::c( 'book_text' ) . '</p>' . Frontend::container( 'booking', self::$l, Frontend::config( 'booking', self::$l, array( 'lang' => self::$l, 'title' => '0' ) ) ) . '</section>';
+		return $h . self::know();
+	}
+
+	private static function hero(): string {
+		$h = '<section class="s-hero" data-slides="6500" aria-label="' . esc_attr( Content::text( 'hero', self::$l ) ) . '"><div class="s-slides">';
+		$p = Content::photos( 'hero' );
+		foreach ( $p as $i => $id ) {
+			$h .= '<div class="s-slide' . ( 0 === $i ? ' on' : '' ) . '">' . Images::tag( $id, '100vw', '', 0 === $i ) . '</div>';
+		}
+		$max = max( 1, (int) Settings::get( 'property.max_guests', 4 ) );
+		$h  .= '</div><div class="s-hero-in"><h1>' . self::c( 'hero' ) . '</h1><p>' . self::c( 'lead' ) . '</p><form class="s-search" method="get" action="' . esc_url( (string) strtok( ( self::$url )( self::$l, 'home', 0 ), '?' ) ) . '#prenota">';
+		wp_parse_str( (string) wp_parse_url( ( self::$url )( self::$l, 'home', 0 ), PHP_URL_QUERY ), $args );
 		foreach ( $args as $k => $v ) {
 			$h .= '<input type="hidden" name="' . esc_attr( (string) $k ) . '" value="' . esc_attr( (string) $v ) . '">';
 		}
-		$h .= '<label>' . $t( 'arrival' ) . '<input type="date" name="cvm_from" min="' . esc_attr( Util::today() ) . '" required></label><label>' . $t( 'leave' ) . '<input type="date" name="cvm_to" min="' . esc_attr( Util::add_days( Util::today(), 1 ) ) . '" required></label><label>' . $t( 'guests' ) . '<select name="cvm_adults">';
+		$h .= '<label>' . self::t( 'arrival' ) . '<input type="date" name="cvm_from" min="' . esc_attr( Util::today() ) . '" required></label><label>' . self::t( 'leave' ) . '<input type="date" name="cvm_to" min="' . esc_attr( Util::add_days( Util::today(), 1 ) ) . '" required></label><label>' . self::t( 'guests' ) . '<select name="cvm_adults">';
 		for ( $i = 1; $i <= $max; $i++ ) {
 			$h .= '<option' . ( min( 2, $max ) === $i ? ' selected' : '' ) . '>' . $i . '</option>';
 		}
-		$h .= '</select></label><button class="s-btn">' . $t( 'check' ) . '</button></form>';
+		$h    .= '</select></label><button class="s-btn">' . self::t( 'check' ) . '</button></form>';
+		$price = self::from_price();
 		if ( $price > 0 ) {
-			$h .= '<p class="s-price">' . esc_html( 'en' === $l ? 'From €' . (int) ceil( $price ) . ' a night for two, plus cleaning and tourist tax.' : 'Da ' . (int) ceil( $price ) . ' € a notte in due, più pulizie e tassa di soggiorno.' ) . '</p>';
+			$n  = (int) ceil( $price );
+			$h .= '<p class="s-price">' . esc_html( 'en' === self::$l ? "From €{$n} a night for two, plus cleaning and tourist tax" : "Da {$n} € a notte in due, più pulizie e tassa di soggiorno" ) . '</p>';
 		}
-		$h .= '</div>' . ( $hero ? '<div class="s-vault">' . self::img( $hero[0], 'large', '(min-width: 900px) 52vw, 100vw', Content::text( 'principale', $l ), true ) . '</div>' : '' ) . '</section>';
+		$h .= '</div>';
+		if ( count( $p ) > 1 ) {
+			$h .= self::arrows() . '<div class="s-dots">';
+			foreach ( $p as $i => $id ) {
+				$h .= '<button type="button" data-go="' . (int) $i . '" aria-label="' . self::t( 'photos' ) . ' ' . ( $i + 1 ) . '"' . ( 0 === $i ? ' aria-current="true"' : '' ) . '></button>';
+			}
+			$h .= '<button type="button" class="s-pause" aria-pressed="false" aria-label="' . self::t( 'pause' ) . '">' . Icons::get( 'pause' ) . Icons::get( 'play' ) . '</button></div>';
+		}
+		return $h . '</section>';
+	}
 
-		// La casa, stanza per stanza.
-		$h .= '<section id="casa" class="s-house"><div class="s-intro"><h2>' . $c( 'house' ) . '</h2><p>' . $c( 'house_text' ) . '</p></div>';
-		foreach ( Content::ROOMS as $r ) {
-			$p    = Content::photos( $r );
-			$room = Content::text( $r, $l );
-			$h   .= '<article class="s-room" data-room="' . esc_attr( $room ) . '"><div class="s-room-text"><h3>' . esc_html( $room ) . '</h3><p>' . $c( $r . '_t' ) . '</p></div>';
-			if ( $p ) {
-				$h .= '<div class="s-room-photos s-n' . min( 3, count( $p ) ) . '">';
-				foreach ( $p as $i => $id ) {
-					$h .= '<button type="button" data-photo="' . esc_url( (string) wp_get_attachment_image_url( $id, 'full' ) ) . '" aria-label="' . esc_attr( self::t( 'photos', $l ) . ': ' . $room . ', ' . ( $i + 1 ) . '/' . count( $p ) ) . '"' . ( $i > 2 ? ' hidden' : '' ) . '>' . self::img( $id, 'large', 0 === $i ? '(min-width: 900px) 44vw, 100vw' : '(min-width: 900px) 22vw, 50vw', '' ) . '</button>';
+	private static function arrows(): string {
+		return '<button type="button" class="s-arr s-prev" aria-label="' . self::t( 'prev' ) . '">' . Icons::get( 'left' ) . '</button><button type="button" class="s-arr s-next" aria-label="' . self::t( 'next' ) . '">' . Icons::get( 'right' ) . '</button>';
+	}
+
+	/** Le stanze a slide: scheda bianca sopra la foto, come nel sito attuale. */
+	private static function rooms(): string {
+		$n = count( Content::ROOMS );
+		$h = '<div class="s-rooms" data-slides="0"><div class="s-slides">';
+		foreach ( Content::ROOMS as $i => $r ) {
+			$p  = Content::photos( $r );
+			$h .= '<article class="s-slide s-room' . ( 0 === $i ? ' on' : '' ) . '"><div class="s-room-pic">' . ( $p ? Images::tag( $p[0], '(min-width: 900px) 60vw, 100vw', Content::text( $r, self::$l ) ) : '' ) . '</div><div class="s-room-card"><p class="s-num">' . ( $i + 1 ) . '<span> / ' . $n . '</span></p><h3>' . self::c( $r ) . '</h3><p>' . self::c( $r . '_t' ) . '</p><a class="s-more" href="' . self::link( 'casa' ) . '#' . esc_attr( $r ) . '">' . self::t( 'more' ) . Icons::get( 'right' ) . '</a></div></article>';
+		}
+		return $h . '</div>' . self::arrows() . '</div>';
+	}
+
+	private static function services(): string {
+		$h = '<section class="s-services">' . self::title( self::c( 'services' ) ) . '<ul>';
+		foreach ( self::rows( 'services_t', 2 ) as [ $i, $n ] ) {
+			$h .= '<li data-in="up">' . Icons::get( $i ) . '<span>' . esc_html( $n ) . '</span></li>';
+		}
+		return $h . '</ul></section>';
+	}
+
+	private static function gallery( int $show ): string {
+		$p = Content::photos( 'gallery' );
+		if ( ! $p ) {
+			return '';
+		}
+		$h = '<section class="s-gal">' . self::title( self::c( 'gallery' ) ) . '<div class="s-mosaic" data-set>';
+		foreach ( $p as $i => $id ) {
+			$h .= '<button type="button" data-photo="' . esc_url( Images::big( $id ) ) . '" aria-label="' . self::t( 'photos' ) . ' ' . ( $i + 1 ) . '"' . ( $i >= $show ? ' hidden' : ' data-in="up"' ) . '>' . ( $i < $show ? Images::tag( $id, 0 === $i ? '(min-width: 900px) 60vw, 100vw' : '(min-width: 900px) 33vw, 50vw' ) : '' ) . '</button>';
+		}
+		return $h . '</div><p class="s-center"><button type="button" class="s-btn s-line" data-open-gal>' . self::t( 'all' ) . ' (' . count( $p ) . ')</button></p></section>';
+	}
+
+	private static function around(): string {
+		$h = '<section class="s-around">' . self::title( self::c( 'around' ) ) . '<div class="s-four">';
+		foreach ( array_keys( Content::AREA ) as $i => $k ) {
+			$p  = Content::photos( $k );
+			$h .= '<a class="s-place" data-in="up" href="' . self::link( 'zona', $i ) . '">' . ( $p ? Images::tag( $p[0], '(min-width: 900px) 25vw, 50vw' ) : '' ) . '<span class="s-place-in">' . Icons::get( Content::AREA[ $k ][1] ) . '<strong>' . self::c( $k ) . '</strong><span>' . self::c( $k . '_t' ) . '</span></span></a>';
+		}
+		return $h . '</div></section>';
+	}
+
+	/** Eventi approvati nel radar. 0 = tutti, per la pagina. */
+	private static function events( int $max ): string {
+		$list = array_values( array_filter( Events::between( Util::today(), Util::add_days( Util::today(), 370 ) ), static fn( $e ) => 'festivo' !== $e['category'] ) );
+		usort( $list, static fn( $a, $b ) => $a['start_date'] <=> $b['start_date'] );
+		if ( ! $list ) {
+			return $max ? '' : '<section class="s-events"><p class="s-sub">' . self::t( 'none_ev' ) . '</p></section>';
+		}
+		$cat = array( 'concerto' => 'mask', 'festival' => 'mask', 'rievocazione' => 'tower', 'fiera' => 'fork', 'sagra' => 'fork', 'sport' => 'people' );
+		$h   = '<section class="s-events">' . ( $max ? self::title( self::c( 'events' ) ) : '' ) . ( $max ? '<div class="s-strip-wrap"><div class="s-strip" data-strip>' : '<div class="s-grid">' );
+		foreach ( $max ? array_slice( $list, 0, $max ) : $list as $e ) {
+			$ts = (int) strtotime( $e['start_date'] . ' 12:00 UTC' );
+			$u  = esc_url( (string) $e['source_url'], array( 'https', 'http' ) );
+			$h .= '<article class="s-event" data-in="up"><p class="s-date"><strong>' . esc_html( gmdate( 'j', $ts ) ) . '</strong><span>' . esc_html( 'it' === self::$l ? wp_date( 'M', $ts ) : gmdate( 'M', $ts ) ) . '</span></p><div>' . Icons::get( $cat[ $e['category'] ] ?? 'pin' ) . '<h3>' . esc_html( (string) $e['name'] ) . '</h3><p>' . esc_html( self::dates( (string) $e['start_date'], (string) $e['end_date'], self::$l ) . ( '' !== (string) $e['location'] ? ', ' . $e['location'] : '' ) ) . '</p>' . ( $u ? '<a class="s-more" href="' . $u . '" target="_blank" rel="noopener">' . self::t( 'info' ) . Icons::get( 'right' ) . '</a>' : '' ) . '</div></article>';
+		}
+		return $h . '</div>' . ( $max ? self::arrows() . '</div><p class="s-center"><a class="s-btn s-line" href="' . self::link( 'eventi' ) . '">' . self::t( 'all_ev' ) . '</a></p>' : '' ) . '</section>';
+	}
+
+	/** In prima pagina: prima gli articoli del generatore ancora attuali, poi le guide. Mai cronache vecchie. */
+	private static function latest( int $max ): string {
+		$pick = array();
+		foreach ( get_posts( array( 'numberposts' => 120, 'post_status' => 'publish', 'has_password' => false ) ) as $p ) {
+			$m    = get_post_meta( $p->ID, Articles::META, true );
+			$slug = wp_get_post_categories( $p->ID, array( 'fields' => 'slugs' ) );
+			$dated = array_filter( (array) $slug, static fn( $x ) => (bool) preg_match( '/^(news|eventi)/', $x ) );
+			if ( is_array( $m ) ) {
+				if ( '' !== (string) ( $m['until'] ?? '' ) && $m['until'] < Util::today() ) {
+					continue;
 				}
-				$h .= '</div>';
+				$rank = 0;
+			} elseif ( $dated && substr( $p->post_date, 0, 10 ) < Util::add_days( Util::today(), -45 ) ) {
+				continue;
+			} else {
+				$rank = 1;
 			}
-			$h .= '</article>';
+			$pick[] = array( $rank, $p );
 		}
-		$h .= '</section><section id="sapere" class="s-know"><h2>' . $c( 'know' ) . '</h2><dl>';
-		foreach ( explode( "\n", Content::text( 'know_text', $l ) ) as $line ) {
-			$x  = array_map( 'trim', explode( '|', $line, 2 ) );
-			$h .= '' !== $x[0] ? '<div><dt>' . esc_html( $x[0] ) . '</dt><dd>' . esc_html( $x[1] ?? '' ) . '</dd></div>' : '';
+		usort( $pick, static fn( $a, $b ) => array( $a[0], $b[1]->post_date ) <=> array( $b[0], $a[1]->post_date ) );
+		if ( ! $pick ) {
+			return '';
 		}
-		$h .= '</dl></section>';
+		$h = '<section class="s-news">' . self::title( self::c( 'news' ) ) . '<div class="s-strip-wrap"><div class="s-strip" data-strip>';
+		foreach ( array_slice( $pick, 0, $max ) as $x ) {
+			$h .= self::teaser( $x[1] );
+		}
+		return $h . '</div>' . self::arrows() . '</div><p class="s-center"><a class="s-btn s-line" href="' . self::link( 'news' ) . '">' . self::t( 'all_news' ) . '</a></p></section>';
+	}
 
-		// Dove siamo ed eventi.
-		$w  = Content::photos( 'where' );
-		$h .= '<section id="dove" class="s-where">' . ( $w ? '<div class="s-wide">' . self::img( $w[0], 'full', '100vw', 'Volterra' ) . '</div>' : '' ) . '<div class="s-where-in"><div><h2>' . $c( 'where' ) . '</h2><p>' . $c( 'where_text' ) . '</p>' . ( '' !== $addr ? '<p><strong>' . esc_html( $addr ) . '</strong><br><a href="' . esc_url( $map ) . '" target="_blank" rel="noopener">' . $t( 'map' ) . '</a></p>' : '' ) . '</div>';
-		$ev = array_slice( Events::between( Util::today(), Util::add_days( Util::today(), 200 ) ), 0, 4 );
-		if ( $ev ) {
-			$h .= '<div class="s-events"><h3>' . $t( 'events' ) . '</h3><ul>';
-			foreach ( $ev as $e ) {
-				$u  = esc_url( (string) $e['source_url'], array( 'https', 'http' ) );
-				$h .= '<li><span>' . esc_html( self::dates( (string) $e['start_date'], (string) $e['end_date'], $l ) ) . '</span> ' . ( $u ? '<a href="' . $u . '" target="_blank" rel="noopener">' . esc_html( (string) $e['name'] ) . '</a>' : esc_html( (string) $e['name'] ) ) . '</li>';
+	private static function teaser( \WP_Post $p ): string {
+		$img = (int) get_post_thumbnail_id( $p );
+		$txt = has_excerpt( $p ) ? $p->post_excerpt : wp_trim_words( wp_strip_all_tags( strip_shortcodes( $p->post_content ) ), 22 );
+		$cat = get_the_category( $p->ID );
+		return '<article class="s-post" data-in="up"><a href="' . self::link( 'articolo', $p->ID ) . '"><span class="s-post-pic">' . ( $img ? wp_get_attachment_image( $img, 'medium_large', false, array( 'alt' => '', 'loading' => 'lazy' ) ) : Icons::get( 'tower' ) ) . '</span><span class="s-post-in"><small>' . esc_html( self::day( substr( $p->post_date, 0, 10 ) ) . ( $cat ? ', ' . $cat[0]->name : '' ) ) . '</small><strong lang="it">' . esc_html( wp_strip_all_tags( get_the_title( $p ) ) ) . '</strong><span lang="it">' . esc_html( $txt ) . '</span><em>' . self::t( 'read' ) . Icons::get( 'right' ) . '</em></span></a></article>';
+	}
+
+	private static function news( int $pg ): string {
+		$q = new \WP_Query( array( 'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => 9, 'paged' => $pg, 'has_password' => false, 'ignore_sticky_posts' => true ) );
+		if ( ! $q->posts ) {
+			return '<section class="s-news"><p class="s-sub">' . self::t( 'none_nw' ) . '</p></section>';
+		}
+		$h = '<section class="s-news"><div class="s-grid">' . implode( '', array_map( array( self::class, 'teaser' ), $q->posts ) ) . '</div><p class="s-center s-pages">';
+		$h .= $pg > 1 ? '<a class="s-btn s-line" href="' . self::link( 'news', $pg - 1 ) . '">' . self::t( 'newer' ) . '</a> ' : '';
+		$h .= $pg < $q->max_num_pages ? '<a class="s-btn s-line" href="' . self::link( 'news', $pg + 1 ) . '">' . self::t( 'older' ) . '</a>' : '';
+		return $h . '</p></section>';
+	}
+
+	/** Testo scritto in WordPress, ripulito; le miniature diventano foto vere. */
+	private static function prose( string $html ): string {
+		$html = wp_kses_post( wpautop( strip_shortcodes( $html ) ) );
+		return (string) preg_replace_callback(
+			'/<img[^>]*>/i',
+			static function ( array $m ): string {
+				$id = preg_match( '/wp-image-(\d+)|data-attachment-id="(\d+)"/', $m[0], $x ) ? (int) ( $x[1] ?: ( $x[2] ?? 0 ) ) : 0;
+				return $id && wp_attachment_is_image( $id ) ? Images::tag( $id, '(min-width: 900px) 380px, 100vw', (string) get_post_meta( $id, '_wp_attachment_image_alt', true ) ) : $m[0];
+			},
+			$html
+		);
+	}
+
+	private static function article( \WP_Post $p ): string {
+		$img = (int) get_post_thumbnail_id( $p );
+		$h   = '<article class="s-article"><header class="s-banner">' . ( $img ? Images::tag( $img, '100vw', '', true ) : '' ) . '<div><p>' . esc_html( self::day( substr( $p->post_date, 0, 10 ) ) ) . '</p><h1 lang="it">' . esc_html( wp_strip_all_tags( get_the_title( $p ) ) ) . '</h1></div></header>';
+		$m   = get_post_meta( $p->ID, Articles::META, true );
+		$old = is_array( $m ) && '' !== (string) ( $m['until'] ?? '' ) && $m['until'] < Util::today();
+		$h  .= '<div class="s-prose" lang="it">' . ( $old ? '<p><strong>Questi eventi sono già passati.</strong></p>' : '' ) . self::prose( $p->post_content ) . '</div></article>';
+		$h  .= self::cta() . '<section class="s-news">' . self::title( self::t( 'others' ) ) . '<div class="s-grid">';
+		foreach ( get_posts( array( 'numberposts' => 3, 'post_status' => 'publish', 'exclude' => array( $p->ID ), 'category__in' => wp_get_post_categories( $p->ID ), 'has_password' => false ) ) as $o ) {
+			$h .= self::teaser( $o );
+		}
+		return $h . '</div></section>';
+	}
+
+	private static function area( string $k ): string {
+		$p = get_page_by_path( Content::AREA[ $k ][0] );
+		$h = self::banner( self::c( $k ), $k );
+		$h .= $p && 'publish' === $p->post_status ? '<div class="s-prose s-list" lang="it">' . self::prose( $p->post_content ) . '</div>' : '<p class="s-sub">' . self::c( $k . '_t' ) . '</p>';
+		return $h . self::cta() . self::around();
+	}
+
+	private static function house(): string {
+		$h = self::banner( self::t( 'casa' ), 'welcome' ) . '<section class="s-house">' . self::title( self::c( 'house' ) ) . '<p class="s-sub">' . self::c( 'house_text' ) . '</p></section>';
+		foreach ( Content::ROOMS as $r ) {
+			$p  = Content::photos( $r );
+			$h .= '<section id="' . esc_attr( $r ) . '" class="s-detail"><div class="s-detail-pics s-p' . min( 3, count( $p ) ) . '" data-set>';
+			foreach ( $p as $i => $id ) {
+				$h .= '<button type="button" data-photo="' . esc_url( Images::big( $id ) ) . '" aria-label="' . esc_attr( Content::text( $r, self::$l ) ) . ', ' . self::t( 'photos' ) . ' ' . ( $i + 1 ) . '"' . ( $i > 2 ? ' hidden' : ' data-in="up"' ) . '>' . Images::tag( $id, 0 === $i ? '(min-width: 900px) 58vw, 100vw' : '(min-width: 900px) 29vw, 50vw' ) . '</button>';
 			}
-			$h .= '</ul></div>';
+			$h .= '</div><div class="s-detail-text" data-in="up"><h2>' . self::c( $r ) . '</h2><p>' . self::c( $r . '_t' ) . '</p></div></section>';
 		}
-		$h .= '</div></section>';
+		return $h . self::services() . self::cta();
+	}
 
-		$h .= '<section id="prenota" class="s-book"><h2>' . $t( 'dates' ) . '</h2><p>' . $t( 'direct' ) . '</p>' . Frontend::container( 'booking', $l, Frontend::config( 'booking', $l, array( 'lang' => $l, 'title' => '0' ) ) ) . '</section>';
-		$h .= '<section id="domande" class="s-faq"><h2>' . $t( 'faq' ) . '</h2><div>';
-		foreach ( Content::faq( $l ) as [ $q, $a ] ) {
+	private static function contact(): string {
+		$addr  = (string) Settings::get( 'property.address', '' );
+		$phone = (string) Settings::get( 'property.phone', '' );
+		$mail  = (string) Settings::get( 'property.email', '' );
+		$wa    = self::wa( $phone );
+		$h     = '<section class="s-contact"><ul>';
+		$h    .= $wa ? '<li data-in="up">' . Icons::get( 'chat' ) . '<strong>WhatsApp</strong><a href="' . esc_url( $wa ) . '" target="_blank" rel="noopener">' . esc_html( $phone ) . '</a></li>' : '';
+		$h    .= '' !== $mail ? '<li data-in="up">' . Icons::get( 'mail' ) . '<strong>Email</strong><a href="mailto:' . esc_attr( $mail ) . '">' . esc_html( $mail ) . '</a></li>' : '';
+		$h    .= '' !== $addr ? '<li data-in="up">' . Icons::get( 'pin' ) . '<strong>' . esc_html( $addr ) . '</strong><a href="' . esc_url( self::map( $addr ) ) . '" target="_blank" rel="noopener">' . self::t( 'map' ) . '</a></li>' : '';
+		return $h . '</ul></section>';
+	}
+
+	private static function know(): string {
+		$h = '<section class="s-know">' . self::title( self::c( 'know' ) ) . '<ul>';
+		foreach ( self::rows( 'know_text', 3 ) as [ $i, $t, $x ] ) {
+			$h .= '<li data-in="up">' . Icons::get( $i ) . '<div><strong>' . esc_html( $t ) . '</strong><p>' . esc_html( $x ) . '</p></div></li>';
+		}
+		return $h . '</ul></section>';
+	}
+
+	private static function faq(): string {
+		$h = '<section class="s-faq">' . self::title( self::t( 'faq' ) ) . '<div>';
+		foreach ( Content::faq( self::$l ) as [ $q, $a ] ) {
 			$h .= '<details><summary>' . esc_html( $q ) . '</summary><p>' . esc_html( $a ) . '</p></details>';
 		}
-		$h .= '</div></section></main><footer class="s-foot"><div><p class="s-name">' . esc_html( $name ) . '</p><p>' . esc_html( $addr ) . ( '' !== $cin ? '<br>CIN ' . esc_html( $cin ) : '' ) . '</p></div><div><h2>' . $t( 'write' ) . '</h2><p>';
-		$wa = preg_replace( '/\D/', '', $phone );
-		$h .= ( $wa ? '<a href="https://wa.me/' . esc_attr( strlen( $wa ) <= 10 ? '39' . $wa : $wa ) . '" target="_blank" rel="noopener">WhatsApp ' . esc_html( $phone ) . '</a><br>' : '' ) . ( '' !== $mail ? '<a href="mailto:' . esc_attr( antispambot( $mail ) ) . '">' . esc_html( antispambot( $mail ) ) . '</a>' : '' ) . '</p></div><p class="s-legal">';
+		return $h . '</div></section>';
+	}
+
+	private static function cta(): string {
+		$p = Content::photos( 'hero' );
+		return '<section class="s-cta">' . ( $p ? Images::tag( $p[0], '100vw' ) : '' ) . '<div><h2>' . self::c( 'book' ) . '</h2><a class="s-btn" href="' . self::link( 'home' ) . '#prenota">' . self::t( 'book' ) . '</a></div></section>';
+	}
+
+	private static function banner( string $title, string $photo ): string {
+		$p = Content::photos( $photo );
+		return '<header class="s-banner">' . ( $p ? Images::tag( $p[0], '100vw', '', true ) : '' ) . '<div><h1>' . $title . '</h1></div></header>';
+	}
+
+	private static function foot( string $name ): string {
+		$addr = (string) Settings::get( 'property.address', '' );
+		$wa   = self::wa( (string) Settings::get( 'property.phone', '' ) );
+		$mail = (string) Settings::get( 'property.email', '' );
+		$cin  = (string) Settings::get( 'property.cin', '' );
+		$h    = '<footer class="s-foot"><svg class="s-sky" viewBox="0 0 1200 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 120V92h40V78h50v14h30V70l25-14 25 14v22h40V80h60v12h30V64h36v-8h6v6h6v-6h6v6h6v-6h6v36h50V74l30-16 30 16v18h34V40h-5v-8h7v5h6v-5h7v5h6v-5h7v5h6v-5h7v8h-5v-3 55h44V76h70v16h26V60h8V44h8V30h4V14h4v16h4v14h8v16h8v32h60V82h40V68l28-14 28 14v24h50V72h44v20h40V84h60v8h46V76h50v16h60v28z" fill="currentColor"/></svg><div class="s-foot-in"><p>' . esc_html( $name ) . '<br>' . esc_html( $addr ) . ( '' !== $cin ? '<br>CIN ' . esc_html( $cin ) : '' ) . '</p><p>' . ( $wa ? '<a href="' . esc_url( $wa ) . '" target="_blank" rel="noopener">' . Icons::get( 'chat' ) . 'WhatsApp</a>' : '' ) . ( '' !== $mail ? '<a href="mailto:' . esc_attr( $mail ) . '">' . Icons::get( 'mail' ) . esc_html( $mail ) . '</a>' : '' ) . ( '' !== $addr ? '<a href="' . esc_url( self::map( $addr ) ) . '" target="_blank" rel="noopener">' . Icons::get( 'pin' ) . self::t( 'map' ) . '</a>' : '' ) . '</p><p>';
+		foreach ( self::MENU as $m ) {
+			$h .= '<a href="' . self::link( $m ) . '">' . self::t( $m ) . '</a>';
+		}
 		foreach ( array( 'direct.terms_url' => array( 'Condizioni', 'Terms' ), 'direct.privacy_url' => array( 'Privacy', 'Privacy' ) ) as $k => $n ) {
 			$u  = (string) Settings::get( $k, '' );
-			$h .= '' !== $u ? '<a href="' . esc_url( $u ) . '">' . esc_html( $n[ 'en' === $l ? 1 : 0 ] ) . '</a> ' : '';
+			$h .= '' !== $u ? '<a href="' . esc_url( $u ) . '">' . esc_html( $n[ 'en' === self::$l ? 1 : 0 ] ) . '</a>' : '';
 		}
-		$h .= '</p></footer><dialog class="s-photo" aria-label="' . esc_attr( self::t( 'photos', $l ) ) . '"><button type="button" class="s-x">' . $t( 'close' ) . '</button><img alt=""><p aria-live="polite"></p><button type="button" class="s-prev" aria-label="' . esc_attr( self::t( 'prev', $l ) ) . '">‹</button><button type="button" class="s-next" aria-label="' . esc_attr( self::t( 'next', $l ) ) . '">›</button></dialog>';
+		$h .= '</p></div></footer><dialog class="s-photo"><button type="button" class="s-x" aria-label="' . self::t( 'close' ) . '">' . Icons::get( 'close' ) . '</button><img alt=""><p aria-live="polite"></p>' . self::arrows() . '</dialog>';
 		return $h . '<script src="' . esc_url( CVM_URL . 'assets/front/booking.js?ver=' . CVM_VERSION ) . '"></script><script src="' . esc_url( CVM_URL . 'assets/site/site.js?ver=' . CVM_VERSION ) . '"></script></body></html>';
+	}
+
+	/* ---------- Aiuti ---------- */
+
+	private static function wa( string $phone ): string {
+		$n = (string) preg_replace( '/\D/', '', $phone );
+		return '' === $n ? '' : 'https://wa.me/' . ( strlen( $n ) <= 10 ? '39' . $n : $n );
+	}
+
+	private static function map( string $addr ): string {
+		return 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode( Settings::get( 'property.name', 'Casa Volterra' ) . ', ' . $addr );
+	}
+
+	private static function paras( string $k ): string {
+		return '<p>' . implode( '</p><p>', array_map( 'esc_html', preg_split( '/\n\s*\n/', Content::text( $k, self::$l ) ) ?: array() ) ) . '</p>';
+	}
+
+	/** @return array<int,string[]> */
+	private static function rows( string $k, int $n ): array {
+		$out = array();
+		foreach ( explode( "\n", Content::text( $k, self::$l ) ) as $line ) {
+			$x = array_map( 'trim', explode( '|', $line, $n ) );
+			if ( count( $x ) === $n ) {
+				$out[] = $x;
+			}
+		}
+		return $out;
+	}
+
+	private static function day( string $d ): string {
+		return 'it' === self::$l ? wp_date( 'j F Y', (int) strtotime( $d . ' 12:00 UTC' ) ) : gmdate( 'j F Y', (int) strtotime( $d . ' UTC' ) );
 	}
 
 	private static function dates( string $a, string $b, string $l ): string {

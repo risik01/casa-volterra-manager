@@ -12,27 +12,69 @@ final class Content {
 	public const LANGS  = array( 'it' => 'Italiano', 'en' => 'English' );
 	public const ROOMS  = array( 'principale', 'arte', 'cucina', 'soggiorno', 'bagno' );
 
+	/** Zone con foto: chiave → etichetta, più foto. @return array<string,array{0:string,1:bool}> */
+	public static function photo_keys(): array {
+		return array(
+			'hero'       => array( 'Slide in apertura', true ),
+			'welcome'    => array( 'Benvenuti', false ),
+			'principale' => array( 'Camera principale', true ),
+			'arte'       => array( 'Seconda camera', true ),
+			'cucina'     => array( 'Cucina', true ),
+			'soggiorno'  => array( 'Soggiorno', true ),
+			'bagno'      => array( 'Bagno', true ),
+			'gallery'    => array( 'Galleria: le prime 6 si vedono in pagina', true ),
+			'ristoranti' => array( 'Vicinanze: ristoranti', false ),
+			'musei'      => array( 'Vicinanze: musei', false ),
+			'luoghi'     => array( 'Vicinanze: luoghi', false ),
+			'cultura'    => array( 'Vicinanze: cultura', false ),
+		);
+	}
+
+	/** Pagine già scritte sulla città: chiave → indirizzo della pagina, icona. @return array<string,array{0:string,1:string}> */
+	public const AREA = array(
+		'ristoranti' => array( 'dinning-retail', 'fork' ),
+		'musei'      => array( 'musei-pinacoteche', 'museum' ),
+		'luoghi'     => array( 'luoghi', 'tower' ),
+		'cultura'    => array( 'volterra-attrazioni-culturali', 'mask' ),
+	);
+
 	/** Testi: chiave → etichetta, italiano, inglese. @return array<string,array{0:string,1:string,2:string}> */
 	public static function fields(): array {
 		return array(
-			'hero'         => array( 'Titolo', 'Una casa di Volterra, sotto le sue volte di mattoni', 'A Volterra home beneath its own brick vaults' ),
-			'lead'         => array( 'Sotto il titolo', 'Tutto l\'appartamento per voi: due camere matrimoniali, cucina vera e un vicolo silenzioso a pochi metri da Piazza dei Priori.', 'The whole apartment is yours: two double bedrooms, a proper kitchen and a quiet lane a few metres from Piazza dei Priori.' ),
-			'house'        => array( 'La casa: titolo', 'Novantasei metri quadri su tre piani', 'Ninety-six square metres on three floors' ),
-			'house_text'   => array( 'La casa: testo', 'Ristrutturata tenendo quello che c\'era: soffitti a volta, pietra a vista, scuri in legno. Il resto è nuovo e funziona.', 'Restored around what was already there: vaulted ceilings, exposed stone, wooden shutters. Everything else is new, and works.' ),
-			'principale'   => array( 'Camera principale: nome', 'Camera principale', 'Main bedroom' ),
-			'principale_t' => array( 'Camera principale: testo', 'Letto matrimoniale sotto la volta di mattoni, armadio a specchio a tutta parete, cuscini e rivestimenti antiacaro.', 'A double bed under the brick vault, a full wall of mirrored wardrobe, anti-mite pillows and covers.' ),
-			'arte'         => array( 'Seconda camera: nome', 'Camera arte', 'Art bedroom' ),
-			'arte_t'       => array( 'Seconda camera: testo', 'Materasso in memory foam, una poltrona per leggere e un grande quadro che dà il nome alla stanza.', 'Memory foam mattress, an armchair for reading, and the large painting the room is named after.' ),
-			'cucina'       => array( 'Cucina: nome', 'Cucina', 'Kitchen' ),
-			'cucina_t'     => array( 'Cucina: testo', 'Tavolo grande, frigo capiente, forno, microonde, lavastoviglie, bollitore e macchina del caffè con qualche cialda di benvenuto.', 'A big table, large fridge, oven, microwave, dishwasher, kettle, and a coffee machine with a few pods to start you off.' ),
-			'soggiorno'    => array( 'Soggiorno: nome', 'Soggiorno', 'Living room' ),
-			'soggiorno_t'  => array( 'Soggiorno: testo', 'Divano ad angolo, libri, e una TV con Netflix e le altre app. Il camino è solo da guardare: per sicurezza non si accende.', 'Corner sofa, books, and a TV with Netflix and the usual apps. The fireplace is for looking at only: for safety it is never lit.' ),
-			'bagno'        => array( 'Bagno: nome', 'Bagno e lavanderia', 'Bathroom and laundry' ),
-			'bagno_t'      => array( 'Bagno: testo', 'Doccia grande con soffione, due lavabi, lavatrice e asciugatrice.', 'Large shower, two basins, washing machine and dryer.' ),
-			'know'         => array( 'Da sapere: titolo', 'Meglio saperlo prima', 'Good to know before you book' ),
-			'know_text'    => array( 'Da sapere: una cosa per riga, nel formato Titolo | spiegazione', "Ci sono le scale | La casa è su tre piani, senza ascensore.\nNiente aria condizionata | Trovate i ventilatori. I muri spessi aiutano.\nL'auto resta fuori | Il centro è zona a traffico limitato. Il parcheggio più vicino è a Porta San Francesco, ma i posti sono pochi.\nCulla e seggiolone su richiesta | Chiedeteli prima di arrivare e li fate trovare pronti.\nNiente animali, fumo o feste | Il vicolo è abitato e silenzioso.", "There are stairs | The house is on three floors, with no lift.\nNo air conditioning | You will find fans. The thick walls help.\nThe car stays outside | The centre is a restricted traffic zone. The nearest car park is Porta San Francesco, with only a few spaces.\nCot and high chair on request | Ask before you arrive and they will be ready.\nNo pets, smoking or parties | People live on this lane, and it is quiet." ),
-			'where'        => array( 'Dove siamo: titolo', 'Dentro le mura, a due passi da tutto', 'Inside the walls, steps from everything' ),
-			'where_text'   => array( 'Dove siamo: testo', 'Si esce a piedi: Piazza dei Priori è a pochi metri, il Teatro romano, il museo etrusco e le botteghe dell\'alabastro sono nel centro storico.', 'You go out on foot: Piazza dei Priori is a few metres away, and the Roman theatre, the Etruscan museum and the alabaster workshops are all in the old town.' ),
+			'hero'         => array( 'Titolo sulle foto', 'La tua casa nel cuore di Volterra', 'Your home in the heart of Volterra' ),
+			'lead'         => array( 'Sotto il titolo', 'Appartamento intero nel centro storico, a pochi metri da Piazza dei Priori', 'A whole apartment in the old town, a few metres from Piazza dei Priori' ),
+			'welcome'      => array( 'Benvenuti: titolo', 'Benvenuti a Volterra!', 'Welcome to Volterra!' ),
+			'welcome_text' => array( 'Benvenuti: testo', "Volterra è una delle dodici città etrusche: un borgo toscano tra la Val d'Elsa e la Val di Cecina, da girare tutto a piedi.\n\nCasa Volterra è in un vicolo tranquillo dentro le mura. Uscite dalla porta e siete già in centro.", "Volterra was one of the twelve Etruscan cities: a Tuscan hill town between Val d'Elsa and Val di Cecina, made to be explored on foot.\n\nCasa Volterra stands on a quiet lane inside the walls. Step out of the door and you are already in the centre." ),
+			'house'        => array( 'La casa: titolo', "L'appartamento Casa Volterra", 'The Casa Volterra apartment' ),
+			'house_text'   => array( 'La casa: testo', 'Ristrutturato su tre piani, con soffitti a volta in mattoni e pietra a vista: due camere matrimoniali, cucina con penisola, soggiorno, bagno con doccia grande e lavanderia. Si entra da soli, con il self check-in.', 'Restored over three floors, with vaulted brick ceilings and exposed stone: two double bedrooms, a kitchen with peninsula, living room, bathroom with a large shower, and laundry. You let yourselves in, with self check-in.' ),
+			'principale'   => array( 'Camera principale: nome', 'Camera da letto principale', 'Main bedroom' ),
+			'principale_t' => array( 'Camera principale: testo', 'Letto matrimoniale sotto la volta di mattoni, mobili in legno, quattro cuscini e rivestimenti antiacaro per dormire bene anche con le allergie.', 'A double bed under the brick vault, wooden furniture, four pillows and anti-mite covers, so allergy sufferers sleep well too.' ),
+			'arte'         => array( 'Seconda camera: nome', 'Seconda camera matrimoniale', 'Second double bedroom' ),
+			'arte_t'       => array( 'Seconda camera: testo', 'Materasso in memory foam, cuscini antiallergici e un grande quadro pieno di colore sopra il letto.', 'Memory foam mattress, anti-allergy pillows and a large, colourful painting above the bed.' ),
+			'cucina'       => array( 'Cucina: nome', 'La cucina', 'The kitchen' ),
+			'cucina_t'     => array( 'Cucina: testo', 'Tavolo grande, frigo capiente, forno, microonde, lavastoviglie, bollitore e macchina del caffè. Tutto quello che serve per cucinare davvero.', 'A big table, large fridge, oven, microwave, dishwasher, kettle and coffee machine. All you need to cook properly.' ),
+			'soggiorno'    => array( 'Soggiorno: nome', 'Il soggiorno', 'The living room' ),
+			'soggiorno_t'  => array( 'Soggiorno: testo', 'Divano ad angolo e TV con Netflix e le altre app, con luci che seguono le immagini. Il camino è decorativo e non si accende.', 'Corner sofa and a TV with Netflix and other apps, with lights that follow the picture. The fireplace is decorative and is never lit.' ),
+			'bagno'        => array( 'Bagno: nome', 'Il bagno', 'The bathroom' ),
+			'bagno_t'      => array( 'Bagno: testo', 'Doccia grande a cascata con cromoterapia, doppio lavabo, lavatrice e asciugatrice.', 'Large rain shower with colour lighting, two basins, washing machine and dryer.' ),
+			'services'     => array( 'Servizi: titolo', 'Tutto quello che trovate', 'What you will find' ),
+			'services_t'   => array( 'Servizi: uno per riga, icona | nome', "key | Self check-in\nwifi | Wi-Fi\ntv | TV con Netflix\nfork | Cucina completa\ncoffee | Macchina del caffè\ndish | Lavastoviglie\nwash | Lavatrice\nwind | Asciugatrice\nshower | Doccia con cromoterapia\nfan | Ventilatori\niron | Ferro e asse da stiro\nshield | Estintore e sensore CO", "key | Self check-in\nwifi | Wi-Fi\ntv | TV with Netflix\nfork | Full kitchen\ncoffee | Coffee machine\ndish | Dishwasher\nwash | Washing machine\nwind | Dryer\nshower | Shower with colour lighting\nfan | Fans\niron | Iron and ironing board\nshield | Extinguisher and CO alarm" ),
+			'gallery'      => array( 'Galleria: titolo', 'Gli spazi di Casa Volterra', 'Inside Casa Volterra' ),
+			'around'       => array( 'Vicinanze: titolo', 'Nelle vicinanze', 'Nearby' ),
+			'ristoranti'   => array( 'Vicinanze 1: nome', 'Ristoranti', 'Restaurants' ),
+			'ristoranti_t' => array( 'Vicinanze 1: testo', 'Trattorie di famiglia, enoteche e botteghe lungo le vie del centro.', 'Family-run trattorias, wine bars and shops along the old streets.' ),
+			'musei'        => array( 'Vicinanze 2: nome', 'Musei', 'Museums' ),
+			'musei_t'      => array( 'Vicinanze 2: testo', 'Il Guarnacci con le urne etrusche, la Pinacoteca, l\'Ecomuseo dell\'alabastro.', 'The Guarnacci with its Etruscan urns, the art gallery, the alabaster museum.' ),
+			'luoghi'       => array( 'Vicinanze 3: nome', 'Luoghi', 'Places' ),
+			'luoghi_t'     => array( 'Vicinanze 3: testo', 'Piazza dei Priori, il Teatro romano, la Porta all\'Arco, le Balze.', 'Piazza dei Priori, the Roman theatre, Porta all\'Arco, the Balze cliffs.' ),
+			'cultura'      => array( 'Vicinanze 4: nome', 'Cultura e feste', 'Culture and festivals' ),
+			'cultura_t'    => array( 'Vicinanze 4: testo', 'Volterra AD 1398, il teatro, le rievocazioni e le feste durante l\'anno.', 'Volterra AD 1398, theatre, historical re-enactments and festivals all year.' ),
+			'events'       => array( 'Eventi: titolo', 'Prossimi eventi', 'Coming up' ),
+			'news'         => array( 'News: titolo', 'News e consigli', 'News and tips' ),
+			'book'         => array( 'Prenota: titolo', 'Prenota il tuo soggiorno', 'Book your stay' ),
+			'book_text'    => array( 'Prenota: testo', 'Scegli le date sul calendario: vedi subito il prezzo e prenoti direttamente da noi.', 'Pick your dates on the calendar: you see the price at once and book directly with us.' ),
+			'know'         => array( 'Da sapere: titolo', 'Buono a sapersi', 'Good to know' ),
+			'know_text'    => array( 'Da sapere: uno per riga, icona | titolo | testo', "stairs | Ci sono le scale | La casa è su tre piani, senza ascensore.\nfan | Niente aria condizionata | Ci sono i ventilatori.\ncar | Zona a traffico limitato | Il parcheggio più vicino è a Porta San Francesco, con pochi posti.\nbaby | Culla e seggiolone | Su richiesta, prima dell'arrivo.\nnopet | Niente animali, fumo e feste | Il vicolo è abitato e silenzioso.\nkey | Arrivate quando volete | Dopo l'orario di check-in entrate da soli.", "stairs | There are stairs | The house is on three floors, with no lift.\nfan | No air conditioning | Fans are provided.\ncar | Restricted traffic zone | The nearest car park is Porta San Francesco, with few spaces.\nbaby | Cot and high chair | On request, before you arrive.\nnopet | No pets, smoking or parties | People live on this quiet lane.\nkey | Arrive when you like | After check-in time you let yourselves in." ),
 		);
 	}
 
@@ -53,20 +95,27 @@ final class Content {
 		if ( is_array( $ids ) ) {
 			return array_values( array_filter( array_map( 'absint', $ids ), 'wp_attachment_is_image' ) );
 		}
-		$slugs = array(
-			'hero'       => array( 'foto-camera-da-letto-principale-6' ),
-			'principale' => array( 'foto-camera-da-letto-principale-5', 'foto-camera-da-letto-principale-2', 'foto-camera-da-letto-principale-7' ),
-			'arte'       => array( 'foto-camera-da-letto-arte-3', 'foto-camera-da-letto-arte-1' ),
-			'cucina'     => array( 'casa-volterra-la-cucina-3', 'casa-volterra-la-cucina-5', 'casa-volterra-la-cucina-7' ),
-			'soggiorno'  => array( 'casa-volterra-living-room-3', 'casa-volterra-living-room-5' ),
-			'bagno'      => array( 'casa-volterra-il-bagno-7', 'casa-volterra-il-bagno-3', 'casa-volterra-il-bagno-8' ),
-			'where'      => array( 'home' ),
+		$d     = '2020/11/Schermata-2018-05-28-alle-';
+		$files = array(
+			'hero'       => array( '2020/11/home.jpg', $d . '12.40.04.png', $d . '10.19.54.png', $d . '12.38.34.png', $d . '12.40.55.png' ),
+			'welcome'    => array( $d . '12.40.55.png' ),
+			'principale' => array( $d . '10.19.54.png', $d . '10.20.17.png' ),
+			'arte'       => array( $d . '10.20.46.png', $d . '12.37.46.png', $d . '10.20.54.png' ),
+			'cucina'     => array( $d . '12.38.34.png', $d . '12.38.20.png', $d . '12.38.45.png', $d . '12.39.05.png' ),
+			'soggiorno'  => array( $d . '10.19.46.png', $d . '12.37.55-1.png', $d . '12.38.11.png' ),
+			'bagno'      => array( $d . '12.39.28.png', $d . '12.39.42.png', $d . '12.39.55.png' ),
+			'gallery'    => array( $d . '12.40.04.png', $d . '12.38.20.png', $d . '12.40.55.png', $d . '12.39.28.png', $d . '10.20.17.png', $d . '12.37.46.png', $d . '12.38.45.png', $d . '12.38.57.png', $d . '12.39.20.png', $d . '12.38.11.png', $d . '12.39.55.png', $d . '12.40.21.png', $d . '12.40.38.png' ),
+			'ristoranti' => array( '2018/07/lacantinadifabio-06.jpg' ),
+			'musei'      => array( '2021/01/palazzo-dei-priori-13.jpg' ),
+			'luoghi'     => array( '2018/07/piazza-dei-priori.jpg' ),
+			'cultura'    => array( '2021/01/Volterra-AD-1398-Piazza-Priori-2-scaled.jpg' ),
 		)[ $key ] ?? array();
+		global $wpdb;
 		$out = array();
-		foreach ( $slugs as $s ) {
-			$p = get_posts( array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'name' => $s, 'numberposts' => 1, 'fields' => 'ids' ) );
-			if ( $p && wp_attachment_is_image( $p[0] ) ) {
-				$out[] = (int) $p[0];
+		foreach ( $files as $f ) {
+			$id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value = %s LIMIT 1", $f ) );
+			if ( $id && wp_attachment_is_image( $id ) ) {
+				$out[] = $id;
 			}
 		}
 		return $out;
@@ -84,10 +133,10 @@ final class Content {
 				}
 			}
 		}
-		foreach ( array_merge( array( 'hero', 'where' ), self::ROOMS ) as $k ) {
+		foreach ( array_keys( self::photo_keys() ) as $k ) {
 			$ids = array_values( array_filter( array_map( 'absint', explode( ',', (string) ( $in['photos'][ $k ] ?? '' ) ) ), 'wp_attachment_is_image' ) );
 			if ( $ids && $ids !== self::photos_default( $k ) ) {
-				$out['photos'][ $k ] = array_slice( $ids, 0, 12 );
+				$out['photos'][ $k ] = array_slice( $ids, 0, 30 );
 			}
 		}
 		update_option( self::OPTION, $out, false );

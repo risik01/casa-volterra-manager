@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.0 — sito nuovo, rifatto sullo stile di quello attuale
+
+- Foto a scorrimento con la ricerca in alto, contatori, stanze a slide, icone dei servizi, galleria, vicinanze, eventi, news, calendario.
+- Pagine: La casa, Servizi, Cosa vedere (con le quattro pagine già scritte), Eventi, News, articolo, Contatti.
+- Eventi dal radar e news dal generatore di articoli, che ora sceglie da solo la categoria.
+- Foto alleggerite in WebP. Ancora solo in anteprima.
+
 ## 0.25.0 — sito nuovo, in anteprima
 
 - Pagina unica in italiano e inglese, senza Elementor, temi o caratteri da altri siti. Prezzi, date, regole, eventi e domande arrivano dal plugin. La vede solo chi gestisce.

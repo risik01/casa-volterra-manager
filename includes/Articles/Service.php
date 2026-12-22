@@ -358,7 +358,7 @@ final class Service {
 				'post_name'    => sanitize_title( $t['same'] ? $t['title'] : $title ),
 				'post_content' => wp_slash( $html ),
 				'post_excerpt' => wp_slash( $str( 'description', 160 ) ),
-				'post_category' => $t['category'] ? array( $t['category'] ) : array(),
+				'post_category' => self::category( $t ),
 			)
 		);
 		if ( ! $post || is_wp_error( $post ) ) {
@@ -370,6 +370,20 @@ final class Service {
 			set_post_thumbnail( $post, $cover );
 		}
 		return (int) $post;
+	}
+
+	/** Senza una scelta, la categoria del sito che corrisponde al tipo. @param array<string,mixed> $t @return int[] */
+	private static function category( array $t ): array {
+		if ( $t['category'] ) {
+			return array( $t['category'] );
+		}
+		foreach ( array( 'news' => array( 'News Volterra', 'News' ), 'guide' => array( 'Guide Volterra', 'Guide' ) )[ $t['kind'] ] ?? array( 'Eventi Volterra', 'Eventi' ) as $n ) {
+			$c = get_term_by( 'name', $n, 'category' );
+			if ( $c ) {
+				return array( (int) $c->term_id );
+			}
+		}
+		return array();
 	}
 
 	/** Pubblica la bozza; se la rubrica ha un indirizzo fisso aggiorna quello. @return int articolo pubblicato */

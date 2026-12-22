@@ -13,8 +13,8 @@ final class Module {
 		add_action( 'admin_post_cvm_site_save', array( self::class, 'save' ) );
 	}
 
-	public static function preview_url( string $l = 'it' ): string {
-		return add_query_arg( 'cvm_site', $l, home_url( '/' ) );
+	public static function preview_url( string $l = 'it', string $p = 'home', int $id = 0 ): string {
+		return add_query_arg( array( 'cvm_site' => $l ) + ( 'home' !== $p ? array( 'p_site' => $p ) : array() ) + ( $id ? array( 'n' => $id ) : array() ), home_url( '/' ) );
 	}
 
 	public static function preview(): void {
@@ -34,7 +34,7 @@ final class Module {
 		header( 'Content-Type: text/html; charset=utf-8' );
 		header( 'X-Robots-Tag: noindex, nofollow' );
 		status_header( 200 );
-		echo Page::html( isset( Content::LANGS[ $l ] ) ? $l : 'it', array( self::class, 'preview_url' ), true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo Page::html( isset( Content::LANGS[ $l ] ) ? $l : 'it', array( self::class, 'preview_url' ), true, isset( $_GET['p_site'] ) && is_string( $_GET['p_site'] ) ? sanitize_key( wp_unslash( $_GET['p_site'] ) ) : 'home', isset( $_GET['n'] ) ? absint( $_GET['n'] ) : 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		exit;
 	}
 
