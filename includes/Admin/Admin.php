@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Admin {
 
-	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-golive', 'cvm-app', 'cvm-cleaning', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
+	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-golive', 'cvm-app', 'cvm-cleaning', 'cvm-tv', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
 
 	public static function init(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
@@ -69,6 +69,7 @@ final class Admin {
 		if ( Modules::enabled( 'cleaning' ) ) {
 			add_submenu_page( 'cvm-calendar', 'Pulizie', 'Pulizie', Installer::CAP_MANAGE, 'cvm-cleaning', array( CleaningPage::class, 'render' ) );
 		}
+		add_submenu_page( 'cvm-calendar', 'ScreenTV', 'ScreenTV', 'activate_plugins', 'cvm-tv', array( TvPage::class, 'render' ) );
 		if ( Modules::enabled( 'app' ) ) {
 			add_submenu_page( 'cvm-calendar', 'App per il telefono', 'App per il telefono', Installer::CAP_MANAGE, 'cvm-app', array( AppPage::class, 'render' ) );
 		}
@@ -157,6 +158,9 @@ final class Admin {
 			if ( 'cvm-cleaning' === $page ) {
 				wp_enqueue_script( 'cvm-qrcode', CVM_URL . 'assets/js/vendor/qrcode.js', array(), CVM_VERSION, true );
 				wp_enqueue_script( 'cvm-cleaning-admin', CVM_URL . 'assets/js/cleaning-admin.js', array( 'cvm-admin', 'cvm-qrcode' ), CVM_VERSION, true );
+			}
+			if ( 'cvm-tv' === $page ) {
+				wp_enqueue_script( 'cvm-tv-admin', CVM_URL . 'assets/js/tv-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
 			}
 			if ( 'cvm-app' === $page ) {
 				wp_enqueue_script( 'cvm-qrcode', CVM_URL . 'assets/js/vendor/qrcode.js', array(), CVM_VERSION, true );
@@ -508,6 +512,9 @@ final class Admin {
 		}
 		if ( Modules::enabled( 'pricing' ) ) {
 			$out = array_merge( $out, \CVM\Pricing\Module::health() );
+		}
+		if ( \CVM\Tv\Module::broken() ) {
+			$out[] = array( 'type' => 'error', 'text' => 'La TV dell\'appartamento è spenta: né il vecchio né il nuovo ScreenTV sono partiti.', 'link' => admin_url( 'admin.php?page=cvm-tv' ) );
 		}
 		if ( get_option( 'cvm_ai_credit' ) ) {
 			$out[] = array( 'type' => 'warning', 'text' => 'Credito Anthropic finito: assistente, chat, traduzioni e radar eventi sono fermi. Si ricarica su platform.claude.com, alla voce Billing.' );

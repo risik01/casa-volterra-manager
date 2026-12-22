@@ -69,6 +69,11 @@ final class Modules {
 				'description' => 'Calendario delle pulizie dalle prenotazioni, con app per chi pulisce, conti del mese, fatture e voti. Prende il posto di Calendario Pulizie.',
 				'default'     => true,
 			),
+			'tv'            => array(
+				'name'        => 'ScreenTV',
+				'description' => 'La TV dell\'appartamento. Il passaggio dal vecchio TV Launcher si fa dalla pagina ScreenTV, a casa vuota.',
+				'core'        => true,
+			),
 			'app'           => array(
 				'name'        => 'App per il telefono',
 				'description' => 'Oggi, messaggi, ospiti e calendario in un\'app da mettere sulla schermata Home, con notifiche.',

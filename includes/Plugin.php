@@ -62,6 +62,7 @@ final class Plugin {
 		if ( Modules::enabled( 'app' ) ) {
 			App\Module::init();
 		}
+		Tv\Module::init();
 		Vault::init();
 		GoLive::init();
 		Motourist\Certification::init();

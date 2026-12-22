@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0 — ScreenTV pronto, ancora spento
+
+- Dentro il plugin c'è la copia identica del TV Launcher 4.3.0. Resta spenta finché non si fa il passaggio: la TV continua con il vecchio plugin.
+- Pagina ScreenTV: confronto del codice, giorni senza ospiti, passaggio con fotografia prima e confronto dopo, ritorno al vecchio con un clic.
+- I due non possono essere accesi insieme: se si riaccende il vecchio da Plugin, il nuovo si spegne da solo.
+
 ## 0.20.0 — pulizie
 
 - Nuovo modulo Pulizie: programma dalle prenotazioni, note, pulizie in più, conti del mese con confronto della fattura, tariffe con data, voti. Copia i voti e il costo dal vecchio Calendario Pulizie senza toccarlo.

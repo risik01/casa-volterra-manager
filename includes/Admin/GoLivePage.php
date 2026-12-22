@@ -32,6 +32,6 @@ final class GoLivePage {
 			}
 			echo '</ul></section>';
 		}
-		echo '<section class="cvm-card cvm-section"><h2>3. Dopo</h2><p>Quando le prenotazioni arrivano da Beds24 e i primi check-in vanno bene, spegni la lettura da Smoobu in <a href="' . esc_url( admin_url( 'admin.php?page=cvm-connections#smoobu' ) ) . '">Collegamenti</a>, poi disdici Smoobu e MyVikey.</p></section></div>';
+		echo '<section class="cvm-card cvm-section"><h2>3. Dopo</h2><p>Quando le prenotazioni arrivano da Beds24 e i primi check-in vanno bene, spegni la lettura da Smoobu in <a href="' . esc_url( admin_url( 'admin.php?page=cvm-connections#smoobu' ) ) . '">Collegamenti</a>, poi disdici Smoobu e MyVikey. Prima di disdire Smoobu, la TV deve prendere gli ospiti da qui e non più da Smoobu.</p></section></div>';
 	}
 }
