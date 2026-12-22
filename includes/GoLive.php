@@ -78,7 +78,7 @@ final class GoLive {
 					$row( 'guide', 'Guida tradotta', ! $guide, false, $guide ? count( $guide ) . ' traduzioni da rivedere.' : '', $adm( 'cvm-guide' ) ),
 					$row( 'directions', 'Indicazioni per arrivare', '' !== trim( (string) Settings::get( 'messages.directions_it', '' ) ), false, 'Servono al messaggio "Istruzioni per l\'arrivo".', $adm( 'cvm-messages&tab=modelli' ) ),
 					$row( 'police', 'Alloggiati Web collegato', Police\Client::configured() && '' !== Police\Tables::updated(), true, Police\Client::configured() && '' === Police\Tables::updated() ? 'Le chiavi ci sono. Mancano le tabelle dei comuni: si scaricano da sole la mattina, oppure premi "Prova e scarica le tabelle".' : '', $adm( 'cvm-checkin&tab=collegamenti' ) ),
-					$row( 'motourist', 'Motourist collegato', Motourist\Client::configured(), false, 'Senza, continui a inserire i dati sul sito di Motourist.', $adm( 'cvm-checkin&tab=collegamenti' ) ),
+					$row( 'motourist', 'Motourist collegato', Motourist\Client::configured() && ! Motourist\Certification::sandbox(), true, Motourist\Certification::sandbox() ? 'Per ora è collegato all\'ambiente di prova.' : 'Servono le prove su ws.unicom.uno, poi i codici veri.', $adm( 'cvm-checkin&tab=collegamenti' ) ),
 					$row( 'login', 'Accesso con codice', Vault::login_on(), true, '', $adm( 'cvm-checkin&tab=ricevute' ) ),
 					$row( 'privacy', 'Pagina privacy', '' !== (string) Settings::get( 'direct.privacy_url', '' ), true, 'Compare nel check-in: deve citare documenti, Stripe e Alloggiati Web.', $adm( 'cvm-direct' ) ),
 				),

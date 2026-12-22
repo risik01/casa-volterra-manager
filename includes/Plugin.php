@@ -58,6 +58,7 @@ final class Plugin {
 		}
 		Vault::init();
 		GoLive::init();
+		Motourist\Certification::init();
 		Updater::init();
 
 		if ( is_admin() ) {

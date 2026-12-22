@@ -63,7 +63,7 @@ final class Service {
 		$all = array_values( Store::guests( $row ) );
 		$bad = array();
 		$out = array();
-		$on  = Settings::get( 'checkin.tax_enabled', true ) && Settings::get( 'motourist.send_tax', true ) && ! Settings::get( 'checkin.tax_by_' . $b['channel'], false );
+		$on  = empty( $b['no_tax'] ) && Settings::get( 'checkin.tax_enabled', true ) && Settings::get( 'motourist.send_tax', true ) && ! Settings::get( 'checkin.tax_by_' . $b['channel'], false );
 		foreach ( $all as $i => $g ) {
 			// Chi non ha indicato una residenza diversa abita dove abita l'ospite principale.
 			$home = '' !== (string) ( $g['residence_country'] ?? '' ) ? $g : $all[0];
@@ -105,7 +105,7 @@ final class Service {
 			$t  = (string) Settings::get( 'motourist.tourism', '' );
 			$m  = (string) Settings::get( 'motourist.means', '' );
 			$x .= '<CampiStatistici>' . ( $t ? "<TipoTurismo>{$t}</TipoTurismo>" : '' ) . ( $m ? "<MezzoDiTrasporto>{$m}</MezzoDiTrasporto>" : '' ) . '<TipoPrenotazione>' . ( in_array( $b['channel'], array( 'airbnb', 'booking', 'vrbo', 'expedia' ), true ) ? 'Portale' : ( 'direct' === $b['channel'] ? 'Sito web privato' : 'Altro' ) ) . '</TipoPrenotazione></CampiStatistici>';
-			$out[] = '<Ospite Id="' . self::id( self::ref( $b, $row ), $i ) . '" IdCamera="1" TipoAlloggiato="' . $g['role'] . '"{grp}>' . $x . '</Ospite>';
+			$out[] = '<Ospite Id="' . self::id( self::ref( $b, $row ), $i ) . '" IdCamera="' . (int) ( $g['room'] ?? 1 ) . '" TipoAlloggiato="' . $g['role'] . '"{grp}>' . $x . '</Ospite>';
 		}
 		return array( 'people' => $out, 'problems' => array_values( $bad ) );
 	}
@@ -120,7 +120,7 @@ final class Service {
 		return (string) $row['stat_ref'] ?: 'CVM' . (int) $b['id'];
 	}
 
-	private static function id( string $ref, int $i ): string {
+	public static function id( string $ref, int $i ): string {
 		return $ref . '-' . ( $i + 1 );
 	}
 
@@ -148,6 +148,9 @@ final class Service {
 		if ( ! Client::configured() ) {
 			return 'Motourist da collegare.';
 		}
+		if ( Certification::sandbox() ) {
+			return 'Motourist è ancora collegato all\'ambiente di prova: gli ospiti veri non si inviano.';
+		}
 		if ( ! in_array( self::status( $b, $s['row'] ), array( '', 'error', 'stale' ), true ) ) {
 			return self::LABELS[ self::status( $b, $s['row'] ) ] . '.';
 		}
@@ -158,6 +161,17 @@ final class Service {
 			return 'Prima accetta i documenti dell\'ospite.';
 		}
 		return $b['arrival'] > Util::today() ? 'Si invia dal giorno di arrivo.' : '';
+	}
+
+	/** @param string[] $people */
+	public static function wrap_new( string $grp, array $people ): string {
+		$ppl = str_replace( '{grp}', '', implode( '', $people ) );
+		return count( $people ) > 1 ? "<Gruppo IdGruppo=\"{$grp}\">{$ppl}</Gruppo>" : "<OspiteSingolo>{$ppl}</OspiteSingolo>";
+	}
+
+	/** @param string[] $people */
+	public static function wrap_update( string $grp, array $people ): string {
+		return str_replace( '{grp}', count( $people ) > 1 ? " IdGruppo=\"{$grp}\"" : '', implode( '', $people ) );
 	}
 
 	/** @param array<string,mixed> $b @return array{ok:bool,message:string} */
@@ -186,10 +200,9 @@ final class Service {
 		}
 		$grp = self::ref( $b, $s['row'] );
 		if ( $new ) {
-			$ppl = str_replace( '{grp}', '', implode( '', $x['people'] ) );
-			$xml = count( $x['people'] ) > 1 ? "<Gruppo IdGruppo=\"{$grp}\">{$ppl}</Gruppo>" : "<OspiteSingolo>{$ppl}</OspiteSingolo>";
+			$xml = self::wrap_new( $grp, $x['people'] );
 		} else {
-			$xml = str_replace( '{grp}', count( $x['people'] ) > 1 ? " IdGruppo=\"{$grp}\"" : '', implode( '', $x['people'] ) );
+			$xml = self::wrap_update( $grp, $x['people'] );
 		}
 		$c = new Client();
 		try {

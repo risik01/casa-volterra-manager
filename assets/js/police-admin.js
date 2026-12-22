@@ -33,4 +33,11 @@
 			post(body).then(function (d) { f.reset(); say(res, d.message); setTimeout(function () { location.reload(); }, 1000); }).catch(function (x) { say(res, x.message, true); });
 		});
 	});
+	document.addEventListener('click', function (e) {
+		var b = e.target.closest('[data-prova]'); if (!b) { return; }
+		var res = b.closest('.cvm-prove').querySelector('.cvm-result'); b.disabled = true; res.className = 'cvm-result'; res.textContent = 'Invio…';
+		fetch(C.rest.replace(/\/$/, '') + '/motourist-prove', { method: 'POST', credentials: 'same-origin', headers: { 'X-WP-Nonce': C.nonce, 'Content-Type': 'application/json' }, body: JSON.stringify({ step: b.dataset.prova }) })
+			.then(function (r) { return r.json().then(function (d) { if (!r.ok) { throw new Error(d.message); } location.reload(); }); })
+			.catch(function (x) { b.disabled = false; res.textContent = x.message; res.className = 'cvm-result cvm-result-error'; });
+	});
 }());

@@ -144,7 +144,9 @@ final class CompliancePage {
 			echo '<tr><th><label for="cvm-mt-' . esc_attr( $k ) . '">' . esc_html( $l ) . '</label></th><td><input type="password" class="regular-text" id="cvm-mt-' . esc_attr( $k ) . '" name="' . esc_attr( $k ) . '" autocomplete="new-password" placeholder="' . ( Secrets::has( 'motourist_' . $k ) ? 'Salvata. Lascia vuoto per non cambiare' : '' ) . '"></td></tr>';
 		}
 		echo '</tbody></table><p><button class="button button-primary">Salva password</button></p><p class="cvm-result" aria-live="polite"></p></form>';
-		if ( MClient::configured() ) {
+		if ( MClient::configured() && \CVM\Motourist\Certification::sandbox() ) {
+			\CVM\Motourist\Certification::render();
+		} elseif ( MClient::configured() ) {
 			echo '<div data-police-booking="0"><p>' . self::btn( 'motourist-connect', 'Prova il collegamento' ) . '</p><p class="description">Legge solo le esenzioni del Comune: non trasmette nulla.</p><p class="cvm-result" aria-live="polite"></p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		echo '</section>';

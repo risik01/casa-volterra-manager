@@ -239,7 +239,7 @@ check( "%PDF-1.4\n\0prova" === Receipts::pdf( $y ), 'una ricevuta salvata non si
 /* Comune: Motourist */
 $mt = CVM\Motourist\Service::class;
 check( str_contains( $mt::blocker( $b, Checkin::state( $b ) ), 'collegare' ), 'Comune: senza credenziali non parte nulla' );
-Settings::update( array( 'motourist' => array( 'url' => 'https://sandbox.test/ws', 'channel' => 'canale', 'structure' => 'SBX&1' ), 'checkin' => array( 'tax_rate' => 2.0, 'tax_max_nights' => 5, 'tax_child_age' => 12 ) ) );
+Settings::update( array( 'motourist' => array( 'url' => 'https://sandbox.test/ws', 'channel' => 'canale', 'structure' => 'PIS&1' ), 'checkin' => array( 'tax_rate' => 2.0, 'tax_max_nights' => 5, 'tax_child_age' => 12 ) ) );
 rest( 'police', array( 'do' => 'motourist-keys', 'channel' => 'pc', 'structure' => 'ps<' ) );
 $GLOBALS['portal'] = array( 'log' => array(), 'have' => array(), 'err' => '', 'down' => false );
 $xsd = '/tmp/ricestat/repo/webci.xsd';
@@ -302,6 +302,24 @@ $GLOBALS['portal']['down'] = true;
 $mt::send( $nb );
 check( 'uncertain' === $mt::status( $nb, Store::get( (int) $nb['id'] ) ) && str_contains( $mt::blocker( $nb, Checkin::state( $nb ) ), 'incerto' ), 'rete caduta: esito incerto, non si ripete da solo' );
 $GLOBALS['portal']['down'] = false;
+
+/* Prove di Motourist */
+$prova = static fn( string $k ) => rest( 'motourist-prove', array( 'step' => $k ) );
+check( 422 === $prova( 'I01' )->get_status(), 'prove: mai sulla struttura vera' );
+Settings::update( array( 'motourist' => array( 'structure' => 'SBX0001' ) ) );
+check( str_contains( $mt::blocker( $nb, Checkin::state( $nb ) ), 'ambiente di prova' ), 'ospiti veri mai nell\'ambiente di prova' );
+$GLOBALS['portal']['have'] = array( 'VECCHIA-1' );
+$out = array();
+foreach ( array_keys( CVM\Motourist\Certification::STEPS ) as $k ) {
+	$r = $prova( $k );
+	$out[ $k ] = array( $r->get_status(), $r->get_data()['message'] ?? '', $GLOBALS['portal']['body'], count( $GLOBALS['portal']['have'] ) );
+}
+check( array( 200 ) === array_values( array_unique( array_column( $out, 0 ) ) ), 'dieci prove inviate', array_column( $out, 1 ) );
+check( empty( $GLOBALS['portal']['invalid'] ), 'prove conformi allo schema ufficiale', $GLOBALS['portal']['invalid'] ?? null );
+check( 1 === substr_count( $out['I03'][2], '<OspiteSingolo>' ) && 4 === substr_count( $out['I03'][2], 'TipoAlloggiato="19"' ) && 6 === substr_count( $out['I04'][2], '<OspiteSingolo>' ) && 2 === substr_count( $out['G01'][2], 'IdCamera="3"' ) && 1 === substr_count( $out['G01'][2], '<Gruppo ' ), 'composizione dei messaggi di prova' );
+check( 7 === count( $GLOBALS['portal']['have'] ) && ! in_array( 'VECCHIA-1', $GLOBALS['portal']['have'], true ), 'prova finale: archivio pulito e ricostruito' );
+Settings::update( array( 'motourist' => array( 'structure' => 'PIS&1' ) ) );
+delete_option( 'cvm_motourist_cert' );
 
 /* Pagina unica */
 $page = static function ( array $g ): string {
