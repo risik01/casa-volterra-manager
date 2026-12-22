@@ -2,8 +2,10 @@
 namespace CVM\Admin;
 
 use CVM\Channels;
+use CVM\Messages\Assistant;
 use CVM\Messages\Service;
 use CVM\Messages\Templates;
+use CVM\Pricing\Claude;
 use CVM\Repo\Bookings;
 use CVM\Repo\Messages;
 use CVM\Settings;
@@ -20,6 +22,7 @@ final class MessagesPage {
 		'posta'   => 'Conversazioni',
 		'coda'    => 'Da inviare',
 		'modelli' => 'Messaggi automatici',
+		'assistente' => 'Assistente',
 	);
 
 	private static function url( array $args ): string {
@@ -42,6 +45,8 @@ final class MessagesPage {
 			self::queue();
 		} elseif ( 'modelli' === $tab ) {
 			self::templates();
+		} elseif ( 'assistente' === $tab ) {
+			self::assistant();
 		} else {
 			self::inbox();
 		}
@@ -107,6 +112,15 @@ final class MessagesPage {
 			echo '<p class="notice notice-warning inline">Da qui non si può scrivere a questo ospite: non arriva da un portale collegato e manca l\'email.</p></section></div>';
 			return;
 		}
+		$ai = null;
+		foreach ( $rows as $m ) {
+			$ai = Assistant::TEMPLATE === $m['template'] && 'draft' === $m['status'] && ! Assistant::stale( $m ) ? $m : $ai;
+		}
+		if ( $ai ) {
+			echo '<form class="cvm-msg-form cvm-msg-ai" data-msg-send="' . (int) $ai['id'] . '" data-status="draft"><p><strong>Bozza dell\'assistente</strong>' . ( '' !== (string) $ai['error'] ? ' · ' . esc_html( (string) $ai['error'] ) : '' ) . '</p><textarea rows="6" maxlength="5000" aria-label="Bozza dell\'assistente">' . esc_textarea( (string) $ai['body'] ) . '</textarea><p><button class="button button-primary">Approva e invia</button> <button type="button" class="button-link" data-msg-skip="' . (int) $ai['id'] . '">Scarta</button> <span class="cvm-result" aria-live="polite"></span></p></form>';
+		} elseif ( Claude::configured() ) {
+			echo '<p><button type="button" class="button" data-msg-suggest="' . (int) $id . '">Prepara una risposta</button> <span class="cvm-result" aria-live="polite"></span></p>';
+		}
 		echo '<form class="cvm-msg-form" data-msg-reply="' . (int) $id . '"><label for="cvm-msg-tpl">Parti da un modello</label> <select id="cvm-msg-tpl" data-msg-template="' . (int) $id . '"><option value="">—</option>';
 		foreach ( Templates::defaults() as $k => $t ) {
 			echo '<option value="' . esc_attr( $k ) . '">' . esc_html( $t['label'] ) . '</option>';
@@ -121,7 +135,7 @@ final class MessagesPage {
 			return;
 		}
 		foreach ( $rows as $m ) {
-			$label = Templates::defaults()[ $m['template'] ]['label'] ?? 'Risposta scritta da te';
+			$label = Templates::defaults()[ $m['template'] ]['label'] ?? ( Assistant::TEMPLATE === $m['template'] ? 'Risposta preparata dall\'assistente' : 'Risposta scritta da te' );
 			echo '<form class="cvm-card cvm-section cvm-msg-queue" data-msg-send="' . (int) $m['id'] . '" data-status="' . esc_attr( $m['status'] ) . '"><h2>' . esc_html( $label ) . '</h2><p>' . esc_html( self::name( $m ) ) . ' ' . self::chip( (string) $m['channel'] ) . ' <span class="cvm-muted">' . esc_html( self::dates( $m ) ) . '</span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			if ( '' !== (string) $m['error'] ) {
 				echo '<p class="cvm-msg-error"><strong>' . esc_html( Messages::STATUS_LABELS[ $m['status'] ] ) . '.</strong> ' . esc_html( (string) $m['error'] ) . '</p>';
@@ -130,8 +144,20 @@ final class MessagesPage {
 		}
 	}
 
+	private static function assistant(): void {
+		$p = array_keys( Assistant::schema() );
+		if ( ! Claude::configured() ) {
+			echo '<div class="notice notice-warning inline"><p>Manca la chiave API di Anthropic. <a href="' . esc_url( admin_url( 'admin.php?page=cvm-pricing&tab=eventi' ) ) . '">Inseriscila in Prezzi → Eventi</a>.</p></div>';
+		}
+		echo '<section class="cvm-card cvm-section"><h2>Assistente per le risposte</h2><p>Legge i messaggi degli ospiti, decide se serve rispondere e prepara la bozza con le informazioni della guida. <strong>Non invia mai niente da solo.</strong> Sconti, rimborsi, cambi e reclami li lascia a te. Codici e password non li conosce.</p>';
+		Form::open( 'messages-ai', $p, 'cvm-messages&tab=assistente' );
+		Form::table( $p );
+		Form::close();
+		echo '</section><section class="cvm-card cvm-section"><h2>Provalo</h2><p>Scrivi come farebbe un ospite che arriva tra 5 giorni. Non si salva e non parte niente.</p><form data-ai-test><textarea rows="4" class="large-text" maxlength="2000" required aria-label="Messaggio di prova"></textarea><p><button class="button button-primary">Vedi cosa risponderebbe</button> <span class="cvm-result" aria-live="polite"></span></p><div class="cvm-ai-out" hidden><p><strong></strong> <span></span></p><blockquote style="white-space:pre-wrap;margin:0;padding:12px 16px;background:#f6f7f7;border-radius:8px"></blockquote></div></form></section>';
+	}
+
 	private static function templates(): void {
-		$paths = array_keys( Templates::schema() );
+		$paths = array_values( array_diff( array_keys( Templates::schema() ), array_keys( Assistant::schema() ) ) );
 		$gen   = array_slice( $paths, 0, 9 );
 		Form::open( 'messages', $paths, 'cvm-messages&tab=modelli' );
 		echo '<section class="cvm-card cvm-section"><h2>Generale</h2>';

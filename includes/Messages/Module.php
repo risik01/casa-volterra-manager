@@ -11,6 +11,7 @@ final class Module {
 	public static function init(): void {
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
 		add_action( 'cvm_sync_tick', array( self::class, 'tick' ), 20 );
+		Assistant::init();
 		add_action( 'cvm_daily_tasks', array( self::class, 'daily' ), 30 );
 	}
 
@@ -24,6 +25,7 @@ final class Module {
 			Messages::release_stuck();
 			Service::pull();
 			Service::automate();
+			Assistant::run();
 		} finally {
 			delete_transient( 'cvm_messages_lock' );
 		}

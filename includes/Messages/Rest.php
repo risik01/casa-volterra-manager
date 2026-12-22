@@ -14,6 +14,8 @@ final class Rest {
 			array( '/admin/messages/pull', 'pull' ),
 			array( '/admin/messages/render', 'render' ),
 			array( '/admin/messages/booking/(?P<id>\d+)', 'reply' ),
+			array( '/admin/messages/booking/(?P<id>\d+)/suggest', 'suggest' ),
+			array( '/admin/messages/ai-test', 'ai_test' ),
 			array( '/admin/messages/(?P<id>\d+)/send', 'send' ),
 			array( '/admin/messages/(?P<id>\d+)/skip', 'skip' ),
 		);
@@ -48,6 +50,34 @@ final class Rest {
 			return self::error( 'Prenotazione o modello non trovati.', 404 );
 		}
 		return new \WP_REST_Response( array( 'ok' => true ) + Templates::render( $key, $b ) );
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public static function suggest( \WP_REST_Request $req ) {
+		$b = Bookings::find( (int) $req['id'] );
+		if ( ! $b ) {
+			return self::error( 'Prenotazione non trovata.', 404 );
+		}
+		try {
+			$r = Assistant::prepare( $b );
+		} catch ( \Throwable $e ) {
+			return self::error( 'Assistente: ' . $e->getMessage(), 502 );
+		}
+		return new \WP_REST_Response( array( 'ok' => true, 'message' => Assistant::ACTIONS[ $r['action'] ] . '. ' . $r['reason'] ) + $r );
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public static function ai_test( \WP_REST_Request $req ) {
+		$t = self::body( $req );
+		if ( '' === $t || mb_strlen( $t ) > 2000 ) {
+			return self::error( 'Scrivi una frase di prova.' );
+		}
+		try {
+			$r = Assistant::rehearse( $t );
+		} catch ( \Throwable $e ) {
+			return self::error( 'Assistente: ' . $e->getMessage(), 502 );
+		}
+		return new \WP_REST_Response( array( 'ok' => true, 'label' => Assistant::ACTIONS[ $r['action'] ] ) + $r );
 	}
 
 	private static function body( \WP_REST_Request $req ): string {

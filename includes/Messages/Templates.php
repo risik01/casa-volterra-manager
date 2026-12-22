@@ -106,6 +106,7 @@ final class Templates {
 				$s[ "messages.{$k}_{$l}" ] = array( 'type' => 'textarea', 'default' => Translations::get( $k, $l ), 'label' => 'Testo ' . $name );
 			}
 		}
+		$s += Assistant::schema();
 		foreach ( Translations::LANGS as $l => $name ) {
 			$s[ "messages.directions_{$l}" ] = array( 'type' => 'textarea', 'default' => '', 'label' => 'Come arrivare (' . $name . ')' );
 		}

@@ -33,6 +33,18 @@
 
 	document.addEventListener('submit', function (e) {
 		var f = e.target;
+		if (f.hasAttribute('data-ai-test')) {
+			e.preventDefault();
+			var b = f.querySelector('button'), box = f.querySelector('.cvm-result'), out = f.querySelector('.cvm-ai-out');
+			b.disabled = true; out.hidden = true; box.className = 'cvm-result'; box.textContent = 'Ci penso…';
+			post('messages/ai-test', { body: f.querySelector('textarea').value }).then(function (d) {
+				box.textContent = ''; out.hidden = false;
+				out.querySelector('strong').textContent = d.label + '.';
+				out.querySelector('span').textContent = d.reason;
+				out.querySelector('blockquote').textContent = d.reply; out.querySelector('blockquote').hidden = !d.reply;
+			}).catch(function (x) { box.textContent = x.message; box.className = 'cvm-result cvm-result-error'; }).then(function () { b.disabled = false; });
+			return;
+		}
 		var reply = f.getAttribute('data-msg-reply');
 		var send = f.getAttribute('data-msg-send');
 		if (!reply && !send) { return; }
@@ -44,6 +56,8 @@
 	document.addEventListener('click', function (e) {
 		var pull = e.target.closest('[data-msg-pull]');
 		var skip = e.target.closest('[data-msg-skip]');
+		var sug = e.target.closest('[data-msg-suggest]');
+		if (sug) { run(sug, post('messages/booking/' + sug.getAttribute('data-msg-suggest') + '/suggest'), sug.parentNode.querySelector('.cvm-result')); }
 		if (pull) { run(pull, post('messages/pull'), pull.parentNode.querySelector('.cvm-result')); }
 		if (skip) { run(skip, post('messages/' + skip.getAttribute('data-msg-skip') + '/skip'), skip.parentNode.querySelector('.cvm-result')); }
 	});

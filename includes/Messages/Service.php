@@ -164,7 +164,11 @@ final class Service {
 				'template'   => 'manual',
 			)
 		);
-		return self::send( $id ) + array( 'id' => $id );
+		$r = self::send( $id );
+		if ( $r['ok'] ) {
+			Assistant::drop( (int) $b['id'] );
+		}
+		return $r + array( 'id' => $id );
 	}
 
 	/**
@@ -187,6 +191,10 @@ final class Service {
 		if ( 'manual' !== $m['template'] && 'confirmed' !== $b['status'] ) {
 			Messages::update( $id, array( 'status' => 'skipped', 'error' => 'La prenotazione non è più confermata.' ) );
 			return $fail( 'La prenotazione non è più confermata: messaggio annullato.' );
+		}
+		if ( Assistant::TEMPLATE === $m['template'] && 'draft' === $m['status'] && Assistant::stale( $m ) ) {
+			Messages::update( $id, array( 'status' => 'skipped' ) );
+			return $fail( 'Nel frattempo la conversazione è andata avanti: bozza scartata, rileggi i messaggi.' );
 		}
 		if ( ! Messages::claim( $id, array( 'draft', 'failed', 'unknown' ) ) ) {
 			return $fail( 'Messaggio già inviato o in corso di invio.' );

@@ -232,6 +232,39 @@ foreach ( array_keys( CVM\Messages\Templates::defaults() ) as $k ) {
 	}
 }
 check( 'de' === CVM\Messages\Templates::lang( array( 'phone' => '0049 170' ) ) && 'fr' === CVM\Messages\Templates::lang( array( 'country' => 'FR' ) ) && 'en' === CVM\Messages\Templates::lang( array( 'lang' => 'pl' ) ), 'messaggi nella lingua dell\'ospite' );
+/* Assistente */
+use CVM\Messages\Assistant;
+CVM\Secrets::set( 'anthropic_api_key', 'sk-ant-prova' );
+CVM\Secrets::set( 'lockbox_code', '739154' );
+$GLOBALS['ai'] = array( 'action' => 'reply', 'reason' => 'Arriva prima del check-in', 'reply' => 'Buongiorno Anna, la casa è pronta dalle 15:00.' );
+add_filter( 'cvm_anthropic_transport', static fn() => static function ( $u, $h, $body ) {
+	$GLOBALS['ai_body'] = $body;
+	return array( 'status' => 200, 'body' => wp_json_encode( array( 'content' => array( array( 'type' => 'text', 'text' => 'Ecco: ' . wp_json_encode( $GLOBALS['ai'] ) ) ) ) ) );
+}, 99 );
+Settings::update( array( 'messages' => array( 'ai_mode' => 'suggest', 'ai_notes' => 'Il codice 739154 non si dice.' ), 'modules' => array( 'guide' => true ) ) );
+$g1 = book( '901', Util::add_days( $today, 5 ), Util::add_days( $today, 8 ), array( 'phone' => '+39 333 000111' ) );
+$in = static fn( string $t ) => Messages::insert( array( 'booking_id' => (int) $g1['id'], 'dedupe' => 'x' . wp_generate_password( 9, false ), 'direction' => 'guest', 'body' => $t, 'status' => 'received' ) );
+$in( 'Arriviamo nel primo pomeriggio.' );
+do_action( 'cvm_message_received', $g1, 'x' );
+$sent0 = count( $GLOBALS['posts'] );
+Assistant::run();
+$dr = array_values( array_filter( Messages::for_booking( (int) $g1['id'] ), static fn( $m ) => 'draft' === $m['status'] ) );
+check( 1 === count( $dr ) && 'ai' === $dr[0]['template'] && $sent0 === count( $GLOBALS['posts'] ), 'assistente: bozza pronta, niente inviato' );
+check( ! str_contains( $GLOBALS['ai_body'], '739154' ) && ! str_contains( $GLOBALS['ai_body'], '333 000111' ), 'assistente: né codici né recapiti al servizio' );
+$in( 'E poi, grazie!' );
+check( ! CVM\Messages\Service::send( (int) $dr[0]['id'] )['ok'] && 'skipped' === Messages::find( (int) $dr[0]['id'] )['status'], 'assistente: bozza superata, non parte' );
+$GLOBALS['ai'] = array( 'action' => 'none', 'reason' => 'Solo un grazie', 'reply' => '' );
+Assistant::prepare( $g1 );
+check( ! array_filter( Messages::for_booking( (int) $g1['id'] ), static fn( $m ) => 'draft' === $m['status'] ), 'assistente: se non serve, nessuna bozza' );
+$ok = array( 'action' => 'reply', 'reason' => '', 'reply' => 'Va bene.' );
+check( 'owner' === Assistant::guard( $ok, 'Potrei avere uno sconto?' )['action'] && '' === Assistant::guard( array( 'reply' => 'Il codice è 739154' ) + $ok, 'x' )['reply'] && '' === Assistant::guard( array( 'reply' => 'Vedi https://truffa.test' ) + $ok, 'x' )['reply'] && 'reply' === Assistant::guard( $ok, 'A che ora il check-in?' )['action'], 'assistente: sconti a te, codici e link scartati' );
+CVM\GoLive::set( false );
+do_action( 'cvm_message_received', $g1, 'x' );
+check( 0 === Assistant::run(), 'assistente: fermo finché il plugin è in preparazione' );
+CVM\GoLive::set( true );
+Settings::update( array( 'messages' => array( 'ai_mode' => 'off', 'ai_notes' => '' ) ) );
+CVM\Secrets::set( 'anthropic_api_key', '' );
+CVM\Secrets::set( 'lockbox_code', '' );
 Settings::update( array( 'modules' => array( 'guide' => true ) ) );
 echo "\n{$GLOBALS['p']} superati, {$GLOBALS['f']} falliti\n";
 exit( $GLOBALS['f'] ? 1 : 0 );
