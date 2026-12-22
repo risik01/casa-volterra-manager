@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Admin {
 
-	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-compliance', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
+	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
 
 	public static function init(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
@@ -43,7 +43,17 @@ final class Admin {
 		add_filter( 'plugin_action_links_' . plugin_basename( CVM_FILE ), array( self::class, 'action_links' ) );
 	}
 
+	/** I vecchi indirizzi (email, preferiti) portano alla pagina unica. */
+	public static function moved(): void {
+		if ( isset( $_GET['page'] ) && 'cvm-compliance' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$tab = array( 'ricevute' => 'ricevute', 'opzioni' => 'collegamenti' )[ sanitize_key( $_GET['tab'] ?? '' ) ] ?? ''; // phpcs:ignore WordPress.Security
+			wp_safe_redirect( admin_url( 'admin.php?page=cvm-checkin' . ( $tab ? '&tab=' . $tab : '' ) ) );
+			exit;
+		}
+	}
+
 	public static function menu(): void {
+		self::moved();
 		add_menu_page( 'Casa Volterra', 'Casa Volterra', Installer::CAP_CALENDAR, 'cvm-calendar', array( Pages::class, 'calendar' ), 'dashicons-calendar-alt', 3 );
 		add_submenu_page( 'cvm-calendar', 'Calendario', 'Calendario', Installer::CAP_CALENDAR, 'cvm-calendar', array( Pages::class, 'calendar' ) );
 		add_submenu_page( 'cvm-calendar', 'Cruscotto', 'Cruscotto', Installer::CAP_MANAGE, 'cvm-dashboard', array( Pages::class, 'dashboard' ) );
@@ -52,10 +62,7 @@ final class Admin {
 			add_submenu_page( 'cvm-calendar', 'Messaggi', 'Messaggi', Installer::CAP_MANAGE, 'cvm-messages', array( MessagesPage::class, 'render' ) );
 		}
 		if ( Modules::enabled( 'checkin' ) ) {
-			add_submenu_page( 'cvm-calendar', 'Check-in', 'Check-in', Installer::CAP_MANAGE, 'cvm-checkin', array( CheckinPage::class, 'render' ) );
-			if ( Modules::enabled( 'compliance' ) ) {
-				add_submenu_page( 'cvm-calendar', 'Adempimenti', 'Adempimenti', Installer::CAP_MANAGE, 'cvm-compliance', array( CompliancePage::class, 'render' ) );
-			}
+			add_submenu_page( 'cvm-calendar', 'Ospiti', 'Ospiti', Installer::CAP_MANAGE, 'cvm-checkin', array( CheckinPage::class, 'render' ) );
 		}
 		if ( Modules::enabled( 'guide' ) ) {
 			add_submenu_page( 'cvm-calendar', 'Guida ospiti', 'Guida ospiti', Installer::CAP_MANAGE, 'cvm-guide', array( GuidePage::class, 'render' ) );
@@ -130,13 +137,13 @@ final class Admin {
 			if ( 'cvm-checkin' === $page ) {
 				wp_enqueue_script( 'cvm-checkin-admin', CVM_URL . 'assets/js/checkin-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
 			}
-			if ( in_array( $page, array( 'cvm-checkin', 'cvm-compliance' ), true ) ) {
+			if ( 'cvm-checkin' === $page ) {
 				wp_enqueue_script( 'cvm-qrcode', CVM_URL . 'assets/js/vendor/qrcode.js', array(), CVM_VERSION, true );
 				wp_enqueue_style( 'cvm-otp', CVM_URL . 'assets/css/otp.css', array(), CVM_VERSION );
 				wp_enqueue_script( 'cvm-otp', CVM_URL . 'assets/js/otp.js', array(), CVM_VERSION, true );
 				wp_enqueue_script( 'cvm-vault', CVM_URL . 'assets/js/vault.js', array( 'cvm-admin', 'cvm-qrcode', 'cvm-otp' ), CVM_VERSION, true );
 			}
-			if ( 'cvm-compliance' === $page ) {
+			if ( 'cvm-checkin' === $page ) {
 				wp_enqueue_script( 'cvm-police-admin', CVM_URL . 'assets/js/police-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
 			}
 			if ( 'cvm-guide' === $page && Modules::enabled( 'guide' ) ) {

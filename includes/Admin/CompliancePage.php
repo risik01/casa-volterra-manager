@@ -1,97 +1,93 @@
 <?php
 namespace CVM\Admin;
 
-use CVM\Checkin\Service as Checkin;
+use CVM\Motourist\Client as MClient;
+use CVM\Motourist\Service as Motourist;
 use CVM\Police\Client;
 use CVM\Police\Receipts;
 use CVM\Police\Service;
 use CVM\Police\Tables;
 use CVM\Secrets;
-use CVM\Settings;
 use CVM\Util;
-use CVM\Vault;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Casa Volterra → Adempimenti: schedine per la Polizia, ricevute, collegamento. */
+/** Parti della pagina Ospiti che riguardano Polizia e Comune. */
 final class CompliancePage {
-
-	private const TABS = array( 'schedine' => 'Schedine', 'ricevute' => 'Ricevute', 'opzioni' => 'Collegamento' );
-
-	private static function url( array $a = array() ): string {
-		return add_query_arg( array( 'page' => 'cvm-compliance' ) + $a, admin_url( 'admin.php' ) );
-	}
-
-	public static function render(): void {
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'schedine'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$tab = isset( self::TABS[ $tab ] ) ? $tab : 'schedine';
-		echo '<div class="wrap cvm-wrap cvm-compliance"><div class="cvm-head"><h1 class="cvm-title">Adempimenti</h1><span class="cvm-subtitle">Schedine per la Polizia e archivio delle ricevute</span></div><hr class="wp-header-end"><nav class="nav-tab-wrapper cvm-navtabs">';
-		foreach ( self::TABS as $k => $l ) {
-			echo '<a class="nav-tab' . ( $k === $tab ? ' nav-tab-active' : '' ) . '" href="' . esc_url( self::url( array( 'tab' => $k ) ) ) . '">' . esc_html( $l ) . '</a>';
-		}
-		echo '</nav>';
-		Vault::card();
-		if ( Vault::open() ) {
-			self::$tab();
-		}
-		echo '</div>';
-	}
 
 	private static function btn( string $do, string $label, bool $main = false, string $ask = '' ): string {
 		return '<button type="button" class="button' . ( $main ? ' button-primary' : '' ) . '" data-police="' . esc_attr( $do ) . '" data-ask="' . esc_attr( $ask ) . '">' . esc_html( $label ) . '</button> ';
 	}
 
-	private static function schedine(): void {
-		if ( ! Client::configured() || '' === Tables::updated() ) {
-			echo '<section class="cvm-card cvm-section"><p>Prima collega Alloggiati Web: <a href="' . esc_url( self::url( array( 'tab' => 'opzioni' ) ) ) . '">apri Collegamento</a>. Finché manca, continua a inviare le schedine come fai ora.</p></section>';
+	/** Riquadro unico nella scheda dell'ospite: Polizia e Comune, stessi dati, un clic. @param array<string,mixed> $b @param array<string,mixed> $s */
+	public static function booking( array $b, array $s ): void {
+		if ( ! $s['submitted'] || ! Client::configured() || '' === Tables::updated() ) {
+			echo '<section class="cvm-card cvm-section" id="invio"><h2>Polizia e Comune</h2><p>' . ( $s['submitted'] ? 'Prima collega Alloggiati Web: <a href="' . esc_url( admin_url( 'admin.php?page=cvm-checkin&tab=collegamenti' ) ) . '">apri Collegamenti</a>.' : 'L\'ospite non ha ancora inserito i dati.' ) . '</p></section>';
 			return;
 		}
-		$rows = Service::arrivals( 30, 30 );
-		if ( ! $rows ) {
-			echo '<section class="cvm-card cvm-section"><p>Nessun arrivo tra 30 giorni fa e i prossimi 30.</p></section>';
-		}
-		usort( $rows, static fn( $a, $b ) => abs( strtotime( $a['arrival'] ) - time() ) <=> abs( strtotime( $b['arrival'] ) - time() ) );
-		foreach ( $rows as $b ) {
-			$s   = Checkin::state( $b );
-			$st  = Service::status( $s['row'] );
-			$why = Service::blocker( $b, $s );
-			$cls = in_array( $st, array( 'sent', 'manual' ), true ) ? 'is-ok' : 'is-no';
-			echo '<section class="cvm-card cvm-section" data-police-booking="' . (int) $b['id'] . '"><h2>' . esc_html( trim( $b['first_name'] . ' ' . $b['last_name'] ) ?: 'Ospite' ) . ' <span class="cvm-ci ' . esc_attr( $cls ) . '">' . esc_html( Service::LABELS[ $st ] ) . '</span></h2><p>' . esc_html( 'Arrivo ' . Util::format_date_it( (string) $b['arrival'] ) . ' · ' . Util::nights( $b['arrival'], $b['departure'] ) . ' notti' ) . '</p>';
-			if ( '' !== (string) $s['row']['police_note'] ) {
-				echo '<p>' . esc_html( (string) $s['row']['police_note'] ) . '</p>';
+		$p    = Service::status( $s['row'] );
+		$m    = Motourist::status( $b, $s['row'] );
+		$pw   = Service::blocker( $b, $s );
+		$mw   = Motourist::blocker( $b, $s );
+		$on   = MClient::configured();
+		$line = static fn( string $who, string $label, bool $ok, string $note ): string => '<p><strong>' . $who . '</strong> <span class="cvm-ci ' . ( $ok ? 'is-ok' : 'is-no' ) . '">' . esc_html( $label ) . '</span> ' . esc_html( $note ) . '</p>';
+		echo '<section class="cvm-card cvm-section" id="invio" data-police-booking="' . (int) $b['id'] . '"><h2>Polizia e Comune</h2>';
+		echo $line( 'Polizia', Service::LABELS[ $p ], in_array( $p, array( 'sent', 'manual' ), true ), (string) $s['row']['police_note'] ?: $pw ) . $line( 'Comune', $on ? Motourist::LABELS[ $m ] : 'Da collegare', in_array( $m, array( 'sent', 'manual' ), true ), $on ? ( (string) $s['row']['stat_note'] ?: $mw ) : '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$bad = array();
+		if ( in_array( $p, array( '', 'error' ), true ) ) {
+			foreach ( Service::build( $b, $s['row'] )['problems'] as $x ) {
+				$bad[ $x['key'] ] = $x;
 			}
-			$open = in_array( $st, array( '', 'error' ), true );
-			$x    = $s['submitted'] && $open ? Service::build( $b, $s['row'] ) : array( 'problems' => array() );
-			if ( $x['problems'] ) {
-				echo '<table class="form-table cvm-form-table"><tbody>';
-				foreach ( $x['problems'] as $i => $p ) {
-					$id = 'cvm-fix-' . (int) $b['id'] . '-' . $i;
-					echo '<tr><th><label for="' . esc_attr( $id ) . '">' . esc_html( $p['label'] ) . '</label></th><td>';
-					if ( $p['options'] ) {
-						echo '<select id="' . esc_attr( $id ) . '" data-fix="' . esc_attr( $p['key'] ) . '"><option value="">Scegli…</option>';
-						foreach ( $p['options'] as [ $c, $l ] ) {
-							echo '<option value="' . esc_attr( $c ) . '">' . esc_html( $l ) . '</option>';
-						}
-						echo '</select>';
-					} else {
-						echo '<input type="text" class="regular-text" id="' . esc_attr( $id ) . '" data-fix="' . esc_attr( $p['key'] ) . '">';
+		}
+		if ( $on && in_array( $m, array( '', 'error', 'stale' ), true ) ) {
+			foreach ( Motourist::build( $b, $s['row'] )['problems'] as $x ) {
+				$bad[ $x['key'] ?: $x['label'] ] ??= $x;
+			}
+		}
+		$fix = false;
+		if ( $bad ) {
+			echo '<table class="form-table cvm-form-table"><tbody>';
+			foreach ( array_values( $bad ) as $i => $x ) {
+				$id = 'cvm-fix-' . $i;
+				echo '<tr><th><label for="' . esc_attr( $id ) . '">' . esc_html( $x['label'] ) . '</label></th><td>';
+				if ( $x['options'] ) {
+					echo '<select id="' . esc_attr( $id ) . '" data-fix="' . esc_attr( $x['key'] ) . '"><option value="">Scegli…</option>';
+					foreach ( $x['options'] as [ $c, $l ] ) {
+						echo '<option value="' . esc_attr( $c ) . '">' . esc_html( $l ) . '</option>';
 					}
-					echo '<p class="description">L\'ospite ha scritto: ' . esc_html( $p['value'] ) . '</p></td></tr>';
+					echo '</select>';
+				} elseif ( '' !== $x['key'] ) {
+					echo '<input type="text" class="regular-text" id="' . esc_attr( $id ) . '" data-fix="' . esc_attr( $x['key'] ) . '">';
 				}
-				echo '</tbody></table>';
+				$fix = $fix || '' !== $x['key'];
+				echo '<p class="description">L\'ospite ha scritto: ' . esc_html( $x['value'] ) . '</p></td></tr>';
 			}
-			$h = $x['problems'] ? self::btn( 'fix', 'Salva correzioni', true ) : ( '' === $why ? self::btn( 'send', 'Controlla e invia alla Polizia', true, 'Le schedine vengono controllate e trasmesse ad Alloggiati Web. L\'invio non si può annullare. Continuare?' ) : '' );
-			if ( in_array( $st, array( 'uncertain', 'manual' ), true ) ) {
-				$h .= self::btn( 'retry', 'Non risulta sul portale: reinvia', false, 'Hai controllato sul portale che questa schedina non c\'è?' );
-			}
-			if ( ! Service::is_test( $b ) && $b['arrival'] <= Util::today() && in_array( $st, array( '', 'error', 'uncertain', 'partial' ), true ) ) {
-				$h .= self::btn( 'manual', 'L\'ho inviata dal portale', false, 'Segnare questa schedina come già inviata?' );
-			}
-			echo '<p>' . $h . '</p>' . ( '' !== $why && $open ? '<p class="description">' . esc_html( $why ) . '</p>' : '' ) . '<p class="cvm-result" aria-live="polite"></p></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo '</tbody></table>';
 		}
+		$h    = $fix ? self::btn( 'fix', 'Salva correzioni', true ) : '';
+		$to   = array_keys( array_filter( array( 'Polizia' => '' === $pw, 'Comune' => '' === $mw ) ) );
+		$h   .= ! $bad && $to ? self::btn( 'send', 'Controlla e invia a ' . implode( ' e ', $to ), true, 'I dati vengono controllati e trasmessi a ' . implode( ' e ', $to ) . '. Alla Polizia l\'invio non si può annullare. Continuare?' ) : '';
+		$real = ! Service::is_test( $b ) && $b['arrival'] <= Util::today();
+		$more = '';
+		if ( in_array( $p, array( 'uncertain', 'manual' ), true ) ) {
+			$more .= self::btn( 'retry', 'Polizia: non risulta, reinvia', false, 'Hai controllato su Alloggiati Web che questa schedina non c\'è?' );
+		}
+		if ( $real && in_array( $p, array( '', 'error', 'uncertain', 'partial' ), true ) ) {
+			$more .= self::btn( 'manual', 'Polizia: l\'ho già inviata', false, 'Segnare la schedina come già inviata alla Polizia?' );
+		}
+		if ( $on && $real && in_array( $m, array( '', 'error', 'uncertain' ), true ) ) {
+			$more .= self::btn( 'stat-manual', 'Comune: l\'ho già inserita', false, 'Segnare questo soggiorno come già inserito su Motourist?' );
+		}
+		if ( $on && in_array( $m, array( 'uncertain', 'manual' ), true ) ) {
+			$more .= self::btn( 'stat-retry', 'Comune: non risulta, reinvia', false, 'Hai controllato su Motourist che questo soggiorno non c\'è?' );
+		}
+		if ( $on && in_array( $m, array( 'sent', 'stale' ), true ) ) {
+			$more .= self::btn( 'stat-remove', 'Comune: togli', false, 'Togliere questo soggiorno da Motourist? Serve se la prenotazione è stata cancellata.' );
+		}
+		echo '<p>' . $h . '</p>' . ( $more ? '<details><summary>Altre azioni</summary><p>' . $more . '</p></details>' : '' ) . '<p class="cvm-result" aria-live="polite"></p></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
-	private static function ricevute(): void {
+	public static function ricevute(): void {
 		$all  = Receipts::all();
 		$miss = Receipts::missing();
 		echo '<section class="cvm-card cvm-section" data-police-booking="0"><h2>Ricevute della Polizia</h2><p>Una per ogni giorno di invio. Il plugin le scarica da solo il giorno dopo e non le cancella mai.</p>';
@@ -120,9 +116,9 @@ final class CompliancePage {
 		echo '</section>';
 	}
 
-	private static function opzioni(): void {
+	public static function collegamenti(): void {
 		echo '<section class="cvm-card cvm-section"><h2>Alloggiati Web</h2><p>Servono utente, password e WSKEY. La WSKEY si genera sul portale, nel menu <em>Account → Chiave Web Service</em>.</p>';
-		Form::open( 'police', array( 'police.user', 'police.mode' ), 'cvm-compliance&tab=opzioni' );
+		Form::open( 'police', array( 'police.user', 'police.mode' ), 'cvm-checkin&tab=collegamenti' );
 		Form::table( array( 'police.user', 'police.mode' ) );
 		Form::close( 'Salva' );
 		echo '<form class="cvm-police-keys" autocomplete="off"><table class="form-table cvm-form-table"><tbody>';
@@ -134,5 +130,23 @@ final class CompliancePage {
 			$t = Tables::updated();
 			echo '<section class="cvm-card cvm-section" data-police-booking="0"><h2>Prova del collegamento</h2><p>' . self::btn( 'connect', 'Prova e scarica le tabelle', '' === $t ) . '</p><p class="description">Non trasmette nessuna schedina. ' . ( $t ? 'Tabelle aggiornate il ' . esc_html( Util::format_date_it( substr( $t, 0, 10 ), false ) ) . '.' : 'Le tabelle di comuni e Stati servono per compilare le schedine.' ) . '</p><p class="cvm-result" aria-live="polite"></p></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
+		echo '<section class="cvm-card cvm-section"><h2>Comune: Motourist</h2><p>Manda statistiche e imposta di soggiorno con gli stessi dati della Polizia.</p><ol><li>Registrati su <a href="https://ws.unicom.uno/certif/registrati.php" target="_blank" rel="noopener">ws.unicom.uno</a>: ricevi indirizzo e codici di prova.</li><li>Scrivili qui sotto. Poi si fanno le prove obbligatorie.</li><li>Superate le prove, arrivano i codici veri.</li></ol>';
+		$p = array_keys( Motourist::schema() );
+		Form::open( 'motourist', $p, 'cvm-checkin&tab=collegamenti' );
+		Form::table( array_slice( $p, 0, 3 ) );
+		$r = Motourist::rules();
+		echo '<details><summary>Imposta, esenzioni e statistiche</summary>' . ( $r ? '<p class="description">Codici pubblicati dal Comune: ' . esc_html( implode( ' · ', array_map( static fn( $k, $v ) => "{$k} = {$v}", array_keys( $r ), $r ) ) ) . '</p>' : '' );
+		Form::table( array_slice( $p, 3 ) );
+		echo '</details>';
+		Form::close( 'Salva' );
+		echo '<form class="cvm-police-keys" data-do="motourist-keys" autocomplete="off"><table class="form-table cvm-form-table"><tbody>';
+		foreach ( array( 'channel' => 'Password del canale', 'structure' => 'Password della struttura' ) as $k => $l ) {
+			echo '<tr><th><label for="cvm-mt-' . esc_attr( $k ) . '">' . esc_html( $l ) . '</label></th><td><input type="password" class="regular-text" id="cvm-mt-' . esc_attr( $k ) . '" name="' . esc_attr( $k ) . '" autocomplete="new-password" placeholder="' . ( Secrets::has( 'motourist_' . $k ) ? 'Salvata. Lascia vuoto per non cambiare' : '' ) . '"></td></tr>';
+		}
+		echo '</tbody></table><p><button class="button button-primary">Salva password</button></p><p class="cvm-result" aria-live="polite"></p></form>';
+		if ( MClient::configured() ) {
+			echo '<div data-police-booking="0"><p>' . self::btn( 'motourist-connect', 'Prova il collegamento' ) . '</p><p class="description">Legge solo le esenzioni del Comune: non trasmette nulla.</p><p class="cvm-result" aria-live="polite"></p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
+		echo '</section>';
 	}
 }

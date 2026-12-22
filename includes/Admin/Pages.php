@@ -710,7 +710,7 @@ final class Pages {
 		echo '</tbody></table><p class="description">In Smoobu: <em>Avanzate → Chiavi API</em>. Lascia vuoto per non cambiare.</p>';
 		echo '<p class="submit"><button class="button button-primary">Salva credenziali</button></p></form>';
 
-		$paths = array( 'smoobu.apartment_id', 'smoobu.base_url' );
+		$paths = array( 'smoobu.live', 'smoobu.apartment_id', 'smoobu.base_url' );
 		Form::open( 'smoobu', $paths, 'cvm-connections' );
 		Form::table( $paths );
 		Form::close();

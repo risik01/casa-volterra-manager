@@ -661,7 +661,7 @@ try {
 	ob_start();
 	\CVM\Admin\Pages::modules();
 	$html = ob_get_clean();
-	check( str_contains( $html, 'Prenotazione diretta' ) && str_contains( $html, 'Adempimenti' ), 'pagina Moduli' );
+	check( str_contains( $html, 'Prenotazione diretta' ) && str_contains( $html, 'Polizia e Comune' ), 'pagina Moduli' );
 } catch ( \Throwable $e ) {
 	ob_end_clean();
 	check( false, 'pagina Moduli', $e->getMessage() );

@@ -46,6 +46,22 @@ final class SmoobuImporter {
 		return $stats;
 	}
 
+	/** Ogni ora: prenotazioni in corso e future, solo lettura. */
+	public static function live(): void {
+		$c = SmoobuClient::from_settings();
+		if ( ! Settings::get( 'smoobu.live', true ) || ! $c->is_configured() || get_transient( 'cvm_smoobu_live' ) ) {
+			return;
+		}
+		set_transient( 'cvm_smoobu_live', 1, HOUR_IN_SECONDS - 60 );
+		try {
+			self::run( Util::add_days( Util::today(), -35 ), Util::add_days( Util::today(), 540 ), true, $c );
+			delete_option( 'cvm_smoobu_error' );
+		} catch ( \Throwable $e ) {
+			update_option( 'cvm_smoobu_error', $e->getMessage(), false );
+			Log::warning( 'smoobu', 'Prenotazioni in arrivo non lette: ' . $e->getMessage() );
+		}
+	}
+
 	/**
 	 * Smoobu usa nomi con il trattino ("guest-name") in alcune risposte e
 	 * camelCase in altre: si leggono entrambi.

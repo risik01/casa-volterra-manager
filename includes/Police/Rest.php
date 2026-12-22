@@ -6,6 +6,7 @@ use CVM\Checkin\Store;
 use CVM\Crypto;
 use CVM\Installer;
 use CVM\Log;
+use CVM\Motourist\Service as Motourist;
 use CVM\Repo\Bookings;
 use CVM\Secrets;
 use CVM\Util;
@@ -44,6 +45,18 @@ final class Rest {
 					$c = new Client();
 					$c->ping();
 					return $ok( sprintf( 'Collegato ad Alloggiati Web. Tabelle ufficiali scaricate: %d luoghi.', Tables::refresh( $c ) ) );
+				case 'motourist-keys':
+					$n = 0;
+					foreach ( array( 'motourist_channel' => 'channel', 'motourist_structure' => 'structure' ) as $k => $p ) {
+						$v = $req->get_param( $p );
+						if ( is_string( $v ) && '' !== trim( $v ) ) {
+							Secrets::set( $k, trim( $v ) );
+							++$n;
+						}
+					}
+					return $n ? $ok( 'Password salvate, cifrate.' ) : $err( 'Nessun valore scritto.' );
+				case 'motourist-connect':
+					return $ok( Motourist::connect() );
 				case 'receipts':
 					// A blocchi di 6 giorni, per non superare il tempo massimo del server.
 					$from = max( 1, min( 30, (int) $req->get_param( 'from' ) ) );
@@ -63,10 +76,34 @@ final class Rest {
 		}
 		$id  = (int) $b['id'];
 		$row = Store::get( $id );
+		$ss  = Motourist::status( $b, $row );
+		if ( 'stat-remove' === $do ) {
+			$r = Motourist::remove( $b );
+			return $r['ok'] ? $ok( $r['message'] ) : $err( $r['message'] );
+		}
+		if ( 'stat-manual' === $do && in_array( $ss, array( '', 'error', 'uncertain' ), true ) ) {
+			Store::put( $id, array( 'stat_status' => 'manual', 'stat_at' => Util::now_mysql(), 'stat_note' => 'Segnata a mano come inviata.' ) );
+			return $ok( 'Segnata come inviata al Comune.' );
+		}
+		if ( 'stat-retry' === $do && in_array( $ss, array( 'uncertain', 'manual' ), true ) ) {
+			Store::put( $id, array( 'stat_status' => '', 'stat_note' => '' ) );
+			return $ok( 'Pronta per un nuovo invio al Comune.' );
+		}
 		$st  = Service::status( $row );
 		if ( 'send' === $do ) {
-			$r = Service::send( $b );
-			return $r['ok'] ? $ok( $r['message'] ) : $err( $r['message'] );
+			// Un clic, due uffici. Ognuno va per conto suo: se uno rifiuta, l'altro parte lo stesso.
+			$out = array();
+			$bad = false;
+			$s   = Checkin::state( $b );
+			foreach ( array( 'Polizia' => array( Service::blocker( $b, $s ), array( Service::class, 'send' ) ), 'Comune' => array( Motourist::blocker( $b, $s ), array( Motourist::class, 'send' ) ) ) as $who => [ $why, $send ] ) {
+				if ( '' === $why ) {
+					$r     = $send( $b );
+					$out[] = $who . ': ' . $r['message'];
+					$bad   = $bad || ! $r['ok'];
+				}
+			}
+			$msg = $out ? implode( ' — ', $out ) : Service::blocker( $b, $s );
+			return $bad || ! $out ? $err( $msg ) : $ok( $msg );
 		}
 		if ( 'manual' === $do && in_array( $st, array( '', 'error', 'uncertain', 'partial' ), true ) ) {
 			Store::put( $id, array( 'police_status' => 'manual', 'police_at' => Util::now_mysql(), 'police_note' => 'Segnata a mano come inviata.' ) );
@@ -77,22 +114,24 @@ final class Rest {
 			Store::put( $id, array( 'police_status' => '', 'police_note' => '' ) );
 			return $ok( 'Pronta per un nuovo invio.' );
 		}
-		if ( 'fix' === $do && in_array( $st, array( '', 'error' ), true ) ) {
+		if ( 'fix' === $do && ( in_array( $st, array( '', 'error' ), true ) || in_array( $ss, array( '', 'error', 'stale' ), true ) ) ) {
 			$fix = (array) json_decode( Crypto::decrypt( (string) ( $row['police_fix'] ?? '' ) ), true );
 			$g   = Store::guests( $row );
 			foreach ( (array) $req->get_param( 'fix' ) as $k => $v ) {
-				if ( ! is_string( $v ) || '' === trim( $v ) || ! preg_match( '/^(\d)\.(last|first|birth_town|doc_town|birth_country|citizenship|doc_country)$/', (string) $k, $m ) || ! isset( $g[ (int) $m[1] ] ) ) {
+				if ( ! is_string( $v ) || '' === trim( $v ) || ! preg_match( '/^(\d)\.(last|first|birth_town|doc_town|birth_country|citizenship|doc_country|residence_country|residence_town)$/', (string) $k, $m ) || ! isset( $g[ (int) $m[1] ] ) ) {
 					continue;
 				}
 				if ( str_contains( $m[2], 'country' ) || 'citizenship' === $m[2] ) {
-					if ( Tables::valid( $v, true ) ) {
+					if ( '' === (string) ( $g[ (int) $m[1] ][ $m[2] ] ?? '' ) ) {
+						$fix[ $k ] = sanitize_text_field( $v ); // Dato mancante: vale solo per questa persona.
+					} elseif ( Tables::valid( $v, true ) ) {
 						Tables::remember( (string) $g[ (int) $m[1] ][ $m[2] ], $v ); // Lo stesso Stato non si chiede due volte.
 					}
 				} else {
 					$fix[ $k ] = mb_substr( sanitize_text_field( $v ), 0, 50 );
 				}
 			}
-			Store::put( $id, array( 'police_fix' => Crypto::encrypt( (string) wp_json_encode( $fix ) ), 'police_status' => '', 'police_note' => '' ) );
+			Store::put( $id, array( 'police_fix' => Crypto::encrypt( (string) wp_json_encode( $fix ) ) ) + ( 'error' === $st ? array( 'police_status' => '', 'police_note' => '' ) : array() ) + ( 'error' === $ss ? array( 'stat_status' => '', 'stat_note' => '' ) : array() ) );
 			return $ok( 'Correzioni salvate.' );
 		}
 		return $err( 'Azione non disponibile in questo stato.', 409 );

@@ -101,6 +101,7 @@ final class Settings {
 
 			// Smoobu (solo import dello storico).
 			'smoobu.base_url'     => array( 'type' => 'url', 'default' => 'https://login.smoobu.com', 'label' => 'Indirizzo API Smoobu' ),
+			'smoobu.live'         => array( 'type' => 'bool', 'default' => true, 'label' => 'Tieni aggiornate le prenotazioni in arrivo da Smoobu', 'help' => 'Sola lettura, ogni ora. Serve finché i portali restano su Smoobu: spegnilo quando passano a Beds24.' ),
 			'smoobu.apartment_id' => array( 'type' => 'text', 'default' => '', 'label' => 'ID appartamento Smoobu' ),
 
 			// Generale.
@@ -120,6 +121,7 @@ final class Settings {
 		$s += Messages\Templates::schema();
 		$s += Checkin\Module::schema();
 		$s += Police\Module::schema();
+		$s += Motourist\Service::schema();
 		foreach ( Modules::all() as $id => $m ) {
 			if ( empty( $m['core'] ) && empty( $m['planned'] ) ) {
 				$s[ "modules.{$id}" ] = array( 'type' => 'bool', 'default' => $m['default'] ?? true, 'label' => $m['name'] );

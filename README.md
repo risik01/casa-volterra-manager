@@ -2,7 +2,7 @@
 
 Plugin WordPress che sostituisce Smoobu, PriceLabs e Vikey per Casa Volterra. Beds24 fa solo da collegamento certificato con Airbnb, Booking.com e Vrbo; tutto il resto vive qui.
 
-Versione **0.9.1**: calendario, collegamento Beds24 con verifica guidata, iCal, import da Smoobu, API per Home Assistant, prenotazione diretta sul sito con Stripe, **prezzi dinamici, prezzi diversi per ogni portale e radar eventi con Claude**, messaggi, guida ospiti, **check-in online con tassa di soggiorno**. È un unico plugin a moduli: in *Casa Volterra → Moduli* ogni parte si accende e si spegne. Le fasi successive (statistiche per Motourist) compariranno lì come nuovi moduli.
+Versione **0.10.0**: calendario, collegamento Beds24 con verifica guidata, iCal, import da Smoobu, API per Home Assistant, prenotazione diretta sul sito con Stripe, **prezzi dinamici, prezzi diversi per ogni portale e radar eventi con Claude**, messaggi, guida ospiti, **check-in online con tassa di soggiorno**. È un unico plugin a moduli: in *Casa Volterra → Moduli* ogni parte si accende e si spegne.
 
 ## Requisiti
 
@@ -28,7 +28,7 @@ Versione **0.9.1**: calendario, collegamento Beds24 con verifica guidata, iCal, 
 | Messaggi | Conversazioni dei portali, risposte, messaggi automatici da approvare o inviare da soli |
 | Guida ospiti | Guida personale in sei lingue, a sezioni modificabili |
 | Check-in | Dati degli ospiti, tassa di soggiorno con Stripe, foto del documento da accettare, registro della tassa |
-| Adempimenti | Schedine ad Alloggiati Web, ricevute cifrate, archivio protetto da authenticator |
+| Polizia e Comune | Schedine ad Alloggiati Web, statistiche e imposta a Motourist, ricevute cifrate, archivio protetto da authenticator |
 | Prezzi | Prezzi dinamici, un prezzo per ogni portale, festività, eventi, radar con Claude e apprendimento |
 
 Spegnere un modulo non cancella dati né impostazioni: si nascondono le sue pagine, si fermano le sue attività automatiche e i suoi indirizzi API smettono di rispondere.
@@ -174,7 +174,7 @@ Lo zip dell'ultima versione si scarica sempre da:
 
 - `php tests/guide.php /percorso/di/wp-load.php` — 37 controlli sulla guida con un Claude finto. Va lanciato dopo `integration.php`.
 - `php tests/checkin.php /percorso/di/wp-load.php` — 58 controlli sul check-in con uno Stripe finto. Va lanciato dopo `integration.php`.
-- `php tests/police.php /percorso/di/wp-load.php` — 43 controlli su archivio protetto, Alloggiati Web e ricevute con un portale finto. Va lanciato dopo `integration.php`.
+- `php tests/police.php /percorso/di/wp-load.php` — 60 controlli su archivio protetto, Alloggiati Web, Motourist, ricevute e pagina Ospiti con portali finti. Va lanciato dopo `integration.php`.
 
 ## Cosa è stato verificato e cosa no
 

@@ -7,6 +7,9 @@ use CVM\Checkin\Module;
 use CVM\Checkin\Service;
 use CVM\Checkin\Store;
 use CVM\Checkin\Tax;
+use CVM\Modules;
+use CVM\Motourist\Service as Motourist;
+use CVM\Police\Service as Police;
 use CVM\Repo\Bookings;
 use CVM\Settings;
 use CVM\Util;
@@ -14,10 +17,12 @@ use CVM\Vault;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Casa Volterra → Check-in: arrivi, scheda, registro della tassa, impostazioni. */
+/** Casa Volterra → Ospiti: chi ha fatto il check-in, documenti, Polizia, Comune, tassa. Tutto in una pagina. */
 final class CheckinPage {
 
-	private const TABS = array( 'arrivi' => 'Arrivi', 'tassa' => 'Registro tassa', 'opzioni' => 'Impostazioni' );
+	private const TABS = array( 'arrivi' => 'Cruscotto', 'ricevute' => 'Ricevute', 'tassa' => 'Registro tassa', 'collegamenti' => 'Collegamenti', 'opzioni' => 'Impostazioni' );
+	private const STEPS = array( 'todo' => 'Non ha iniziato', 'partial' => 'A metà', 'review' => 'Da accettare', 'send' => 'Da inviare', 'done' => 'A posto' );
+	private const HINTS = array( 'todo' => 'Aspettano il check-in online', 'partial' => 'Manca ancora qualcosa', 'review' => 'Guarda i documenti e accetta', 'send' => 'Polizia o Comune', 'done' => 'Non devi fare nulla' );
 	private const DOCS = array( 'passport' => 'Passaporto', 'id' => 'Carta d\'identità', 'licence' => 'Patente' );
 	private const ROLES = array( '16' => 'Ospite singolo', '17' => 'Capofamiglia', '18' => 'Capogruppo', '19' => 'Familiare', '20' => 'Membro del gruppo' );
 
@@ -31,10 +36,11 @@ final class CheckinPage {
 		$tab  = isset( self::TABS[ $tab ] ) ? $tab : 'arrivi';
 		$open = isset( $_GET['booking'] ) ? Bookings::find( (int) $_GET['booking'] ) : null;
 		// phpcs:enable
-		echo '<div class="wrap cvm-wrap cvm-checkin"><div class="cvm-head"><h1 class="cvm-title">Check-in</h1><span class="cvm-subtitle">Dati degli ospiti, tassa di soggiorno, documenti</span></div><hr class="wp-header-end">';
+		echo '<div class="wrap cvm-wrap cvm-checkin"><div class="cvm-head"><h1 class="cvm-title">Ospiti</h1><span class="cvm-subtitle">Check-in online, documenti, Polizia e Comune</span></div><hr class="wp-header-end">';
 		Admin::sim_banner();
 		echo '<nav class="nav-tab-wrapper cvm-navtabs">';
-		foreach ( self::TABS as $k => $l ) {
+		$tabs = Modules::enabled( 'compliance' ) ? self::TABS : array_diff_key( self::TABS, array( 'ricevute' => 1, 'collegamenti' => 1 ) );
+		foreach ( $tabs as $k => $l ) {
 			echo '<a class="nav-tab' . ( $k === $tab ? ' nav-tab-active' : '' ) . '" href="' . esc_url( self::url( array( 'tab' => $k ) ) ) . '">' . esc_html( $l ) . '</a>';
 		}
 		echo '</nav>';
@@ -47,6 +53,11 @@ final class CheckinPage {
 			Form::table( array_slice( $p, 4 ) );
 			echo '</section>';
 			Form::close( 'Salva' );
+		} elseif ( isset( $tabs[ $tab ] ) && in_array( $tab, array( 'ricevute', 'collegamenti' ), true ) ) {
+			Vault::card();
+			if ( Vault::open() ) {
+				CompliancePage::$tab();
+			}
 		} elseif ( 'tassa' === $tab ) {
 			self::register();
 		} elseif ( $open ) {
@@ -77,35 +88,183 @@ final class CheckinPage {
 		return Settings::get( 'checkin.require_id', true ) ? $h . ' ' . self::pill( $s['identified'], 'Accettato', $s['review'] ? 'Da accettare' : 'Non ancora accettato' ) : $h;
 	}
 
-	/** @param array<string,mixed> $b */
-	private static function waiting( array $b ): bool {
-		$s = Service::state( $b );
-		return $s['review'] && ! $s['identified'] && Settings::get( 'checkin.require_id', true );
+	/** A che punto è una prenotazione. @param array<string,mixed> $b @param array<string,mixed> $s */
+	public static function step( array $b, array $s ): string {
+		if ( ! $s['submitted'] ) {
+			return 'todo';
+		}
+		if ( ! $s['review'] ) {
+			return 'partial';
+		}
+		if ( ! $s['ready'] ) {
+			return 'review';
+		}
+		if ( ! Modules::enabled( 'compliance' ) || $b['arrival'] > Util::today() || Police::is_test( $b ) ) {
+			return 'done';
+		}
+		$p = in_array( Police::status( $s['row'] ), array( 'sent', 'manual', 'sending' ), true ) || ! \CVM\Police\Client::configured();
+		$m = in_array( Motourist::status( $b, $s['row'] ), array( 'sent', 'manual', 'sending' ), true ) || ! \CVM\Motourist\Client::configured();
+		return $p && $m ? 'done' : 'send';
+	}
+
+	/** Cosa manca, in parole. @param array<string,mixed> $s @return string[] */
+	private static function missing( array $s ): array {
+		$m = array();
+		if ( $s['left'] >= 0.01 && Settings::get( 'checkin.tax_enabled', true ) ) {
+			$m[] = 'tassa (' . Util::money( $s['left'] ) . ')';
+		}
+		if ( ! $s['docs'] ) {
+			$m[] = 'foto del documento';
+		}
+		return $m;
+	}
+
+	/** Ricerca senza accenti né maiuscole: ogni parola deve comparire. @param array<string,mixed> $b */
+	private static function found( array $b, string $q, bool $deep ): bool {
+		$t = array( $b['first_name'], $b['last_name'], $b['email'], $b['phone'], preg_replace( '/\D/', '', (string) $b['phone'] ), $b['channel_ref'], $b['external_id'], Channels::label( (string) $b['channel'] ), $b['channel'], $b['arrival'], implode( '/', array_reverse( explode( '-', (string) $b['arrival'] ) ) ), Util::format_date_it( (string) $b['arrival'], false ) );
+		if ( $deep ) {
+			foreach ( Store::guests( Store::get( (int) $b['id'] ) ) as $g ) {
+				$t[] = $g['first'] . ' ' . $g['last'] . ' ' . ( $g['num'] ?? '' );
+			}
+		}
+		$n = static fn( string $x ): string => strtolower( remove_accents( $x ) );
+		$h = $n( implode( ' ', array_map( 'strval', $t ) ) );
+		foreach ( preg_split( '/\s+/', $n( trim( $q ) ) ) ?: array() as $w ) {
+			if ( ! str_contains( $h, $w ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static function when( string $arrival, string $departure ): string {
+		$d = (int) round( ( strtotime( $arrival . ' 12:00 UTC' ) - strtotime( Util::today() . ' 12:00 UTC' ) ) / DAY_IN_SECONDS );
+		if ( $d > 0 ) {
+			return 1 === $d ? 'Arriva domani' : "Arriva tra {$d} giorni";
+		}
+		if ( 0 === $d ) {
+			return 'Arriva oggi';
+		}
+		return $departure > Util::today() ? 'In casa' : ( $departure === Util::today() ? 'Parte oggi' : 'Partito' );
 	}
 
 	private static function arrivals(): void {
-		$test = Service::test_booking();
-		echo '<section class="cvm-card cvm-section" data-ci-booking="' . ( $test ? (int) $test['id'] : 0 ) . '"><h2>Prova il percorso dell\'ospite</h2><p>' . ( $test ? 'La prenotazione di prova è pronta: apri la pagina come la vede l\'ospite.' : 'Crea una prenotazione finta, lontana nel tempo, e fai il check-in come un ospite.' ) . '</p><p>' . ( $test ? '<a class="button button-primary" target="_blank" rel="noopener" href="' . esc_url( Service::url( $test ) ) . '">Apri il check-in di prova</a> <button type="button" class="button" data-ci-do="test-off" data-ask="Togliere la prenotazione di prova e i suoi dati?">Togli la prova</button>' : '<button type="button" class="button" data-ci-do="test-on" data-ask="">Crea la prova</button>' ) . '</p><p class="cvm-result" aria-live="polite"></p></section>';
-		$rows = array_filter( Bookings::dedupe( Bookings::in_range( Util::today(), Util::add_days( Util::today(), 365 ) ) ), static fn( $b ) => 'confirmed' === $b['status'] );
-		if ( $test ) {
-			array_unshift( $rows, $test );
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+		$get    = static fn( string $k ): string => isset( $_GET[ $k ] ) && is_string( $_GET[ $k ] ) ? sanitize_text_field( wp_unslash( $_GET[ $k ] ) ) : '';
+		// phpcs:enable
+		$q      = mb_substr( $get( 'cerca' ), 0, 80 );
+		$step   = isset( self::STEPS[ $get( 'stato' ) ] ) ? $get( 'stato' ) : '';
+		$portal = sanitize_key( $get( 'portale' ) );
+		$period = in_array( $get( 'periodo' ), array( 'passati', 'tutti' ), true ) ? $get( 'periodo' ) : 'prossimi';
+		$today  = Util::today();
+		$rows   = Bookings::dedupe( Bookings::in_range( 'prossimi' === $period && '' === $q ? Util::add_days( $today, -1 ) : '2000-01-01', 'passati' === $period && '' === $q ? $today : '2100-01-01' ) );
+		$test   = Service::test_booking();
+		$portals = array();
+		$deep   = Vault::open();
+		$list   = array();
+		$count  = array_fill_keys( array_keys( self::STEPS ), 0 );
+		foreach ( $rows as $b ) {
+			if ( 'confirmed' !== $b['status'] ) {
+				continue;
+			}
+			$portals[ $b['channel'] ] = Channels::label( (string) $b['channel'] );
+			if ( '' === $q && ( ( 'prossimi' === $period && $b['departure'] < $today ) || ( 'passati' === $period && $b['departure'] >= $today ) ) ) {
+				continue;
+			}
+			if ( ( '' !== $portal && $portal !== $b['channel'] ) || ( '' !== $q && ! self::found( $b, $q, $deep ) ) ) {
+				continue;
+			}
+			$s = Service::state( $b );
+			$k = self::step( $b, $s );
+			if ( ! Police::is_test( $b ) ) {
+				++$count[ $k ];
+			}
+			if ( '' === $step || $step === $k ) {
+				$list[] = array( $b, $s, $k );
+			}
 		}
-		if ( ! $rows ) {
-			echo '<section class="cvm-card cvm-section"><p>Nessun arrivo in programma nel plugin. Compariranno quando le prenotazioni passeranno da Beds24.</p></section>';
-			return;
+		if ( 'prossimi' !== $period || '' !== $q ) {
+			$list = array_reverse( $list );
 		}
-		echo '<section class="cvm-card cvm-section"><div class="cvm-table-scroll"><table class="widefat striped"><thead><tr><th>Ospite</th><th>Soggiorno</th><th>Stato</th><th>Azioni</th></tr></thead><tbody>';
-		foreach ( array_slice( $rows, 0, 40 ) as $b ) {
-			echo '<tr><td><a href="' . esc_url( self::url( array( 'booking' => (int) $b['id'] ) ) ) . '"><strong>' . esc_html( self::name( $b ) ) . '</strong></a><br>' . esc_html( Channels::label( (string) $b['channel'] ) ) . '</td><td>' . esc_html( Util::format_date_it( (string) $b['arrival'], false ) . ' → ' . Util::format_date_it( (string) $b['departure'], false ) ) . '</td><td>' . self::pills( Service::state( $b ) ) . '</td><td><a class="button' . ( self::waiting( $b ) ? ' button-primary' : '' ) . '" href="' . esc_url( self::url( array( 'booking' => (int) $b['id'] ) ) ) . '">' . ( self::waiting( $b ) ? 'Guarda e accetta' : 'Apri' ) . '</a> <button type="button" class="button" data-ci-copy="' . esc_url( Service::url( $b ) ) . '">Copia link</button></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$args = array_filter( array( 'cerca' => $q, 'portale' => $portal, 'periodo' => 'prossimi' === $period ? '' : $period ) );
+		echo '<div class="cvm-tiles">';
+		foreach ( self::STEPS as $k => $l ) {
+			echo '<a class="cvm-tile is-' . esc_attr( $k ) . ( $k === $step ? ' is-on' : '' ) . '" href="' . esc_url( self::url( ( $k === $step ? array() : array( 'stato' => $k ) ) + $args ) ) . '"' . ( $k === $step ? ' aria-current="true"' : '' ) . '><strong>' . (int) $count[ $k ] . '</strong><span>' . esc_html( $l ) . '</span><small>' . esc_html( self::HINTS[ $k ] ) . '</small></a>';
 		}
-		echo '</tbody></table></div></section>';
+		echo '</div><section class="cvm-card cvm-section"><form class="cvm-search" method="get" role="search"><input type="hidden" name="page" value="cvm-checkin">' . ( $step ? '<input type="hidden" name="stato" value="' . esc_attr( $step ) . '">' : '' ) . '<label class="cvm-search-q"><span>Cerca</span><input type="search" name="cerca" value="' . esc_attr( $q ) . '" placeholder="Nome, cognome, numero di prenotazione, email, telefono, data"></label><label><span>Portale</span><select name="portale"><option value="">Tutti</option>';
+		asort( $portals );
+		foreach ( $portals as $k => $l ) {
+			echo '<option value="' . esc_attr( $k ) . '"' . selected( $portal, $k, false ) . '>' . esc_html( $l ) . '</option>';
+		}
+		echo '</select></label><label><span>Periodo</span><select name="periodo">';
+		foreach ( array( 'prossimi' => 'In arrivo e in casa', 'passati' => 'Già partiti', 'tutti' => 'Tutti' ) as $k => $l ) {
+			echo '<option value="' . esc_attr( $k ) . '"' . selected( $period, $k, false ) . '>' . esc_html( $l ) . '</option>';
+		}
+		echo '</select></label><button class="button button-primary">Cerca</button>' . ( $args || $step ? ' <a class="button" href="' . esc_url( self::url() ) . '">Azzera</a>' : '' ) . '</form>';
+		if ( '' !== $q ) {
+			echo '<p class="description">' . count( $list ) . ' risultati, in tutti i periodi. ' . ( $deep ? 'Ho cercato anche tra le persone registrate.' : 'Per cercare anche tra le persone registrate, <a href="' . esc_url( self::url( array( 'tab' => 'ricevute' ) ) ) . '">apri l\'archivio</a>.' ) . '</p>';
+		}
+		if ( ! $list ) {
+			echo '<p>' . ( $args || $step ? 'Nessuna prenotazione con questi filtri.' : 'Nessun arrivo in programma. Le prenotazioni compaiono da Beds24, oppure da Smoobu se il collegamento è attivo.' ) . '</p>';
+		} else {
+			$adm = Modules::enabled( 'compliance' );
+			echo '<div class="cvm-table-scroll"><table class="widefat striped cvm-guests"><thead><tr><th>Ospite</th><th>Soggiorno</th><th>Check-in online</th>' . ( $adm ? '<th>Polizia</th><th>Comune</th>' : '' ) . '<th>Azioni</th></tr></thead><tbody>';
+			foreach ( array_slice( $list, 0, 150 ) as [ $b, $s, $k ] ) {
+				self::row( $b, $s, $k, $adm );
+			}
+			echo '</tbody></table></div>' . ( count( $list ) > 150 ? '<p class="description">Mostro le prime 150: usa la ricerca per le altre.</p>' : '' );
+		}
+		echo '</section>';
+		if ( Settings::get( 'smoobu.live', true ) && array_filter( $list, static fn( $x ) => 'smoobu' === $x[0]['source'] ) ) {
+			$err = (string) get_option( 'cvm_smoobu_error', '' );
+			echo '' !== $err ? '<div class="notice notice-warning inline"><p>Prenotazioni da Smoobu non aggiornate: ' . esc_html( $err ) . '</p></div>' : '<p class="description">Le prenotazioni arrivano da Smoobu, in sola lettura. Qui vedi solo i check-in fatti con questo plugin, non quelli su MyVikey.</p>';
+		}
+		echo '<details class="cvm-card cvm-section" data-ci-booking="' . ( $test ? (int) $test['id'] : 0 ) . '"><summary><strong>Prova il percorso dell\'ospite</strong></summary><p>' . ( $test ? 'La prenotazione di prova è pronta: apri la pagina come la vede l\'ospite.' : 'Crea una prenotazione finta, lontana nel tempo, e fai il check-in come un ospite.' ) . '</p><p>' . ( $test ? '<a class="button button-primary" target="_blank" rel="noopener" href="' . esc_url( Service::url( $test ) ) . '">Apri il check-in di prova</a> <a class="button" href="' . esc_url( self::url( array( 'booking' => (int) $test['id'] ) ) ) . '">Apri la scheda</a> <button type="button" class="button" data-ci-do="test-off" data-ask="Togliere la prenotazione di prova e i suoi dati?">Togli la prova</button>' : '<button type="button" class="button" data-ci-do="test-on" data-ask="">Crea la prova</button>' ) . '</p><p class="cvm-result" aria-live="polite"></p></details>';
+	}
+
+	/** @param array<string,mixed> $b @param array<string,mixed> $s */
+	private static function row( array $b, array $s, string $k, bool $adm ): void {
+		$url = self::url( array( 'booking' => (int) $b['id'] ) );
+		$ref = (string) $b['channel_ref'] ?: ( in_array( $b['source'], array( 'direct', 'beds24' ), true ) ? (string) $b['external_id'] : '' );
+		$sub = Channels::label( (string) $b['channel'] ) . ( '' !== $ref ? ' · ' . $ref : '' ) . ( Police::is_test( $b ) ? ' · prova' : '' );
+		$chk = '<span class="cvm-ci is-' . $k . '">' . esc_html( 'send' === $k || 'done' === $k ? 'Completato' : self::STEPS[ $k ] ) . '</span>';
+		if ( 'partial' === $k ) {
+			$chk .= '<br><small>Manca: ' . esc_html( implode( ', ', self::missing( $s ) ) ) . '</small>';
+		}
+		$off = static function ( string $st, array $labels, string $why, bool $on ) use ( $b, $s ): string {
+			if ( ! $on ) {
+				return '<small>Da collegare</small>';
+			}
+			if ( in_array( $st, array( 'sent', 'manual' ), true ) ) {
+				return '<span class="cvm-ci is-ok">✓ ' . esc_html( $labels[ $st ] ) . '</span>';
+			}
+			if ( '' === $st && ( ! $s['ready'] || $b['arrival'] > Util::today() || Police::is_test( $b ) ) ) {
+				return '<small>' . esc_html( $s['ready'] && ! Police::is_test( $b ) ? 'Dal giorno di arrivo' : '—' ) . '</small>';
+			}
+			return '<span class="cvm-ci is-no">' . esc_html( $labels[ $st ] ) . '</span>';
+		};
+		$act = array(
+			'todo'    => '<button type="button" class="button" data-ci-do="remind" data-ask="Mandare all\'ospite il promemoria con il link del check-in?">Manda promemoria</button> ',
+			'partial' => '<button type="button" class="button" data-ci-do="remind" data-ask="Mandare all\'ospite il promemoria con il link del check-in?">Manda promemoria</button> ',
+			'review'  => '<a class="button button-primary" href="' . esc_url( $url ) . '">Guarda e accetta</a> ',
+			'send'    => '<a class="button button-primary" href="' . esc_url( $url ) . '#invio">Controlla e invia</a> ',
+			'done'    => '<a class="button" href="' . esc_url( $url ) . '">Apri</a> ',
+		)[ $k ];
+		if ( in_array( $k, array( 'todo', 'partial' ), true ) ) {
+			$act = ( $b['departure'] >= Util::today() ? $act . '<button type="button" class="button" data-ci-copy="' . esc_url( Service::url( $b ) ) . '">Copia link</button> ' : '' ) . ( 'partial' === $k ? '<a class="button" href="' . esc_url( $url ) . '">Apri</a>' : '' );
+		}
+		echo '<tr data-ci-booking="' . (int) $b['id'] . '"><td><a href="' . esc_url( $url ) . '"><strong>' . esc_html( self::name( $b ) ) . '</strong></a><br><small>' . esc_html( $sub ) . '</small></td><td>' . esc_html( Util::format_date_it( (string) $b['arrival'], false ) . ' → ' . Util::format_date_it( (string) $b['departure'], false ) ) . '<br><small>' . esc_html( self::when( (string) $b['arrival'], (string) $b['departure'] ) ) . '</small></td><td data-l="Check-in">' . $chk . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		if ( $adm ) {
+			echo '<td data-l="Polizia">' . $off( Police::status( $s['row'] ), Police::LABELS, '', \CVM\Police\Client::configured() ) . '</td><td data-l="Comune">' . $off( Motourist::status( $b, $s['row'] ), Motourist::LABELS, '', \CVM\Motourist\Client::configured() ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
+		echo '<td>' . $act . '<span class="cvm-result" aria-live="polite"></span></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
 	private static function detail( array $b ): void {
 		$s   = Service::state( $b );
 		$g   = Store::guests( $s['row'] );
 		$btn = static fn( string $do, string $l, bool $main = false, string $ask = '' ): string => '<button type="button" class="button' . ( $main ? ' button-primary' : '' ) . '" data-ci-do="' . $do . '" data-ask="' . esc_attr( $ask ) . '">' . esc_html( $l ) . '</button> ';
-		echo '<p><a href="' . esc_url( self::url() ) . '">‹ Tutti gli arrivi</a></p><section class="cvm-card cvm-section" data-ci-booking="' . (int) $b['id'] . '"><h2>' . esc_html( self::name( $b ) ) . '</h2><p>' . esc_html( Util::format_date_it( (string) $b['arrival'] ) . ' → ' . Util::format_date_it( (string) $b['departure'] ) ) . '</p><p>' . self::pills( $s ) . '</p><p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<p><a href="' . esc_url( self::url() ) . '">‹ Tutti gli ospiti</a></p><section class="cvm-card cvm-section" data-ci-booking="' . (int) $b['id'] . '"><h2>' . esc_html( self::name( $b ) ) . '</h2><p>' . esc_html( Util::format_date_it( (string) $b['arrival'] ) . ' → ' . Util::format_date_it( (string) $b['departure'] ) ) . '</p><p>' . self::pills( $s ) . '</p><p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		$h = '<button type="button" class="button" data-ci-copy="' . esc_url( Service::url( $b ) ) . '">Copia link del check-in</button> ';
 		if ( $s['submitted'] ) {
 			if ( Settings::get( 'checkin.require_id', true ) ) {
@@ -146,10 +305,13 @@ final class CheckinPage {
 		}
 		$place = static fn( array $x, string $p ): string => 'IT' === $x[ $p . '_country' ] ? $x[ $p . '_town' ] . ' (' . $x[ $p . '_prov' ] . ')' : $x[ $p . '_country' ];
 		self::document( (int) $b['id'], $s );
-		echo '<section class="cvm-card cvm-section"><h2>Persone</h2><div class="cvm-table-scroll"><table class="widefat striped"><thead><tr><th>Cognome e nome</th><th>Nascita</th><th>Cittadinanza</th><th>Documento</th><th>Tassa</th></tr></thead><tbody>';
+		if ( Modules::enabled( 'compliance' ) ) {
+			CompliancePage::booking( $b, $s );
+		}
+		echo '<section class="cvm-card cvm-section"><h2>Persone</h2><div class="cvm-table-scroll"><table class="widefat striped"><thead><tr><th>Cognome e nome</th><th>Nascita</th><th>Cittadinanza</th><th>Residenza</th><th>Documento</th><th>Tassa</th></tr></thead><tbody>';
 		foreach ( $g as $x ) {
 			$child = Tax::age( $x['birth'], (string) $b['arrival'] ) < (int) Settings::get( 'checkin.tax_child_age', 12 );
-			echo '<tr><td><strong>' . esc_html( $x['last'] . ' ' . $x['first'] ) . '</strong><br>' . esc_html( self::ROLES[ $x['role'] ] . ' · ' . $x['sex'] ) . '</td><td>' . esc_html( Util::format_date_it( $x['birth'], false ) . ' · ' . $place( $x, 'birth' ) ) . '</td><td>' . esc_html( $x['citizenship'] ) . '</td><td>' . ( isset( $x['doc'] ) ? esc_html( self::DOCS[ $x['doc'] ] . ' ' . $x['num'] . ' · ' . $place( $x, 'doc' ) ) : '—' ) . '</td><td>' . esc_html( Tax::label( $child ? 'child' : $x['exempt'] ) ) . ( ! $child && '' !== $x['exempt'] ? '<br><strong>Da verificare</strong>' : '' ) . '</td></tr>';
+			echo '<tr><td><strong>' . esc_html( $x['last'] . ' ' . $x['first'] ) . '</strong><br>' . esc_html( self::ROLES[ $x['role'] ] . ' · ' . $x['sex'] ) . '</td><td>' . esc_html( Util::format_date_it( $x['birth'], false ) . ' · ' . $place( $x, 'birth' ) ) . '</td><td>' . esc_html( $x['citizenship'] ) . '</td><td>' . esc_html( empty( $x['residence_country'] ) ? 'come il primo' : $place( $x, 'residence' ) ) . '</td><td>' . ( isset( $x['doc'] ) ? esc_html( self::DOCS[ $x['doc'] ] . ' ' . $x['num'] . ' · ' . $place( $x, 'doc' ) ) : '—' ) . '</td><td>' . esc_html( Tax::label( $child ? 'child' : $x['exempt'] ) ) . ( ! $child && '' !== $x['exempt'] ? '<br><strong>Da verificare</strong>' : '' ) . '</td></tr>';
 		}
 		echo '</tbody></table></div></section>';
 		Vault::card();

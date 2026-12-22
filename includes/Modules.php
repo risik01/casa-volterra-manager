@@ -50,8 +50,8 @@ final class Modules {
 				'default'     => true,
 			),
 			'compliance'    => array(
-				'name'        => 'Adempimenti',
-				'description' => 'Schedine ad Alloggiati Web e archivio cifrato delle ricevute. Richiede il modulo Check-in. Statistiche per Motourist in arrivo.',
+				'name'        => 'Polizia e Comune',
+				'description' => 'Schedine ad Alloggiati Web e archivio cifrato delle ricevute. Richiede il modulo Check-in. Statistiche e imposta al Comune con Motourist.',
 				'default'     => true,
 			),
 			'messages'      => array(

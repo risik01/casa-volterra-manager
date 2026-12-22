@@ -81,7 +81,7 @@ final class Service {
 			Store::put( $id, array( 'police_status' => $st, 'police_at' => Util::now_mysql(), 'police_note' => $note ) );
 			Log::write( 'sent' === $st ? 'info' : 'error', 'police', 'Schedine: ' . self::LABELS[ $st ], array( 'booking_id' => $id, 'esito' => $note ) );
 			if ( 'sent' !== $st ) {
-				Mailer::notice( 'Alloggiati Web: ' . self::LABELS[ $st ], array( $note, '', 'Apri: ' . admin_url( 'admin.php?page=cvm-compliance' ) ) );
+				Mailer::notice( 'Alloggiati Web: ' . self::LABELS[ $st ], array( $note, '', 'Apri: ' . admin_url( 'admin.php?page=cvm-checkin' ) ) );
 			}
 			return array( 'ok' => 'sent' === $st, 'message' => $note );
 		};
@@ -136,9 +136,9 @@ final class Service {
 				continue;
 			}
 			$key = 'cvm_police_warn_' . (int) $b['id'];
-			if ( Client::configured() && ( $b['arrival'] < Util::today() || wp_date( 'H:i' ) >= '20:00' ) && ! get_transient( $key ) ) {
+			if ( Client::configured() && ( 'smoobu' !== $b['source'] || $s['submitted'] ) && ( $b['arrival'] < Util::today() || wp_date( 'H:i' ) >= '20:00' ) && ! get_transient( $key ) ) {
 				set_transient( $key, 1, 12 * HOUR_IN_SECONDS );
-				Mailer::notice( 'Schedina da inviare alla Polizia', array( 'Un arrivo del ' . Util::format_date_it( (string) $b['arrival'] ) . ' non è ancora stato trasmesso ad Alloggiati Web. Il termine è di 24 ore dall\'arrivo.', '', admin_url( 'admin.php?page=cvm-compliance' ) ) );
+				Mailer::notice( 'Schedina da inviare alla Polizia', array( 'Un arrivo del ' . Util::format_date_it( (string) $b['arrival'] ) . ' non è ancora stato trasmesso ad Alloggiati Web. Il termine è di 24 ore dall\'arrivo.', '', admin_url( 'admin.php?page=cvm-checkin' ) ) );
 			}
 		}
 		Receipts::auto();

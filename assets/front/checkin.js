@@ -110,6 +110,7 @@
 		box.append(pair, el('div', { 'class': 'pair' }, field('sex', T.sex, select([['F', T.F], ['M', T.M]])), field('birth', T.birth, el('input', { type: 'date', min: '1900-01-01', max: C.today, autocomplete: main ? 'bday' : 'off' }))));
 		box.append(field('citizenship', T.citizenship, select(countries, main ? C.country : '')));
 		box.append.apply(box, place('birth', T.birth_country));
+		if (main) { box.append.apply(box, place('residence', T.residence)); } else { var res = el('details', { 'class': 'more' }, el('summary', { text: T.residence_oth })); res.append.apply(res, place('residence', T.residence)); box.append(res); }
 		if (main) {
 			box.append(el('div', { 'class': 'pair' }, field('doc', T.doc, select(C.docs.map(function (d) { return [d, T[d]]; }))), field('num', T.num, el('input', { type: 'text', maxlength: 20, autocomplete: 'off', 'class': 'up' }))));
 			box.append.apply(box, place('doc', T.doc_country));

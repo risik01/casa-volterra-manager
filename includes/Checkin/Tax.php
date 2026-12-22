@@ -41,6 +41,11 @@ final class Tax {
 		return self::LABELS[ $k ] ?? ( self::exemptions()[ $k ]['it'] ?? 'Altra esenzione' );
 	}
 
+	/** Perché una persona non paga, '' se paga. @param array<string,mixed> $g */
+	public static function reason( array $g, string $arrival ): string {
+		return self::age( (string) $g['birth'], $arrival ) < (int) Settings::get( 'checkin.tax_child_age', 12 ) ? 'child' : (string) ( $g['exempt'] ?? '' );
+	}
+
 	/** Tariffa in vigore il giorno dell'arrivo. */
 	public static function rate( string $arrival ): float {
 		$from = (string) Settings::get( 'checkin.tax_next_from', '' );
@@ -62,7 +67,7 @@ final class Tax {
 		$paying = 0;
 		$exempt = array();
 		foreach ( $guests as $g ) {
-			$why = self::age( (string) $g['birth'], (string) $b['arrival'] ) < (int) Settings::get( 'checkin.tax_child_age', 12 ) ? 'child' : (string) ( $g['exempt'] ?? '' );
+			$why = self::reason( $g, (string) $b['arrival'] );
 			if ( '' === $why ) {
 				++$paying;
 			} else {

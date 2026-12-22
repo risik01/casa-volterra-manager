@@ -26,11 +26,11 @@
 		}
 		post(body).then(function (d) { say(res, d.message); setTimeout(function () { location.reload(); }, 1200); }).catch(stop);
 	});
-	var f = document.querySelector('.cvm-police-keys');
-	if (f) {
+	document.querySelectorAll('.cvm-police-keys').forEach(function (f) {
 		f.addEventListener('submit', function (e) {
-			e.preventDefault(); var res = f.querySelector('.cvm-result');
-			post({ 'do': 'keys', password: f.password.value, wskey: f.wskey.value }).then(function (d) { f.reset(); say(res, d.message); setTimeout(function () { location.reload(); }, 1000); }).catch(function (x) { say(res, x.message, true); });
+			e.preventDefault(); var res = f.querySelector('.cvm-result'), body = { 'do': f.dataset['do'] || 'keys' };
+			f.querySelectorAll('input').forEach(function (i) { body[i.name] = i.value; });
+			post(body).then(function (d) { f.reset(); say(res, d.message); setTimeout(function () { location.reload(); }, 1000); }).catch(function (x) { say(res, x.message, true); });
 		});
-	}
+	});
 }());

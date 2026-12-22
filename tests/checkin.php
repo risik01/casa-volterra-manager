@@ -76,7 +76,7 @@ $mk = static function ( string $id, int $from, int $to, array $x = array() ): ar
 	return Bookings::find( $r['id'] );
 };
 $born = static fn( int $y, int $d = 0 ): string => ( new DateTimeImmutable( Util::today() ) )->modify( "-{$y} years" )->modify( "{$d} days" )->format( 'Y-m-d' );
-$main = array( 'last' => ' Rossi ', 'first' => 'Maria', 'sex' => 'F', 'birth' => '1980-02-03', 'citizenship' => 'IT', 'birth_country' => 'IT', 'birth_town' => 'Pisa', 'birth_prov' => 'pi', 'doc' => 'id', 'num' => 'ca 12-345 zz', 'doc_country' => 'IT', 'doc_town' => 'Volterra', 'doc_prov' => 'PI' );
+$main = array( 'last' => ' Rossi ', 'first' => 'Maria', 'sex' => 'F', 'birth' => '1980-02-03', 'citizenship' => 'IT', 'birth_country' => 'IT', 'birth_town' => 'Pisa', 'birth_prov' => 'pi', 'doc' => 'id', 'num' => 'ca 12-345 zz', 'doc_country' => 'IT', 'doc_town' => 'Volterra', 'doc_prov' => 'PI', 'residence_country' => 'IT', 'residence_town' => 'Pisa', 'residence_prov' => 'PI' );
 $two  = array( 'last' => 'Müller', 'first' => 'Jörg', 'sex' => 'M', 'birth' => '1979-01-01', 'citizenship' => 'DE', 'birth_country' => 'DE' );
 
 /* Tassa */

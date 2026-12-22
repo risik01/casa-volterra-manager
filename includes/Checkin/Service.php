@@ -115,6 +115,12 @@ final class Service {
 				}
 			};
 			$place( 'birth' );
+			// Residenza: la chiede il Comune per le statistiche. Agli altri basta se è diversa da quella dell'ospite principale.
+			$r['residence_country'] = in_array( $g['residence_country'] ?? '', $iso, true ) ? $g['residence_country'] : '';
+			if ( 0 === $i && '' === $r['residence_country'] ) {
+				$err[ "$i.residence_country" ] = 'required';
+			}
+			$place( 'residence' );
 			if ( 0 === $i ) {
 				$r['doc'] = in_array( $g['doc'] ?? '', self::DOCS, true ) ? $g['doc'] : '';
 				$r['num'] = strtoupper( (string) preg_replace( '/[^A-Za-z0-9]/', '', self::clean( $g['num'] ?? '', 40 ) ) );
@@ -267,6 +273,27 @@ final class Service {
 			}
 		}
 		return true;
+	}
+
+	/** Stesso soggiorno arrivato da un'altra sorgente (Smoobu → Beds24): check-in e link già mandati passano alla nuova. @param mixed $b */
+	public static function adopt( $b ): void {
+		global $wpdb;
+		if ( ! is_array( $b ) || empty( $b['id'] ) || 'confirmed' !== ( $b['status'] ?? '' ) || '' !== Store::get( (int) $b['id'] )['status'] ) {
+			return;
+		}
+		$t   = Bookings::table();
+		$old = $wpdb->get_row( $wpdb->prepare( "SELECT b.id, b.guide_token FROM {$t} b LEFT JOIN " . Store::table() . " c ON c.booking_id = b.id WHERE b.id <> %d AND b.unit_id = %d AND b.arrival = %s AND b.departure = %s AND b.status = 'confirmed' AND b.source = 'smoobu' AND ( c.booking_id IS NOT NULL OR b.guide_token <> '' ) LIMIT 1", (int) $b['id'], (int) $b['unit_id'], $b['arrival'], $b['departure'] ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( ! $old || 'smoobu' === $b['source'] ) {
+			return;
+		}
+		$wpdb->delete( Store::table(), array( 'booking_id' => (int) $b['id'], 'status' => '' ) );
+		$wpdb->update( Store::table(), array( 'booking_id' => (int) $b['id'] ), array( 'booking_id' => (int) $old['id'] ) );
+		$wpdb->update( Documents::table(), array( 'booking_id' => (int) $b['id'] ), array( 'booking_id' => (int) $old['id'] ) );
+		if ( '' !== (string) $old['guide_token'] ) {
+			$wpdb->update( $t, array( 'guide_token' => '' ), array( 'id' => (int) $old['id'] ) );
+			$wpdb->update( $t, array( 'guide_token' => $old['guide_token'] ), array( 'id' => (int) $b['id'] ) );
+		}
+		Log::info( 'checkin', 'Check-in passato alla prenotazione arrivata dal nuovo collegamento', array( 'da' => (int) $old['id'], 'a' => (int) $b['id'] ) );
 	}
 
 	/** Prenotazione finta per provare il percorso: oltre un anno avanti, così non tocca il calendario vero. @return array<string,mixed>|null */

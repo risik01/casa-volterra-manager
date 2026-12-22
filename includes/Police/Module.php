@@ -14,6 +14,7 @@ final class Module {
 	public static function init(): void {
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
 		add_action( 'cvm_tick', array( Service::class, 'tick' ) );
+		add_action( 'cvm_tick', array( \CVM\Motourist\Service::class, 'tick' ) );
 		add_action( 'cvm_daily_tasks', array( Service::class, 'tables_monthly' ) );
 		add_action( 'admin_post_cvm_receipt', array( self::class, 'download' ) );
 	}
@@ -21,7 +22,7 @@ final class Module {
 	/** @return array<string,array<string,mixed>> */
 	public static function schema(): array {
 		return array(
-			'police.mode' => array( 'type' => 'select', 'default' => 'manual', 'options' => array( 'manual' => 'Invio io con un clic', 'auto' => 'Automatico dal giorno di arrivo' ), 'label' => 'Invio delle schedine', 'help' => 'In automatico parte dopo l\'orario di check-in, e solo se l\'ospite ha dato i dati e tu hai accettato i documenti.' ),
+			'police.mode' => array( 'type' => 'select', 'default' => 'manual', 'options' => array( 'manual' => 'Invio io con un clic', 'auto' => 'Automatico dal giorno di arrivo' ), 'label' => 'Invio a Polizia e Comune', 'help' => 'In automatico parte dopo l\'orario di check-in, e solo se l\'ospite ha dato i dati e tu hai accettato i documenti.' ),
 			'police.user' => array( 'type' => 'text', 'default' => '', 'label' => 'Utente di Alloggiati Web' ),
 		);
 	}
@@ -69,17 +70,20 @@ final class Module {
 	/** @return array<int,array{type:string,text:string,link?:string}> */
 	public static function health(): array {
 		$out = array();
-		$url = admin_url( 'admin.php?page=cvm-compliance' );
+		$url = admin_url( 'admin.php?page=cvm-checkin' );
 		if ( ! Vault::configured() ) {
 			$out[] = array( 'type' => 'warning', 'text' => 'Archivio protetto: attiva l\'app authenticator per vedere dati degli ospiti e ricevute.', 'link' => $url );
 		}
 		if ( ! Client::configured() ) {
-			$out[] = array( 'type' => 'info', 'text' => 'Alloggiati Web da collegare: finché manca, continua a inviare le schedine come fai ora.', 'link' => $url . '&tab=opzioni' );
+			$out[] = array( 'type' => 'info', 'text' => 'Alloggiati Web da collegare: finché manca, continua a inviare le schedine come fai ora.', 'link' => $url . '&tab=collegamenti' );
 			return $out;
 		}
 		foreach ( Service::arrivals( 2, 1 ) as $b ) {
 			$s = Checkin::state( $b );
 			$t = Service::status( $s['row'] );
+			if ( 'smoobu' === $b['source'] && ! $s['submitted'] ) {
+				continue; // Ha fatto il check-in altrove, per esempio con MyVikey.
+			}
 			if ( ! Service::is_test( $b ) && $b['arrival'] <= Util::today() && ! in_array( $t, array( 'sent', 'manual', 'sending' ), true ) ) {
 				$out[] = array( 'type' => 'error', 'text' => 'Schedina per la Polizia, arrivo del ' . Util::format_date_it( (string) $b['arrival'], false ) . ': ' . mb_strtolower( Service::LABELS[ $t ] ) . '.', 'link' => $url );
 			}

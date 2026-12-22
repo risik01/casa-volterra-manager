@@ -53,6 +53,9 @@ final class Plugin {
 				Police\Module::init();
 			}
 		}
+		if ( Modules::enabled( 'smoobu' ) ) {
+			add_action( 'cvm_tick', array( Import\SmoobuImporter::class, 'live' ), 5 );
+		}
 		Vault::init();
 		Updater::init();
 

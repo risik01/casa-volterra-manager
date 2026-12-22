@@ -136,7 +136,7 @@ final class Rest {
 		}
 		$s  = Service::state( $b );
 		$id = (int) $b['id'];
-		if ( 'reopen' !== $do && ! $s['submitted'] ) {
+		if ( ! in_array( $do, array( 'reopen', 'remind' ), true ) && ! $s['submitted'] ) {
 			return new \WP_Error( 'cvm_error', 'L\'ospite non ha ancora compilato il check-in.', array( 'status' => 409 ) );
 		}
 		switch ( $do ) {
@@ -146,6 +146,16 @@ final class Rest {
 				}
 				Store::put( $id, array( 'identified_at' => Util::now_mysql() ) );
 				$msg = trim( 'Documenti accettati. ' . ( $s['left'] >= 0.01 && Settings::get( 'checkin.guide_needs_tax', true ) ? 'Le informazioni partono appena paga la tassa.' : Service::advance( $b ) ) );
+				break;
+			case 'remind':
+				if ( $s['review'] ) {
+					return new \WP_Error( 'cvm_error', 'Ha già finito.', array( 'status' => 409 ) );
+				}
+				$r = \CVM\Modules::enabled( 'messages' ) ? \CVM\Messages\Service::send_template( 'documents', $b, \CVM\Messages\Templates::lang( $b ) ) : array( 'ok' => false, 'error' => 'il modulo Messaggi è spento' );
+				if ( ! $r['ok'] ) {
+					return new \WP_Error( 'cvm_error', 'Promemoria non inviato: ' . rtrim( $r['error'], '.' ) . '. Usa "Copia link" e mandalo tu.', array( 'status' => 422 ) );
+				}
+				$msg = 'Promemoria inviato.';
 				break;
 			case 'info':
 				if ( ! $s['ready'] ) {

@@ -35,7 +35,7 @@ delete_transient( 'cvm_police_receipts' );
 Secrets::set( 'vault_totp', '' );
 $GLOBALS['mails'] = array();
 add_filter( 'pre_wp_mail', static function ( $n, $a ) { $GLOBALS['mails'][] = $a; return true; }, 10, 2 );
-Settings::update( array( 'modules' => array( 'checkin' => true, 'compliance' => true ), 'checkin' => array( 'require_id' => true, 'doc_mode' => 'off' ), 'police' => array( 'user' => 'PI000001', 'mode' => 'manual' ), 'property' => array( 'max_guests' => 4, 'checkin_time' => '00:00' ) ) );
+Settings::update( array( 'modules' => array( 'checkin' => true, 'compliance' => true ), 'checkin' => array( 'require_id' => true, 'doc_mode' => 'off' ), 'police' => array( 'user' => 'PI000001', 'mode' => 'manual' ), 'motourist' => array( 'url' => '', 'channel' => '', 'structure' => '', 'tourism' => '' ), 'property' => array( 'max_guests' => 4, 'checkin_time' => '00:00' ) ) );
 
 /* Archivio protetto */
 check( '94287082' === '94' . Vault::code( 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 1 ) && '005924' === Vault::code( 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', intdiv( 1234567890, 30 ) ), 'codici uguali agli esempi dello standard RFC 6238' );
@@ -132,7 +132,7 @@ $r = rest( 'police', array( 'do' => 'connect' ) )->get_data();
 check( str_contains( $r['message'] ?? '', '1108 luoghi' ), 'collegato, tabelle scaricate', $r );
 check( '409050039' === Tables::town( 'volterra', 'PI' ) && '409050001' === Tables::town( 'Forlì', 'FC' ) && '' === Tables::town( 'Volterra', 'FI' ) && '100000216' === Tables::state( 'DE' ) && '100000999' === Tables::state( 'CZ' ), 'comuni e Stati riconosciuti' );
 
-$main = array( 'last' => "D'Àvila", 'first' => 'José María', 'sex' => 'M', 'birth' => '1980-02-03', 'citizenship' => 'IT', 'birth_country' => 'IT', 'birth_town' => 'Pisa', 'birth_prov' => 'PI', 'doc' => 'id', 'num' => 'CA12345ZZ', 'doc_country' => 'IT', 'doc_town' => 'Volterra', 'doc_prov' => 'PI' );
+$main = array( 'last' => "D'Àvila", 'first' => 'José María', 'sex' => 'M', 'birth' => '1980-02-03', 'citizenship' => 'IT', 'birth_country' => 'IT', 'birth_town' => 'Pisa', 'birth_prov' => 'PI', 'doc' => 'id', 'num' => 'CA12345ZZ', 'doc_country' => 'IT', 'doc_town' => 'Volterra', 'doc_prov' => 'PI', 'residence_country' => 'IT', 'residence_town' => 'Pisa', 'residence_prov' => 'PI' );
 $two  = array( 'last' => 'Müller', 'first' => 'Jörg', 'sex' => 'F', 'birth' => '1979-01-01', 'citizenship' => 'DE', 'birth_country' => 'DE' );
 $mk   = static function ( string $uid, int $from, array $guests, bool $id = true ): array {
 	$r = Bookings::upsert( array( 'uid' => $uid, 'source' => 'manual', 'channel' => 'booking', 'status' => 'confirmed', 'first_name' => 'Eva', 'adults' => 2, 'arrival' => Util::add_days( Util::today(), $from ), 'departure' => Util::add_days( Util::today(), $from + 3 + (int) substr( $uid, 2 ) ) ) );
@@ -212,17 +212,95 @@ check( 1 === $tot && 2 === count( Receipts::all() ), 'recuperate anche quelle ve
 $GLOBALS['pdf'][ $y ] = '%PDF diversa';
 Receipts::fetch( array( $y ) );
 check( "%PDF-1.4\n\0prova" === Receipts::pdf( $y ), 'una ricevuta salvata non si sovrascrive' );
+
+/* Comune: Motourist */
+$mt = CVM\Motourist\Service::class;
+check( str_contains( $mt::blocker( $b, Checkin::state( $b ) ), 'collegare' ), 'Comune: senza credenziali non parte nulla' );
+Settings::update( array( 'motourist' => array( 'url' => 'https://sandbox.test/ws', 'channel' => 'canale', 'structure' => 'SBX&1' ), 'checkin' => array( 'tax_rate' => 2.0, 'tax_max_nights' => 5, 'tax_child_age' => 12 ) ) );
+rest( 'police', array( 'do' => 'motourist-keys', 'channel' => 'pc', 'structure' => 'ps<' ) );
+$GLOBALS['portal'] = array( 'log' => array(), 'have' => array(), 'err' => '', 'down' => false );
+$xsd = '/tmp/ricestat/repo/webci.xsd';
+add_filter( 'cvm_motourist_transport', static fn() => static function ( string $url, string $body ) use ( $xsd ): array {
+	$x = new DOMDocument();
+	$x->loadXML( $body );
+	if ( is_file( $xsd ) && ! @$x->schemaValidate( $xsd ) ) {
+		$GLOBALS['portal']['invalid'][] = libxml_get_last_error() ? libxml_get_last_error()->message : $body;
+	}
+	$act = $x->documentElement->lastChild->nodeName;
+	$GLOBALS['portal']['log'][]  = $act;
+	$GLOBALS['portal']['body']   = 'RequestSegments' === $act ? $GLOBALS['portal']['body'] ?? '' : $body;
+	$w = static fn( $in ) => array( 200, '<?xml version="1.0" encoding="UTF-8"?><MTO_SchedineRS xmlns:xs="http://www.w3.org/2001/XMLSchema" xsi:schemaLocation="http://ws.webci.it/webci.xsd" Version="1.0" PrimaryLangID="it">' . $in . '</MTO_SchedineRS>' );
+	if ( $GLOBALS['portal']['down'] && 'RequestSegments' !== $act ) {
+		throw new RuntimeException( 'rete caduta' );
+	}
+	if ( str_contains( $body, '<ImpostaSoggiorno ' ) ) {
+		return $w( '<Regolamento Comune="409050039"><Regola><CodiceImpostaSoggiorno>MN</CodiceImpostaSoggiorno><Valore>12</Valore><Label>Minorenne</Label></Regola></Regolamento>' );
+	}
+	if ( 'RequestSegments' === $act ) {
+		return $w( $GLOBALS['portal']['have'] ? implode( '', array_map( static fn( $i ) => "<Ospite Id=\"{$i}\"/>", $GLOBALS['portal']['have'] ) ) : '<Errors><Error Type="No results" Code="902" ShortText="No results"/></Errors>' );
+	}
+	if ( $GLOBALS['portal']['err'] ) {
+		return $w( '<Errors><Error Code="410" ShortText="' . $GLOBALS['portal']['err'] . '"/></Errors>' );
+	}
+	foreach ( $x->getElementsByTagName( 'Eliminazione' === $act ? 'Alloggiato' : 'Ospite' ) as $o ) {
+		$i = $o->getAttribute( 'Id' );
+		$GLOBALS['portal']['have'] = 'Eliminazione' === $act ? array_values( array_diff( $GLOBALS['portal']['have'], array( $i ) ) ) : array_values( array_unique( array_merge( $GLOBALS['portal']['have'], array( $i ) ) ) );
+	}
+	return $w( '<Inseriti/>' );
+} );
+check( str_contains( rest( 'police', array( 'do' => 'motourist-connect' ) )->get_data()['message'] ?? '', '1 esenzioni' ), 'Comune: collegato, esenzioni lette' );
+$kid = array( 'last' => 'Rossi', 'first' => 'Ugo', 'sex' => 'M', 'birth' => ( new DateTimeImmutable() )->modify( '-8 years' )->format( 'Y-m-d' ), 'citizenship' => 'IT', 'birth_country' => 'IT', 'birth_town' => 'Volterra', 'birth_prov' => 'PI' );
+$bm  = $mk( 't:9', 0, array( $main, array( 'residence_country' => 'DE' ) + $two, $kid ) );
+$r   = rest( 'police', array( 'do' => 'send', 'booking' => $bm['id'] ) );
+$m   = $r->get_data()['message'];
+check( 200 === $r->get_status() && str_contains( $m, 'Polizia: 3' ) && str_contains( $m, 'Comune: 3 persone' ), 'un clic: Polizia e Comune insieme', $m );
+$x = $GLOBALS['portal']['body'];
+check( 1 === substr_count( $x, '<Gruppo ' ) && 2 === substr_count( $x, '<Provenienza><Italia CodiceComune="409050026"' ) && 1 === substr_count( $x, '<Provenienza><Estero Stato="100000216"/>' ) && 1 === substr_count( $x, '>MN<' ) && 2 === substr_count( $x, '<ValoreImpostaUnitaria>2.00</ValoreImpostaUnitaria><NottiImponibili>5<' ) && str_contains( $x, 'Portale' ) && ! str_contains( $x, 'ROSSI' ) && ! str_contains( $x, 'CA12345' ), 'residenza, tassa ed esenzioni giuste; niente nomi né documenti al Comune', $x );
+check( empty( $GLOBALS['portal']['invalid'] ), 'messaggi conformi allo schema ufficiale', $GLOBALS['portal']['invalid'] ?? null );
+Settings::update( array( 'motourist' => array( 'tourism' => 'Altro' ) ) );
+check( 'sent' === $mt::status( $bm, Store::get( (int) $bm['id'] ) ), 'cambiare i campi statistici non riapre il passato' );
+$wpdb->update( Bookings::table(), array( 'departure' => Util::add_days( $bm['departure'], -9 ) ), array( 'id' => (int) $bm['id'] ) );
+$bm = Bookings::find( (int) $bm['id'] );
+check( 'stale' === $mt::status( $bm, Store::get( (int) $bm['id'] ) ), 'soggiorno cambiato: da aggiornare' );
+$GLOBALS['portal']['err'] = 'Dato errato';
+$mt::send( $bm );
+check( 'stale' === $mt::status( $bm, Store::get( (int) $bm['id'] ) ), 'aggiornamento rifiutato: resta da aggiornare' );
+$GLOBALS['portal']['err'] = '';
+rest( 'police', array( 'do' => 'send', 'booking' => $bm['id'] ) );
+check( 'sent' === $mt::status( $bm, Store::get( (int) $bm['id'] ) ) && str_contains( $GLOBALS['portal']['body'], '<Aggiornamento' ) && 3 === substr_count( $GLOBALS['portal']['body'], 'IdGruppo=' ) && empty( $GLOBALS['portal']['invalid'] ), 'aggiornato, non inserito due volte', $GLOBALS['portal']['invalid'] ?? null );
+$nb = Bookings::upsert( array( 'uid' => 'beds24:77', 'source' => 'beds24', 'external_id' => '77', 'channel' => 'booking', 'status' => 'confirmed', 'arrival' => $bm['arrival'], 'departure' => $bm['departure'] ) )['after'];
+$wpdb->update( Bookings::table(), array( 'source' => 'smoobu', 'guide_token' => str_repeat( 'k', 32 ) ), array( 'id' => (int) $bm['id'] ) );
+Checkin::adopt( $nb );
+$nb = Bookings::find( (int) $nb['id'] );
+check( 'submitted' === Store::get( (int) $nb['id'] )['status'] && str_repeat( 'k', 32 ) === $nb['guide_token'] && 'sent' === $mt::status( $nb, Store::get( (int) $nb['id'] ) ), 'da Smoobu a Beds24: check-in, link e invii seguono la prenotazione' );
+rest( 'police', array( 'do' => 'stat-remove', 'booking' => $nb['id'] ) );
+check( ! preg_grep( '/^CVM' . $bm['id'] . '-/', $GLOBALS['portal']['have'] ), 'tolta dal portale con lo stesso codice del primo invio' );
+$GLOBALS['portal']['down'] = true;
+$mt::send( $nb );
+check( 'uncertain' === $mt::status( $nb, Store::get( (int) $nb['id'] ) ) && str_contains( $mt::blocker( $nb, Checkin::state( $nb ) ), 'incerto' ), 'rete caduta: esito incerto, non si ripete da solo' );
+$GLOBALS['portal']['down'] = false;
+
+/* Pagina unica */
 $page = static function ( array $g ): string {
-	$_GET = array( 'page' => 'cvm-compliance' ) + $g;
+	$_GET = array( 'page' => 'cvm-checkin' ) + $g;
 	ob_start();
-	CVM\Admin\CompliancePage::render();
+	CVM\Admin\CheckinPage::render();
 	return (string) ob_get_clean();
 };
-$h = $page( array() ) . $page( array( 'tab' => 'ricevute' ) ) . $page( array( 'tab' => 'opzioni' ) );
-check( str_contains( $h, 'Inviata' ) && str_contains( $h, 'Scarica PDF' ) && ! str_contains( $h, 'segreta' ), 'schermate con archivio aperto' );
+Bookings::upsert( array( 'uid' => 'smoobu:55', 'source' => 'smoobu', 'channel' => 'airbnb', 'channel_ref' => 'HMABC123', 'status' => 'confirmed', 'first_name' => 'Élodie', 'last_name' => 'Martin', 'phone' => '+33 6 12', 'arrival' => Util::add_days( Util::today(), 40 ), 'departure' => Util::add_days( Util::today(), 43 ) ) );
+$h = $page( array() );
+check( str_contains( $h, 'Non ha iniziato' ) && str_contains( $h, 'Élodie' ) && str_contains( $h, 'HMABC123' ) && str_contains( $h, 'Arriva tra 40 giorni' ) && ! str_contains( $h, 'CA12345' ), 'cruscotto con portale, numero di prenotazione e giorni' );
+$hit = static fn( string $q ): bool => str_contains( $page( array( 'cerca' => $q ) ), 'Élodie' );
+check( $hit( 'elodie' ) && $hit( 'MARTIN elodie' ) && $hit( 'hmabc' ) && $hit( 'airbnb martin' ) && $hit( '+33 6' ) && ! $hit( 'rossini' ) && ! $hit( "x' OR 1=1" ), 'ricerca per nome, cognome, numero, portale, telefono' );
+check( str_contains( $page( array( 'cerca' => 'CA12345ZZ' ) ), 'Eva' ), 'archivio aperto: si cerca anche tra le persone registrate' );
+$h = $page( array( 'stato' => 'todo' ) );
+check( str_contains( $h, 'Élodie' ) && ! str_contains( $h, 'data-ci-booking="' . $b['id'] . '"' ), 'filtro: solo chi non ha iniziato' );
+$h = $page( array( 'tab' => 'ricevute' ) ) . $page( array( 'tab' => 'collegamenti' ) ) . $page( array( 'booking' => (string) $b['id'] ) );
+check( str_contains( $h, 'Scarica PDF' ) && str_contains( $h, 'Motourist' ) && str_contains( $h, 'Polizia e Comune' ) && ! str_contains( $h, 'segreta' ), 'schermate con archivio aperto' );
 rest( 'vault', array( 'do' => 'lock' ) );
-$h = $page( array( 'tab' => 'ricevute' ) );
-check( ! str_contains( $h, 'Scarica' ) && str_contains( $h, 'Archivio protetto' ), 'archivio chiuso: non si vede nulla' );
+$h = $page( array( 'tab' => 'ricevute' ) ) . $page( array( 'booking' => (string) $b['id'] ) );
+check( ! str_contains( $h, 'Scarica' ) && ! str_contains( $h, 'CA12345' ) && str_contains( $h, 'Archivio protetto' ), 'archivio chiuso: non si vede nulla' );
+check( ! str_contains( $page( array( 'cerca' => 'CA12345ZZ' ) ), '<strong>Eva' ), 'archivio chiuso: la ricerca non guarda i documenti' );
 check( is_array( CVM\Police\Module::health() ), 'avvisi del cruscotto' );
 set_site_transient( 'cvm_update_release', array( 'repo' => CVM\Updater::repo(), 'release' => array( 'version' => '99.0.0', 'package' => 'https://x/y.zip', 'url' => '', 'notes' => '', 'published' => '' ) ) );
 require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';

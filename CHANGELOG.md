@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0 — pagina unica Ospiti
+
+- **Ospiti** riunisce check-in online, documenti, Polizia, Comune, ricevute e registro della tassa. Il vecchio menu Adempimenti porta qui.
+- **Cruscotto**: chi non ha iniziato, chi è a metà e cosa gli manca, chi aspetta la tua accettazione, cosa c'è da inviare, chi è a posto. Ogni riquadro filtra l'elenco.
+- **Ricerca** per nome, cognome, numero di prenotazione del portale, email, telefono e data, anche senza accenti; ad archivio aperto anche tra le persone registrate.
+- **Promemoria** con un clic a chi non ha finito.
+- **Comune (Motourist)**: statistiche e imposta di soggiorno con il web service ufficiale, insieme alla Polizia. Aggiornamento se il soggiorno cambia, cancellazione, rilettura dal portale. Al Comune non vanno nomi né documenti.
+- Il check-in chiede la residenza, che serve alle statistiche.
+- **Prenotazioni in arrivo da Smoobu**, in sola lettura, ogni ora. Quando i portali passano a Beds24, check-in e link già mandati seguono la prenotazione.
+
 ## 0.9.1
 
 - Avviso ben visibile se le informazioni per l'ospite non sono partite.

@@ -14,6 +14,7 @@ final class Module {
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
 		add_action( 'template_redirect', array( Page::class, 'maybe_render' ), 0 );
 		add_action( 'cvm_tick', array( Service::class, 'recheck' ) );
+		add_action( 'cvm_booking_created', array( Service::class, 'adopt' ), 5 );
 		add_action( 'cvm_daily_tasks', array( Service::class, 'purge' ) );
 		add_action( 'cvm_daily_tasks', array( Documents::class, 'cleanup' ) );
 		add_action( 'cvm_tick', array( Documents::class, 'tick' ) );
