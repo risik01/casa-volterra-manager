@@ -348,6 +348,7 @@ final class Service {
 	public static function reconcile_session( string $session_id, ?array $session = null ): ?array {
 		$pay = Payments::find_by_session( $session_id );
 		if ( ! $pay ) {
+			do_action( 'cvm_stripe_session', $session_id, $session ); // Per esempio la tassa di soggiorno.
 			return null;
 		}
 		if ( in_array( $pay['status'], array( 'paid', 'refunded' ), true ) ) {

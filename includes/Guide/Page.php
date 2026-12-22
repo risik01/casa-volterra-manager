@@ -26,19 +26,49 @@ final class Page {
 		$preview = 'preview' === $token && current_user_can( Installer::CAP_MANAGE );
 		$b       = $preview ? self::sample( $when ) : Service::find( $token );
 
+		$ok = $b && 'confirmed' === $b['status'] && ! Service::expired( $b );
+		self::headers( (bool) $ok );
+		echo self::html( $ok ? $b : null, $token, $asked, $browser, $preview ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		exit;
+	}
+
+	/** Intestazioni delle pagine personali: mai in cache, mai nei motori di ricerca. */
+	public static function headers( bool $found ): void {
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 			define( 'DONOTCACHEPAGE', true );
 		}
-		do_action( 'litespeed_control_set_nocache', 'guida ospite' );
+		do_action( 'litespeed_control_set_nocache', 'pagina personale ospite' );
 		nocache_headers();
 		header( 'Content-Type: text/html; charset=utf-8' );
 		header( 'X-Robots-Tag: noindex, nofollow' );
 		header( 'Referrer-Policy: no-referrer' ); // L'indirizzo è personale: non va passato ai siti collegati.
 		header( "Content-Security-Policy: frame-ancestors 'self'" );
-		$ok = $b && 'confirmed' === $b['status'] && ! Service::expired( $b );
-		status_header( $ok ? 200 : 404 );
-		echo self::html( $ok ? $b : null, $token, $asked, $browser, $preview ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		exit;
+		status_header( $found ? 200 : 404 );
+	}
+
+	/** Testata comune a guida e check-in, con la scelta della lingua. */
+	public static function head( string $title, string $lang, string $param, string $token ): string {
+		$s     = Store::get()['settings'];
+		$name  = (string) Settings::get( 'property.name', 'Casa Volterra' );
+		$color = (string) Settings::get( 'direct.color_primary', '#8B4A2B' );
+		$color = preg_match( '/^#[0-9a-fA-F]{6}$/', $color ) ? $color : '#8B4A2B';
+		$h     = '<!doctype html><html lang="' . esc_attr( $lang ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( $name . ' · ' . $title ) . '</title>';
+		$h    .= '<link rel="stylesheet" href="' . esc_url( CVM_URL . 'assets/front/guide.css?ver=' . CVM_VERSION ) . '"><style>:root{--accent:' . $color . '}</style></head><body>';
+		$h    .= '<header class="top"><strong>' . esc_html( $name ) . '</strong>';
+		if ( count( $s['langs'] ) ) {
+			$h .= '<nav class="langs" aria-label="' . esc_attr( Texts::get( 'language', $lang ) ) . '">';
+			foreach ( array_merge( array( $s['source'] ), $s['langs'] ) as $l ) {
+				$h .= '<a href="' . esc_url( add_query_arg( array( $param => $token, 'l' => $l ), home_url( '/' ) ) ) . '" lang="' . esc_attr( $l ) . '" title="' . esc_attr( Store::LANGS[ $l ] ) . '"' . ( $l === $lang ? ' aria-current="true"' : '' ) . '>' . esc_html( strtoupper( $l ) ) . '</a>';
+			}
+			$h .= '</nav>';
+		}
+		return $h . '</header><main>';
+	}
+
+	public static function whatsapp( string $lang ): string {
+		$s  = Store::get()['settings'];
+		$wa = (string) preg_replace( '/\D/', '', '' !== $s['whatsapp'] ? $s['whatsapp'] : (string) Settings::get( 'property.phone', '' ) );
+		return $s['show_whatsapp'] && '' !== $wa ? '<a class="act" href="' . esc_url( 'https://wa.me/' . $wa ) . '" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">💬</span> ' . esc_html( Texts::get( 'whatsapp', $lang ) ) . '</a>' : '';
 	}
 
 	/** @return array<string,mixed> */
@@ -83,25 +113,10 @@ final class Page {
 		$s    = $g['settings'];
 		$lang = Service::lang( $b ?? array(), $asked, $browser );
 		$t    = static fn( string $k ): string => esc_html( Texts::get( $k, $lang ) );
-		$name = (string) Settings::get( 'property.name', 'Casa Volterra' );
 		$open = $b && ( $preview || Service::unlocked( $b ) );
-		$wa   = (string) preg_replace( '/\D/', '', '' !== $s['whatsapp'] ? $s['whatsapp'] : (string) Settings::get( 'property.phone', '' ) );
 		$btn  = static fn( string $url, string $icon, string $k, string $class = '' ): string => '<a class="act ' . $class . '" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">' . $icon . '</span> ' . $t( $k ) . '</a>';
-		$color = (string) Settings::get( 'direct.color_primary', '#8B4A2B' );
-		$color = preg_match( '/^#[0-9a-fA-F]{6}$/', $color ) ? $color : '#8B4A2B';
-
-		$h  = '<!doctype html><html lang="' . esc_attr( $lang ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( $name ) . ' · ' . $t( 'guide' ) . '</title>';
-		$h .= '<link rel="stylesheet" href="' . esc_url( CVM_URL . 'assets/front/guide.css?ver=' . CVM_VERSION ) . '"><style>:root{--accent:' . $color . '}</style></head><body>';
-		$h .= '<header class="top"><strong>' . esc_html( $name ) . '</strong>';
-		if ( count( $s['langs'] ) ) {
-			$h .= '<nav class="langs" aria-label="' . esc_attr( Texts::get( 'language', $lang ) ) . '">';
-			foreach ( array_merge( array( $s['source'] ), $s['langs'] ) as $l ) {
-				$h .= '<a href="' . esc_url( add_query_arg( array( 'cvm_guide' => $token, 'l' => $l ), home_url( '/' ) ) ) . '" lang="' . esc_attr( $l ) . '" title="' . esc_attr( Store::LANGS[ $l ] ) . '"' . ( $l === $lang ? ' aria-current="true"' : '' ) . '>' . esc_html( strtoupper( $l ) ) . '</a>';
-			}
-			$h .= '</nav>';
-		}
-		$h .= '</header><main>';
-		$contact = $s['show_whatsapp'] && '' !== $wa ? $btn( 'https://wa.me/' . $wa, '💬', 'whatsapp' ) : '';
+		$h       = self::head( Texts::get( 'guide', $lang ), $lang, 'cvm_guide', $token );
+		$contact = self::whatsapp( $lang );
 		if ( ! $b ) {
 			return $h . '<section class="card note"><h1>' . $t( 'missing' ) . '</h1><p>' . $t( 'missing2' ) . '</p>' . $contact . '</section></main></body></html>';
 		}

@@ -282,6 +282,9 @@ final class Service {
 				if ( 'arrival' === Templates::defaults()[ $key ]['anchor'] && $now > self::ts( (string) $b['departure'], '10:00' ) ) {
 					continue;
 				}
+				if ( 'documents' === $key && \CVM\Checkin\Module::done( $b ) ) {
+					continue; // Ha già fatto tutto.
+				}
 				if ( 'guide' === $key && \CVM\Guide\Module::waiting( $b ) ) {
 					continue; // Documenti o tassa mancanti: se ne riparla al prossimo giro.
 				}

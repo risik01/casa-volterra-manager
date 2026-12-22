@@ -92,6 +92,9 @@ final class Form {
 			case 'time':
 				printf( '<input type="time" id="%s" name="%s" value="%s">', esc_attr( $id ), esc_attr( $name ), esc_attr( (string) $value ) );
 				break;
+			case 'date':
+				printf( '<input type="date" id="%s" name="%s" value="%s">', esc_attr( $id ), esc_attr( $name ), esc_attr( (string) $value ) );
+				break;
 			case 'url':
 				printf( '<input type="url" class="regular-text code" id="%s" name="%s" value="%s" placeholder="https://">', esc_attr( $id ), esc_attr( $name ), esc_attr( (string) $value ) );
 				break;

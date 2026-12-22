@@ -276,7 +276,7 @@ Sync::reset_initialized( 'beds24' );
 Sync::run( 'test', true );
 
 check( Modules::enabled( 'direct' ) && Modules::enabled( 'beds24' ), 'moduli attivi' );
-check( ! Modules::enabled( 'checkin' ) && Modules::enabled( 'pricing' ), 'moduli futuri spenti, prezzi attivi' );
+check( ! Modules::enabled( 'compliance' ) && Modules::enabled( 'pricing' ), 'moduli futuri spenti, prezzi attivi' );
 check( Stripe::is_configured() && 'test' === Stripe::mode(), 'Stripe finto configurato' );
 
 /* ---------- Testi ---------- */

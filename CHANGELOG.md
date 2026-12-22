@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — check-in online e tassa di soggiorno
+
+- **Nuovo modulo Check-in**: una pagina personale per ogni prenotazione, in sei lingue, dove l'ospite inserisce i dati di tutti e paga la tassa di soggiorno con carta (Stripe). Finiti i due passi, la guida si apre da sola.
+- **Regole della tassa modificabili**: tariffa, nuova tariffa con data di inizio, notti massime, età, esenzioni (anche aggiunte da te), portali che la incassano già.
+- **Riconoscimento**: il codice della cassetta compare solo dopo che hai premuto *Identità verificata*. Si può disattivare.
+- **Dati degli ospiti** cifrati nel database, mai mostrati di nuovo sulla pagina pubblica né nelle email, cancellati dopo i giorni scelti. Nel registro della tassa restano solo i totali.
+- Pagina *Check-in* con arrivi, incasso a mano, riapertura del modulo e registro mensile della tassa.
+- Messaggi: il ringraziamento contiene il link del check-in, il promemoria salta chi ha già finito.
+
 ## 0.5.0 — guida ospiti
 
 - **Nuovo modulo Guida ospiti**: una pagina personale per ogni prenotazione, a sezioni da aggiungere, ordinare, accendere e spegnere, ognuna visibile prima, durante o dopo il soggiorno. Aggiunte facoltative: check-in, mappa, meteo, WhatsApp, recensione, prossimo soggiorno.

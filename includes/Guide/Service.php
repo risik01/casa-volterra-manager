@@ -18,6 +18,11 @@ final class Service {
 
 	/** @param array<string,mixed> $b */
 	public static function url( array $b ): string {
+		return add_query_arg( 'cvm_guide', self::token( $b ), home_url( '/' ) );
+	}
+
+	/** Chiave personale dell'ospite, la stessa per guida e check-in. @param array<string,mixed> $b */
+	public static function token( array $b ): string {
 		global $wpdb;
 		$token = (string) ( $b['guide_token'] ?? '' );
 		if ( '' === $token ) {
@@ -25,7 +30,7 @@ final class Service {
 			$wpdb->query( $wpdb->prepare( 'UPDATE ' . Bookings::table() . " SET guide_token = %s WHERE id = %d AND guide_token = ''", $token, (int) $b['id'] ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 			$token = (string) ( Bookings::find( (int) $b['id'] )['guide_token'] ?? '' );
 		}
-		return add_query_arg( 'cvm_guide', $token, home_url( '/' ) );
+		return $token;
 	}
 
 	/** @return array<string,mixed>|null */
@@ -43,7 +48,7 @@ final class Service {
 		if ( ! Store::get()['settings']['require_unlock'] ) {
 			return true;
 		}
-		/** Il check-in online (fase successiva) potrà sbloccare da solo la guida con questo filtro. */
+		/** Il check-in online completo sblocca da solo la guida. */
 		return (bool) apply_filters( 'cvm_guide_unlocked', ! empty( $b['guide_unlocked'] ), $b );
 	}
 
@@ -74,7 +79,7 @@ final class Service {
 	public static function code_visible( array $b, ?int $now = null ): bool {
 		$now  = $now ?? time();
 		$from = self::ts( (string) $b['arrival'], 'property.checkin_time', '15:00' ) - (int) Store::get()['settings']['code_hours'] * HOUR_IN_SECONDS;
-		return 'confirmed' === $b['status'] && self::unlocked( $b ) && $now >= $from && 'after' !== self::phase( $b, $now );
+		return 'confirmed' === $b['status'] && self::unlocked( $b ) && $now >= $from && 'after' !== self::phase( $b, $now ) && apply_filters( 'cvm_guide_code', true, $b );
 	}
 
 	/**
@@ -121,7 +126,7 @@ final class Service {
 		$vars['wifi_name']     = (string) Store::get()['settings']['wifi_name'];
 		$vars['wifi_password'] = Secrets::get( 'wifi_password' );
 		$secret                = Secrets::get( 'lockbox_code' );
-		$vars['lockbox_code']  = $code && '' !== $secret ? $secret : Texts::get( 'code_later', $lang );
+		$vars['lockbox_code']  = $code && '' !== $secret ? $secret : Texts::get( ! empty( $b['id'] ) && ! apply_filters( 'cvm_guide_code', true, $b ) ? 'code_id' : 'code_later', $lang );
 		return (string) preg_replace_callback(
 			'/\{([a-z_]+)\}/',
 			static fn( array $m ): string => isset( $vars[ $m[1] ] ) ? esc_html( $vars[ $m[1] ] ) : '',

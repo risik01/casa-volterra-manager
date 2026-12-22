@@ -117,6 +117,7 @@ final class Settings {
 		$s += self::direct_schema();
 
 		$s += Messages\Templates::schema();
+		$s += Checkin\Module::schema();
 		foreach ( Modules::all() as $id => $m ) {
 			if ( empty( $m['core'] ) && empty( $m['planned'] ) ) {
 				$s[ "modules.{$id}" ] = array( 'type' => 'bool', 'default' => $m['default'] ?? true, 'label' => $m['name'] );
@@ -487,6 +488,9 @@ final class Settings {
 			case 'time':
 				$v = trim( (string) $raw );
 				return preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', $v ) ? $v : (string) $def['default'];
+			case 'date':
+				$v = trim( (string) $raw );
+				return Util::is_date( $v ) ? $v : '';
 			case 'select':
 				$v = (string) $raw;
 				return array_key_exists( $v, $def['options'] ) ? $v : (string) $def['default'];

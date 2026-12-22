@@ -1,0 +1,259 @@
+<?php
+namespace CVM\Checkin;
+
+use CVM\Crypto;
+use CVM\Direct\Mailer;
+use CVM\Direct\Stripe;
+use CVM\Guide\Service as Guide;
+use CVM\Log;
+use CVM\Repo\Bookings;
+use CVM\Settings;
+use CVM\Util;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Service {
+
+	public const COUNTRIES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW';
+	public const DOCS = array( 'passport', 'id', 'licence' );
+
+	/** @param array<string,mixed> $b */
+	public static function url( array $b ): string {
+		return add_query_arg( 'cvm_checkin', Guide::token( $b ), home_url( '/' ) );
+	}
+
+	/**
+	 * Situazione di una prenotazione.
+	 *
+	 * @param array<string,mixed> $b
+	 * @return array{row:array<string,mixed>,submitted:bool,due:float,paid:float,left:float,identified:bool,complete:bool,ready:bool}
+	 */
+	public static function state( array $b ): array {
+		$row       = Store::get( (int) $b['id'] );
+		$submitted = 'submitted' === $row['status'];
+		$due       = (float) $row['tax_due'];
+		if ( $submitted && '' !== (string) $row['guests'] ) {
+			$g   = Store::guests( $row );
+			$due = $g ? Tax::compute( $b, $g )['amount'] : $due; // Le date possono essere cambiate dopo l'invio.
+		}
+		$left = max( 0.0, round( $due - (float) $row['tax_paid'], 2 ) );
+		return array(
+			'row'        => $row,
+			'submitted'  => $submitted,
+			'due'        => $due,
+			'paid'       => (float) $row['tax_paid'],
+			'left'       => $left,
+			'identified' => ! empty( $row['identified_at'] ),
+			'complete'   => $submitted && $left < 0.01,
+			'ready'      => $submitted && ( $left < 0.01 || ! Settings::get( 'checkin.guide_needs_tax', true ) ),
+		);
+	}
+
+	private static function clean( $v, int $max ): string {
+		return mb_substr( trim( (string) preg_replace( '/\s+/u', ' ', sanitize_text_field( is_scalar( $v ) ? (string) $v : '' ) ) ), 0, $max );
+	}
+
+	/**
+	 * Controlla e ripulisce. Errori come "indice.campo" => codice.
+	 *
+	 * @param array<string,mixed> $b
+	 * @param array<string,mixed> $in
+	 * @return array{0:array<int,array<string,mixed>>,1:array<string,string>}
+	 */
+	public static function validate( array $b, array $in ): array {
+		$err  = array();
+		$out  = array();
+		$raw  = array_values( array_filter( (array) ( $in['guests'] ?? array() ), 'is_array' ) );
+		$max  = max( 1, (int) Settings::get( 'property.max_guests', 4 ) );
+		$iso  = explode( ' ', self::COUNTRIES );
+		$fam  = 'group' !== ( $in['party'] ?? '' );
+		if ( ! $raw || count( $raw ) > $max + 2 ) { // I neonati possono superare la capienza.
+			return array( array(), array( 'guests' => 'count' ) );
+		}
+		foreach ( $raw as $i => $g ) {
+			$r = array( 'role' => 1 === count( $raw ) ? '16' : ( 0 === $i ? ( $fam ? '17' : '18' ) : ( $fam ? '19' : '20' ) ) );
+			foreach ( array( 'last' => 50, 'first' => 30 ) as $k => $len ) {
+				$r[ $k ] = self::clean( $g[ $k ] ?? '', $len );
+				if ( ! preg_match( '/\p{L}/u', $r[ $k ] ) ) {
+					$err[ "$i.$k" ] = 'required';
+				}
+			}
+			$r['sex']   = in_array( $g['sex'] ?? '', array( 'M', 'F' ), true ) ? $g['sex'] : '';
+			$r['birth'] = is_string( $g['birth'] ?? null ) && Util::is_date( $g['birth'] ) ? $g['birth'] : '';
+			if ( '' === $r['sex'] ) {
+				$err[ "$i.sex" ] = 'required';
+			}
+			if ( '' === $r['birth'] || $r['birth'] > Util::today() || $r['birth'] < '1900-01-01' ) {
+				$err[ "$i.birth" ] = 'date';
+			} elseif ( 0 === $i && Tax::age( $r['birth'], (string) $b['arrival'] ) < 18 ) {
+				$err[ "$i.birth" ] = 'adult';
+			}
+			foreach ( array( 'citizenship', 'birth_country' ) as $k ) {
+				$r[ $k ] = in_array( $g[ $k ] ?? '', $iso, true ) ? $g[ $k ] : '';
+				if ( '' === $r[ $k ] ) {
+					$err[ "$i.$k" ] = 'required';
+				}
+			}
+			$place = static function ( string $pre ) use ( $g, &$r, &$err, $i ): void {
+				$r[ $pre . '_town' ] = '';
+				$r[ $pre . '_prov' ] = '';
+				if ( 'IT' !== ( $r[ $pre . '_country' ] ?? '' ) ) {
+					return;
+				}
+				$r[ $pre . '_town' ] = self::clean( $g[ $pre . '_town' ] ?? '', 60 );
+				$r[ $pre . '_prov' ] = strtoupper( self::clean( $g[ $pre . '_prov' ] ?? '', 2 ) );
+				if ( mb_strlen( $r[ $pre . '_town' ] ) < 2 ) {
+					$err[ "$i.{$pre}_town" ] = 'required';
+				}
+				if ( ! preg_match( '/^[A-Z]{2}$/', $r[ $pre . '_prov' ] ) ) {
+					$err[ "$i.{$pre}_prov" ] = 'prov';
+				}
+			};
+			$place( 'birth' );
+			if ( 0 === $i ) {
+				$r['doc'] = in_array( $g['doc'] ?? '', self::DOCS, true ) ? $g['doc'] : '';
+				$r['num'] = strtoupper( (string) preg_replace( '/[^A-Za-z0-9]/', '', self::clean( $g['num'] ?? '', 40 ) ) );
+				$r['num'] = substr( $r['num'], 0, 20 );
+				$r['doc_country'] = in_array( $g['doc_country'] ?? '', $iso, true ) ? $g['doc_country'] : '';
+				foreach ( array( 'doc', 'doc_country' ) as $k ) {
+					if ( '' === $r[ $k ] ) {
+						$err[ "$i.$k" ] = 'required';
+					}
+				}
+				if ( strlen( $r['num'] ) < 4 ) {
+					$err[ "$i.num" ] = 'required';
+				}
+				$place( 'doc' );
+			}
+			$r['exempt'] = is_string( $g['exempt'] ?? null ) && isset( Tax::exemptions()[ $g['exempt'] ] ) ? $g['exempt'] : '';
+			$out[]       = $r;
+		}
+		if ( empty( $in['confirm'] ) ) {
+			$err['confirm'] = 'required';
+		}
+		return array( $out, $err );
+	}
+
+	/** @param array<string,mixed> $b @param array<int,array<string,mixed>> $guests */
+	public static function submit( array $b, array $guests, string $lang ): void {
+		$t = Tax::compute( $b, $guests );
+		Store::put(
+			(int) $b['id'],
+			array(
+				'status'       => 'submitted',
+				'guests'       => Crypto::encrypt( (string) wp_json_encode( $guests, JSON_UNESCAPED_UNICODE ) ),
+				'summary'      => (string) wp_json_encode( $t + array( 'guests' => count( $guests ) ) ),
+				'tax_due'      => $t['amount'],
+				'submitted_at' => Util::now_mysql(),
+				'lang'         => $lang,
+			)
+		);
+		Log::info( 'checkin', 'Check-in compilato', array( 'booking_id' => (int) $b['id'], 'ospiti' => count( $guests ) ) );
+		$lines = array( Util::format_date_it( (string) $b['arrival'] ) . ' → ' . Util::format_date_it( (string) $b['departure'] ), 'Persone registrate: ' . count( $guests ), 'Tassa di soggiorno: ' . Util::money( $t['amount'] ) );
+		if ( array_diff_key( $t['exempt'], array( 'child' => 1 ) ) ) {
+			$lines[] = 'Attenzione: ha dichiarato un\'esenzione da verificare.';
+		}
+		$lines[] = '';
+		$lines[] = 'Apri il check-in: ' . admin_url( 'admin.php?page=cvm-checkin&booking=' . (int) $b['id'] );
+		Mailer::notice( 'Check-in compilato: ' . trim( $b['first_name'] . ' ' . $b['last_name'] ), $lines );
+	}
+
+	/** Indirizzo della pagina di pagamento Stripe. @param array<string,mixed> $b */
+	public static function checkout( array $b, string $lang ): string {
+		$s = self::state( $b );
+		if ( ! $s['submitted'] || $s['left'] < 0.01 ) {
+			throw new \RuntimeException( 'nothing_due' );
+		}
+		$row = $s['row'];
+		if ( '' !== (string) $row['stripe_session'] ) {
+			// Una pagina già aperta si riusa: due schede non devono portare a due pagamenti.
+			$old = Stripe::make( (string) $row['stripe_mode'] )->retrieve_checkout( (string) $row['stripe_session'] );
+			if ( self::apply( $row, $old ) ) {
+				throw new \RuntimeException( 'nothing_due' );
+			}
+			if ( 'open' === ( $old['status'] ?? '' ) ) {
+				if ( Stripe::cents( $s['left'] ) === (int) ( $old['amount_total'] ?? 0 ) && ! empty( $old['url'] ) ) {
+					return (string) $old['url'];
+				}
+				Stripe::make( (string) $row['stripe_mode'] )->expire_checkout( (string) $old['id'] );
+			}
+		}
+		$back = add_query_arg( 'l', $lang, self::url( $b ) );
+		$meta = array( 'cvm_booking' => (string) $b['id'], 'cvm_kind' => 'tax' );
+		$p    = array(
+			'mode'                => 'payment',
+			'locale'              => $lang,
+			'success_url'         => $back . '&pagato={CHECKOUT_SESSION_ID}',
+			'cancel_url'          => $back,
+			'client_reference_id' => (string) $b['id'],
+			'line_items'          => array( array( 'quantity' => 1, 'price_data' => array( 'currency' => 'eur', 'unit_amount' => Stripe::cents( $s['left'] ), 'product_data' => array( 'name' => Settings::get( 'property.name', 'Casa Volterra' ) . ' · ' . Texts::get( 'tax', $lang ) ) ) ) ),
+			'metadata'            => $meta,
+			'payment_intent_data' => array( 'description' => 'Imposta di soggiorno · prenotazione ' . $b['id'], 'metadata' => $meta ),
+		);
+		if ( is_email( (string) $b['email'] ) ) {
+			$p['customer_email'] = (string) $b['email'];
+		}
+		$mode = Stripe::mode();
+		$new  = Stripe::make( $mode )->create_checkout( $p, 'cvm-tax-' . $b['id'] . '-' . Util::uuid4() );
+		Store::put( (int) $b['id'], array( 'stripe_session' => (string) $new['id'], 'stripe_mode' => $mode ) );
+		return (string) $new['url'];
+	}
+
+	/** @param array<string,mixed> $row @param array<string,mixed> $session */
+	public static function apply( array $row, array $session ): bool {
+		$id = (string) ( $session['id'] ?? '' );
+		if ( '' === $id || $id !== (string) $row['stripe_session'] || 'paid' !== ( $session['payment_status'] ?? '' ) ) {
+			return false;
+		}
+		$pi = $session['payment_intent'] ?? '';
+		$ok = Store::settle( (int) $row['booking_id'], $id, Stripe::from_cents( (int) ( $session['amount_total'] ?? 0 ) ), is_array( $pi ) ? (string) ( $pi['id'] ?? '' ) : (string) $pi );
+		if ( $ok ) {
+			Log::info( 'checkin', 'Tassa di soggiorno pagata', array( 'booking_id' => (int) $row['booking_id'] ) );
+		}
+		return true;
+	}
+
+	/** Dal webhook di Stripe. @param array<string,mixed>|null $session */
+	public static function on_stripe( string $id, ?array $session ): void {
+		$row = '' !== $id ? ( Store::where( 'stripe_session = %s', array( $id ) )[0] ?? null ) : null;
+		if ( $row ) {
+			self::apply( $row, $session ?? Stripe::make( (string) $row['stripe_mode'] )->retrieve_checkout( $id ) );
+		}
+	}
+
+	/** L'ospite che paga e chiude la pagina non deve restare "non pagato" se il webhook manca. */
+	public static function recheck(): void {
+		foreach ( Store::where( "stripe_session <> '' AND updated_at > %s ORDER BY updated_at DESC LIMIT 5", array( Util::ts_to_mysql( time() - 2 * DAY_IN_SECONDS ) ) ) as $row ) {
+			try {
+				self::on_stripe( (string) $row['stripe_session'], null );
+			} catch ( \Throwable $e ) {
+				Log::warning( 'checkin', 'Pagamento non verificato: ' . $e->getMessage() );
+			}
+		}
+	}
+
+	/** Cancella i dati delle persone; resta il riepilogo della tassa. */
+	public static function purge(): int {
+		$n    = 0;
+		$keep = max( 1, (int) Settings::get( 'checkin.retention_days', 30 ) );
+		foreach ( Store::where( "guests <> ''" ) as $row ) {
+			$b = Bookings::find( (int) $row['booking_id'] );
+			if ( ! $b || Util::add_days( (string) $b['departure'], $keep ) < Util::today() ) {
+				$f = array( 'guests' => '' );
+				if ( $b && 'submitted' === $row['status'] ) {
+					$g = Store::guests( $row );
+					if ( $g ) {
+						$t = Tax::compute( $b, $g );
+						$f += array( 'tax_due' => $t['amount'], 'summary' => (string) wp_json_encode( $t + array( 'guests' => count( $g ) ) ) );
+					}
+				}
+				Store::put( (int) $row['booking_id'], $f );
+				++$n;
+			}
+		}
+		if ( $n ) {
+			Log::info( 'checkin', 'Dati degli ospiti cancellati dopo il soggiorno', array( 'prenotazioni' => $n ) );
+		}
+		return $n;
+	}
+}

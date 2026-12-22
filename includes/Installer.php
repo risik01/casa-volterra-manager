@@ -185,6 +185,29 @@ final class Installer {
 ) {$charset};"
 		);
 
+		$checkins = self::table( 'checkins' );
+		dbDelta(
+			"CREATE TABLE {$checkins} (
+  booking_id bigint(20) unsigned NOT NULL,
+  status varchar(20) NOT NULL DEFAULT '',
+  lang varchar(5) NOT NULL DEFAULT '',
+  guests longtext NULL,
+  summary text NULL,
+  tax_due decimal(10,2) NOT NULL DEFAULT 0.00,
+  tax_paid decimal(10,2) NOT NULL DEFAULT 0.00,
+  tax_method varchar(20) NOT NULL DEFAULT '',
+  stripe_session varchar(255) NOT NULL DEFAULT '',
+  stripe_mode varchar(4) NOT NULL DEFAULT '',
+  stripe_intent varchar(255) NOT NULL DEFAULT '',
+  submitted_at datetime NULL,
+  paid_at datetime NULL,
+  identified_at datetime NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (booking_id),
+  KEY session (stripe_session(64))
+) {$charset};"
+		);
+
 		dbDelta(
 			"CREATE TABLE {$log} (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

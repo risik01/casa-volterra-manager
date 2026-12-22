@@ -45,14 +45,14 @@ final class Modules {
 				'default'     => true,
 			),
 			'checkin'       => array(
-				'name'        => 'Check-in online e riconoscimento',
-				'description' => 'Dati e documenti degli ospiti, riconoscimento de visu, sblocco automatico della guida.',
-				'planned'     => 'Fase 3',
+				'name'        => 'Check-in online e tassa di soggiorno',
+				'description' => 'L\'ospite registra le persone e paga la tassa con Stripe: la guida si apre da sola. Il codice della cassetta aspetta il tuo riconoscimento in videochiamata.',
+				'default'     => true,
 			),
 			'compliance'    => array(
 				'name'        => 'Adempimenti',
-				'description' => 'Alloggiati Web, imposta di soggiorno, statistiche Motourist.',
-				'planned'     => 'Fasi 3 e 7',
+				'description' => 'Invio ad Alloggiati Web, statistiche e registro della tassa per Motourist.',
+				'planned'     => 'Prossima fase',
 			),
 			'messages'      => array(
 				'name'        => 'Messaggi e automazioni',

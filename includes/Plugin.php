@@ -47,6 +47,9 @@ final class Plugin {
 		if ( Modules::enabled( 'guide' ) ) {
 			Guide\Module::init();
 		}
+		if ( Modules::enabled( 'checkin' ) ) {
+			Checkin\Module::init();
+		}
 		Updater::init();
 
 		if ( is_admin() ) {

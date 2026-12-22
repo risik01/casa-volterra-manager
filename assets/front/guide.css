@@ -33,3 +33,28 @@ details[open]>summary::after{transform:rotate(-135deg)}
 .body h3{margin:20px 0 6px;font-size:18px}
 footer{margin-top:28px;text-align:center;color:#6d655b;font-size:15px}
 a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* Check-in */
+main>h1{margin:14px 0 2px;font-size:28px}
+.lead{margin:0 0 14px;font-size:18px;color:#5d554b}
+.step{padding:20px 22px;margin-bottom:14px}
+.step h2{display:flex;align-items:center;gap:12px;margin:0 0 8px;font-size:20px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#eee6dc;font-size:16px}
+.is-done .num{background:#2E7D4F;color:#fff}
+.person{margin:18px 0;padding:0;border:0;border-top:1px solid #e6ddd1}
+.person legend{padding:14px 0 4px;font-size:18px;font-weight:600}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 16px;align-items:end}
+[hidden]{display:none!important}
+.field{margin:10px 0}
+.field label{display:block;font-weight:500}
+.field small{display:block;color:#6d655b}
+.field input,.field select{width:100%;min-height:48px;margin-top:4px;padding:10px 12px;border:1px solid #b9ae9f;border-radius:10px;background:#fff;color:inherit;font:inherit}
+.up{text-transform:uppercase}
+[aria-invalid]{border-color:#b32d2e!important;box-shadow:0 0 0 1px #b32d2e}
+.err{margin:4px 0 0;color:#b32d2e;font-size:15px}
+.err:empty{display:none}
+.check{display:flex;gap:12px;align-items:flex-start;margin:22px 0 12px}
+.check input{flex:none;width:24px;height:24px}
+.more summary{min-height:44px;padding:8px 0;font-size:16px;font-weight:500}
+.link{padding:8px 0;border:0;background:none;color:#b32d2e;font:inherit;text-decoration:underline;cursor:pointer}
+button:disabled{opacity:.6;cursor:default}
+input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:1px}

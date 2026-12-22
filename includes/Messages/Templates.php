@@ -23,16 +23,16 @@ final class Templates {
 				'anchor' => 'booked',
 				'days'   => 0,
 				'time'   => '00:00',
-				'it'     => "Ciao {name},\ngrazie per aver prenotato {property}! Ti aspettiamo dal {arrival} al {departure}.\n\nIl check-in è dalle {checkin_time}, il check-out entro le {checkout_time}. Prima dell'arrivo ti scriverò tutto quello che serve.\n\nPer qualsiasi domanda rispondi pure qui.\nA presto!",
-				'en'     => "Hi {name},\nthank you for booking {property}! We look forward to welcoming you from {arrival} to {departure}.\n\nCheck-in is from {checkin_time}, check-out by {checkout_time}. I will send you everything you need before your arrival.\n\nIf you have any questions, just reply here.\nSee you soon!",
+				'it'     => "Ciao {name},\ngrazie per aver prenotato {property}! Ti aspettiamo dal {arrival} al {departure}.\n\nIl check-in è dalle {checkin_time}, il check-out entro le {checkout_time}. \n\nPer favore completa qui il check-in online: registra tutti gli ospiti e paga la tassa di soggiorno. Appena fatto riceverai la guida della casa.\n{checkin_link}\n\nPer qualsiasi domanda rispondi pure qui.\nA presto!",
+				'en'     => "Hi {name},\nthank you for booking {property}! We look forward to welcoming you from {arrival} to {departure}.\n\nCheck-in is from {checkin_time}, check-out by {checkout_time}. \n\nPlease complete your online check-in here: register all guests and pay the tourist tax. Once done, you will receive the house guide.\n{checkin_link}\n\nIf you have any questions, just reply here.\nSee you soon!",
 			),
 			'documents' => array(
-				'label'  => 'Richiesta documenti',
+				'label'  => 'Promemoria check-in',
 				'anchor' => 'arrival',
 				'days'   => -7,
 				'time'   => '10:00',
-				'it'     => "Ciao {name},\nmanca poco al tuo arrivo a {property}! La legge italiana chiede di registrare tutti gli ospiti.\n\nCompila qui i dati di ogni persona, bastano pochi minuti:\n{checkin_link}\n\nGrazie!",
-				'en'     => "Hi {name},\nyour stay at {property} is getting close! Italian law requires us to register every guest.\n\nPlease fill in the details of each person here, it only takes a few minutes:\n{checkin_link}\n\nThank you!",
+				'it'     => "Ciao {name},\nmanca poco al tuo arrivo a {property}! Manca ancora il check-in online: la legge italiana chiede di registrare tutti gli ospiti.\n\nCompila qui i dati di ogni persona e paga la tassa di soggiorno, bastano pochi minuti:\n{checkin_link}\n\nGrazie!",
+				'en'     => "Hi {name},\nyour stay at {property} is getting close! Your online check-in is still missing: Italian law requires us to register every guest.\n\nPlease fill in the details of each person and pay the tourist tax here, it only takes a few minutes:\n{checkin_link}\n\nThank you!",
 			),
 			'arrival'  => array(
 				'label'  => 'Istruzioni per l\'arrivo',
@@ -81,7 +81,7 @@ final class Templates {
 			'messages.directions_it'    => array( 'type' => 'textarea', 'default' => '', 'label' => 'Come arrivare (italiano)', 'help' => 'Va al posto di {directions}. Non scrivere qui codici di accesso: arriveranno con il check-in online.' ),
 			'messages.directions_en'    => array( 'type' => 'textarea', 'default' => '', 'label' => 'Come arrivare (inglese)' ),
 			'messages.guide_url'        => array( 'type' => 'url', 'default' => '', 'label' => 'Indirizzo di un\'altra guida', 'help' => 'Vuoto = la guida personale del plugin, che parte solo dopo lo sblocco. Compila solo se usi una guida esterna.' ),
-			'messages.checkin_url'      => array( 'type' => 'url', 'default' => '', 'label' => 'Indirizzo del check-in online', 'help' => 'Va al posto di {checkin_link}. Finché è vuoto la richiesta documenti non parte.' ),
+			'messages.checkin_url'      => array( 'type' => 'url', 'default' => '', 'label' => 'Indirizzo di un altro check-in', 'help' => 'Vuoto = il check-in del plugin. Compila solo se usi un servizio esterno.' ),
 			'messages.retention_months' => array( 'type' => 'int', 'default' => 24, 'min' => 1, 'max' => 120, 'label' => 'Conserva i messaggi per (mesi dopo la partenza)' ),
 		);
 		foreach ( self::defaults() as $k => $t ) {

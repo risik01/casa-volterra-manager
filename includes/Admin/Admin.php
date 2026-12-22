@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Admin {
 
-	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
+	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
 
 	public static function init(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
@@ -50,6 +50,9 @@ final class Admin {
 		add_submenu_page( 'cvm-calendar', 'Prenotazioni', 'Prenotazioni', Installer::CAP_MANAGE, 'cvm-bookings', array( Pages::class, 'bookings' ) );
 		if ( Modules::enabled( 'messages' ) ) {
 			add_submenu_page( 'cvm-calendar', 'Messaggi', 'Messaggi', Installer::CAP_MANAGE, 'cvm-messages', array( MessagesPage::class, 'render' ) );
+		}
+		if ( Modules::enabled( 'checkin' ) ) {
+			add_submenu_page( 'cvm-calendar', 'Check-in', 'Check-in', Installer::CAP_MANAGE, 'cvm-checkin', array( CheckinPage::class, 'render' ) );
 		}
 		if ( Modules::enabled( 'guide' ) ) {
 			add_submenu_page( 'cvm-calendar', 'Guida ospiti', 'Guida ospiti', Installer::CAP_MANAGE, 'cvm-guide', array( GuidePage::class, 'render' ) );
@@ -120,6 +123,9 @@ final class Admin {
 			}
 			if ( 'cvm-messages' === $page ) {
 				wp_enqueue_script( 'cvm-messages-admin', CVM_URL . 'assets/js/messages-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
+			}
+			if ( 'cvm-checkin' === $page ) {
+				wp_enqueue_script( 'cvm-checkin-admin', CVM_URL . 'assets/js/checkin-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
 			}
 			if ( 'cvm-guide' === $page && Modules::enabled( 'guide' ) ) {
 				wp_enqueue_editor();
@@ -455,6 +461,9 @@ final class Admin {
 		}
 		if ( Modules::enabled( 'guide' ) ) {
 			$out = array_merge( $out, \CVM\Guide\Module::health() );
+		}
+		if ( Modules::enabled( 'checkin' ) ) {
+			$out = array_merge( $out, \CVM\Checkin\Module::health() );
 		}
 		if ( Modules::enabled( 'pricing' ) ) {
 			$out = array_merge( $out, \CVM\Pricing\Module::health() );

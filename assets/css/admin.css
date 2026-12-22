@@ -505,3 +505,8 @@ fieldset .cvm-check { display: flex; margin: 0 0 6px; }
 .cvm-guide-extras small { display: block; padding-left: 26px; color: var(--cvm-muted); }
 .cvm-guide .cvm-table-scroll { overflow-x: auto; }
 @media (max-width: 782px) { .cvm-guide-bar { top: 46px; } }
+.cvm-ci { display: inline-block; margin: 2px 0; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 500; }
+.cvm-ci.is-ok { background: #e3f3e8; color: #17603a; }
+.cvm-ci.is-no { background: #fbeedd; color: #7a4a00; }
+.cvm-checkin .cvm-table-scroll { overflow-x: auto; }
+.cvm-wrap fieldset .cvm-check { display: block; margin: 0 0 8px; }
