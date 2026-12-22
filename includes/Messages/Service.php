@@ -215,6 +215,24 @@ final class Service {
 		return array( 'ok' => true, 'error' => '' );
 	}
 
+	/**
+	 * Manda subito un modello, nella lingua dell'ospite. Lo decide chi gestisce: non dipende dall'interruttore generale.
+	 *
+	 * @param array<string,mixed> $b
+	 * @return array{ok:bool,error:string}
+	 */
+	public static function send_template( string $key, array $b, string $lang ): array {
+		if ( null === self::route( $b ) ) {
+			return array( 'ok' => false, 'error' => 'manca il portale o un indirizzo email' );
+		}
+		$r = Templates::render( $key, $b, 'it' === $lang ? 'it' : 'en' );
+		if ( $r['missing'] ) {
+			return array( 'ok' => false, 'error' => 'nel modello manca il valore di ' . implode( ', ', $r['missing'] ) );
+		}
+		$id = Messages::insert( array( 'booking_id' => (int) $b['id'], 'dedupe' => "now:{$key}:" . Util::uuid4(), 'via' => (string) self::route( $b ), 'template' => $key, 'body' => $r['body'], 'status' => 'draft', 'is_read' => 1 ) );
+		return $id ? self::send( $id ) : array( 'ok' => false, 'error' => 'messaggio non salvato' );
+	}
+
 	/* ---------- Automatismi ---------- */
 
 	private static function ts( string $date, string $time ): int {
@@ -228,6 +246,9 @@ final class Service {
 	 */
 	public static function due_at( string $key, array $b ): ?int {
 		$t      = Templates::defaults()[ $key ];
+		if ( 'accepted' === $t['anchor'] ) {
+			return null; // Parte quando accetti i documenti, non a orario.
+		}
 		$booked = ! empty( $b['booked_at'] ) ? Util::mysql_to_ts( (string) $b['booked_at'] ) : 0;
 		if ( 'booked' === $t['anchor'] ) {
 			return $booked > 0 ? $booked : null;

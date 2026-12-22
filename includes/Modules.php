@@ -46,7 +46,7 @@ final class Modules {
 			),
 			'checkin'       => array(
 				'name'        => 'Check-in online e tassa di soggiorno',
-				'description' => 'L\'ospite registra le persone e paga la tassa con Stripe: la guida si apre da sola. Foto del documento e codice della cassetta quando vedi l\'ospite alla porta.',
+				'description' => 'L\'ospite registra le persone e paga la tassa con Stripe: la guida si apre da sola. Tu accetti le foto del documento e l\'ospite riceve da solo tutte le informazioni.',
 				'default'     => true,
 			),
 			'compliance'    => array(

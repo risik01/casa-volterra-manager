@@ -21,7 +21,6 @@ final class Module {
 		add_action( 'cvm_stripe_session', array( Service::class, 'on_stripe' ), 10, 2 );
 		add_filter( 'cvm_checkin_link', array( self::class, 'link' ), 10, 2 );
 		add_filter( 'cvm_guide_unlocked', static fn( bool $on, array $b ): bool => $on || ( ! empty( $b['id'] ) && Service::state( $b )['ready'] ), 10, 2 );
-		add_filter( 'cvm_guide_code', array( self::class, 'code' ), 10, 2 );
 	}
 
 	/** @param array<string,mixed> $b */
@@ -30,14 +29,6 @@ final class Module {
 			return $url;
 		}
 		return Service::state( $b )['complete'] ? '' : Service::url( $b );
-	}
-
-	/** Il codice della cassetta aspetta il riconoscimento, a meno che la guida non sia stata sbloccata a mano. @param array<string,mixed> $b */
-	public static function code( bool $ok, array $b ): bool {
-		if ( ! $ok || ! empty( $b['guide_unlocked'] ) || empty( $b['id'] ) || ! Settings::get( 'checkin.require_id', true ) ) {
-			return $ok;
-		}
-		return Service::state( $b )['identified'];
 	}
 
 	/** @param array<string,mixed> $b */
@@ -65,7 +56,7 @@ final class Module {
 	public static function schema(): array {
 		$s = array(
 			'checkin.guide_needs_tax' => array( 'type' => 'bool', 'default' => true, 'label' => 'Apri la guida solo a tassa pagata', 'help' => 'Spento: bastano i dati degli ospiti, e la tassa si può pagare più tardi.' ),
-			'checkin.require_id'     => array( 'type' => 'bool', 'default' => true, 'label' => 'Mostra il codice solo quando ho visto l\'ospite alla porta', 'help' => 'L\'ospite preme "Sono alla porta", tu guardi la telecamera e confermi: il codice compare sul suo telefono. Spento: il codice compare da solo, dopo i tre passi, a ridosso dell\'arrivo.' ),
+			'checkin.require_id'     => array( 'type' => 'bool', 'default' => true, 'label' => 'Accetto io i documenti prima di mandare le informazioni', 'help' => 'Quando accetti, l\'ospite riceve da solo la guida con tutte le informazioni. Spento: le riceve appena finisce il check-in.' ),
 			'checkin.doc_mode'       => array( 'type' => 'select', 'default' => 'photo', 'options' => array( 'photo' => 'Foto fronte e retro, le controllo io', 'stripe' => 'Stripe Identity: verifica che sia autentico (a pagamento)', 'off' => 'Nessuna foto' ), 'label' => 'Documento dell\'ospite', 'help' => 'Stripe Identity va prima attivato sul tuo account Stripe. Le foto si cancellano appena c\'è la ricevuta della Polizia, o 7 giorni dopo la partenza.' ),
 			'checkin.retention_days' => array( 'type' => 'int', 'default' => 0, 'min' => 0, 'max' => 3650, 'label' => 'Cancella i dati delle persone dopo (giorni dalla partenza)', 'help' => '0 = mai: i dati restano, cifrati nell\'archivio protetto. Con un numero, dopo quei giorni resta solo il riepilogo della tassa.' ),
 			'checkin.tax_enabled'    => array( 'type' => 'bool', 'default' => true, 'label' => 'Chiedi la tassa di soggiorno' ),
@@ -94,14 +85,14 @@ final class Module {
 			}
 			$s = Service::state( $b );
 			$soon += $s['complete'] ? 0 : 1;
-			$id   += $s['submitted'] && ! $s['identified'] && Settings::get( 'checkin.require_id', true ) ? 1 : 0;
+			$id   += $s['review'] && ! $s['identified'] && Settings::get( 'checkin.require_id', true ) ? 1 : 0;
 		}
 		$url = admin_url( 'admin.php?page=cvm-checkin' );
 		if ( $soon ) {
 			$out[] = array( 'type' => 'warning', 'text' => sprintf( 'Check-in: %d arrivi vicini senza dati completi o tassa pagata.', $soon ), 'link' => $url );
 		}
 		if ( $id ) {
-			$out[] = array( 'type' => 'warning', 'text' => sprintf( 'Check-in: %d ospiti da riconoscere alla porta.', $id ), 'link' => $url );
+			$out[] = array( 'type' => 'warning', 'text' => sprintf( 'Check-in: %d ospiti aspettano che tu accetti i documenti.', $id ), 'link' => $url );
 		}
 		if ( Settings::get( 'checkin.tax_enabled', true ) && ! Stripe::is_configured() ) {
 			$out[] = array( 'type' => 'info', 'text' => 'Check-in: senza la chiave Stripe la tassa di soggiorno si può solo segnare a mano.', 'link' => admin_url( 'admin.php?page=cvm-direct&tab=pagamento' ) );

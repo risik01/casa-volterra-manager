@@ -1,0 +1,10 @@
+.cvm-otp { display: inline-flex; gap: 8px; margin: 8px 0 14px; }
+.cvm-otp input, .login .cvm-otp input[type=text] { width: 44px; height: 54px; min-height: 0; margin: 0; padding: 0; text-align: center; font-size: 26px; font-weight: 600; line-height: 1; border: 1px solid #8c8f94; border-radius: 8px; }
+.cvm-otp input:nth-child(3) { margin-right: 10px !important; }
+.cvm-otp input:focus { border-color: #2271b1; box-shadow: 0 0 0 1px #2271b1; }
+.cvm-otp-other { display: block; margin: 10px 0 0; }
+@media (max-width: 420px) { .cvm-otp { gap: 5px; } .cvm-otp input, .login .cvm-otp input[type=text] { width: 40px; } }
+.login .cvm-otp { display: flex; margin-bottom: 20px; justify-content: space-between; gap: 5px; }
+.login .cvm-otp input[type=text] { width: 38px; }
+.login .cvm-otp input:nth-child(3) { margin-right: 6px !important; }
+.login .cvm-otp-other { clear: both; padding-top: 14px; }

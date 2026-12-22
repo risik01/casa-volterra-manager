@@ -75,17 +75,21 @@ final class Service {
 		return ( $now ?? time() ) > self::ts( (string) $b['departure'], 'property.checkout_time', '10:00' ) + (int) Store::get()['settings']['after_days'] * DAY_IN_SECONDS;
 	}
 
+	/** Da quando si vede il codice. @param array<string,mixed> $b */
+	public static function code_from( array $b ): int {
+		return self::ts( (string) $b['arrival'], 'property.checkin_time', '15:00' ) - (int) Store::get()['settings']['code_hours'] * HOUR_IN_SECONDS;
+	}
+
 	/** Guida sbloccata e soggiorno vicino. @param array<string,mixed> $b */
 	public static function code_window( array $b, ?int $now = null ): bool {
 		$now  = $now ?? time();
-		$from = self::ts( (string) $b['arrival'], 'property.checkin_time', '15:00' ) - (int) Store::get()['settings']['code_hours'] * HOUR_IN_SECONDS;
-		return 'confirmed' === $b['status'] && self::unlocked( $b ) && $now >= $from && 'after' !== self::phase( $b, $now );
+		return 'confirmed' === $b['status'] && self::unlocked( $b ) && $now >= self::code_from( $b ) && 'after' !== self::phase( $b, $now );
 	}
 
 	/** Il codice della cassetta si vede solo a guida sbloccata e a ridosso del soggiorno. @param array<string,mixed> $b */
 	public static function code_visible( array $b, ?int $now = null ): bool {
 		$now  = $now ?? time();
-		return self::code_window( $b, $now ) && apply_filters( 'cvm_guide_code', true, $b );
+		return self::code_window( $b, $now );
 	}
 
 	/**
@@ -132,7 +136,7 @@ final class Service {
 		$vars['wifi_name']     = (string) Store::get()['settings']['wifi_name'];
 		$vars['wifi_password'] = Secrets::get( 'wifi_password' );
 		$secret                = Secrets::get( 'lockbox_code' );
-		$vars['lockbox_code']  = $code && '' !== $secret ? $secret : Texts::get( ! empty( $b['id'] ) && ! apply_filters( 'cvm_guide_code', true, $b ) ? 'code_id' : 'code_later', $lang );
+		$vars['lockbox_code']  = $code && '' !== $secret ? $secret : Texts::get( 'code_later', $lang );
 		return (string) preg_replace_callback(
 			'/\{([a-z_]+)\}/',
 			static fn( array $m ): string => isset( $vars[ $m[1] ] ) ? esc_html( $vars[ $m[1] ] ) : '',

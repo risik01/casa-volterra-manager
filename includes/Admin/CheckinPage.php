@@ -31,7 +31,7 @@ final class CheckinPage {
 		$tab  = isset( self::TABS[ $tab ] ) ? $tab : 'arrivi';
 		$open = isset( $_GET['booking'] ) ? Bookings::find( (int) $_GET['booking'] ) : null;
 		// phpcs:enable
-		echo '<div class="wrap cvm-wrap cvm-checkin"><div class="cvm-head"><h1 class="cvm-title">Check-in</h1><span class="cvm-subtitle">Dati degli ospiti, tassa di soggiorno, riconoscimento</span></div><hr class="wp-header-end">';
+		echo '<div class="wrap cvm-wrap cvm-checkin"><div class="cvm-head"><h1 class="cvm-title">Check-in</h1><span class="cvm-subtitle">Dati degli ospiti, tassa di soggiorno, documenti</span></div><hr class="wp-header-end">';
 		Admin::sim_banner();
 		echo '<nav class="nav-tab-wrapper cvm-navtabs">';
 		foreach ( self::TABS as $k => $l ) {
@@ -41,7 +41,7 @@ final class CheckinPage {
 		if ( 'opzioni' === $tab ) {
 			$p = array_keys( Module::schema() );
 			Form::open( 'checkin', $p, 'cvm-checkin&tab=opzioni' );
-			echo '<section class="cvm-card cvm-section"><h2>Guida e riconoscimento</h2>';
+			echo '<section class="cvm-card cvm-section"><h2>Documenti e guida</h2>';
 			Form::table( array_slice( $p, 0, 4 ) );
 			echo '</section><section class="cvm-card cvm-section"><h2>Tassa di soggiorno</h2><p class="description">Valori del Comune di Volterra per le locazioni brevi, in vigore dal 1° marzo 2025. Se cambiano, aggiornali qui.</p>';
 			Form::table( array_slice( $p, 4 ) );
@@ -74,7 +74,13 @@ final class CheckinPage {
 		if ( $s['submitted'] && 'off' !== Documents::mode() ) {
 			$h .= ' ' . self::pill( $s['docs'], 'Documento', 'Documento mancante' );
 		}
-		return Settings::get( 'checkin.require_id', true ) ? $h . ' ' . self::pill( $s['identified'], 'Riconosciuto', 'Da riconoscere' ) : $h;
+		return Settings::get( 'checkin.require_id', true ) ? $h . ' ' . self::pill( $s['identified'], 'Accettato', $s['review'] ? 'Da accettare' : 'Non ancora accettato' ) : $h;
+	}
+
+	/** @param array<string,mixed> $b */
+	private static function waiting( array $b ): bool {
+		$s = Service::state( $b );
+		return $s['review'] && ! $s['identified'] && Settings::get( 'checkin.require_id', true );
 	}
 
 	private static function arrivals(): void {
@@ -90,7 +96,7 @@ final class CheckinPage {
 		}
 		echo '<section class="cvm-card cvm-section"><div class="cvm-table-scroll"><table class="widefat striped"><thead><tr><th>Ospite</th><th>Soggiorno</th><th>Stato</th><th>Azioni</th></tr></thead><tbody>';
 		foreach ( array_slice( $rows, 0, 40 ) as $b ) {
-			echo '<tr><td><a href="' . esc_url( self::url( array( 'booking' => (int) $b['id'] ) ) ) . '"><strong>' . esc_html( self::name( $b ) ) . '</strong></a><br>' . esc_html( Channels::label( (string) $b['channel'] ) ) . '</td><td>' . esc_html( Util::format_date_it( (string) $b['arrival'], false ) . ' → ' . Util::format_date_it( (string) $b['departure'], false ) ) . '</td><td>' . self::pills( Service::state( $b ) ) . '</td><td><a class="button" href="' . esc_url( self::url( array( 'booking' => (int) $b['id'] ) ) ) . '">Apri</a> <button type="button" class="button" data-ci-copy="' . esc_url( Service::url( $b ) ) . '">Copia link</button></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo '<tr><td><a href="' . esc_url( self::url( array( 'booking' => (int) $b['id'] ) ) ) . '"><strong>' . esc_html( self::name( $b ) ) . '</strong></a><br>' . esc_html( Channels::label( (string) $b['channel'] ) ) . '</td><td>' . esc_html( Util::format_date_it( (string) $b['arrival'], false ) . ' → ' . Util::format_date_it( (string) $b['departure'], false ) ) . '</td><td>' . self::pills( Service::state( $b ) ) . '</td><td><a class="button' . ( self::waiting( $b ) ? ' button-primary' : '' ) . '" href="' . esc_url( self::url( array( 'booking' => (int) $b['id'] ) ) ) . '">' . ( self::waiting( $b ) ? 'Guarda e accetta' : 'Apri' ) . '</a> <button type="button" class="button" data-ci-copy="' . esc_url( Service::url( $b ) ) . '">Copia link</button></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		echo '</tbody></table></div></section>';
 	}
@@ -103,7 +109,10 @@ final class CheckinPage {
 		$h = '<button type="button" class="button" data-ci-copy="' . esc_url( Service::url( $b ) ) . '">Copia link del check-in</button> ';
 		if ( $s['submitted'] ) {
 			if ( Settings::get( 'checkin.require_id', true ) ) {
-				$h .= $s['identified'] ? $btn( 'unidentify', 'Annulla riconoscimento' ) : $btn( 'identify', 'L\'ho visto alla porta: mostra il codice', true, 'Lo stai vedendo adesso, dalla telecamera o di persona, e il volto corrisponde al documento?' );
+				$h .= $s['identified'] ? $btn( 'unidentify', 'Annulla accettazione', false, 'La guida si chiude di nuovo. Continuare?' ) : '';
+			}
+			if ( $s['ready'] ) {
+				$h .= $btn( 'info', $s['row']['info_at'] ? 'Rimanda le informazioni' : 'Manda le informazioni', ! $s['row']['info_at'] ) . '<button type="button" class="button" data-ci-copy="' . esc_url( \CVM\Guide\Service::url( $b ) ) . '">Copia link della guida</button> ';
 			}
 			if ( $s['left'] >= 0.01 ) {
 				$h .= $btn( 'cash', 'Tassa ricevuta a mano', false, 'Hai già incassato ' . Util::money( $s['left'] ) . '?' );
@@ -111,8 +120,8 @@ final class CheckinPage {
 			$h .= $btn( 'reopen', 'Riapri il modulo', false, 'L\'ospite compilerà di nuovo il modulo. I dati di prima restano salvati finché non invia quelli corretti. Continuare?' );
 		}
 		echo $h . '<span class="cvm-result" aria-live="polite"></span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		if ( ! $s['identified'] && (string) $s['row']['door_at'] > Util::ts_to_mysql( time() - 30 * MINUTE_IN_SECONDS ) ) {
-			echo '<div class="notice notice-warning inline"><p><strong>🚪 È alla porta</strong> dalle ' . esc_html( substr( (string) $s['row']['door_at'], 11, 5 ) ) . '. Guarda la telecamera e conferma.</p></div>';
+		if ( $s['row']['info_at'] ) {
+			echo '<p>✓ Informazioni inviate all\'ospite il ' . esc_html( Admin::format_dt( (string) $s['row']['info_at'] ) ) . '</p>';
 		}
 		if ( $s['paid'] - $s['due'] >= 0.01 ) {
 			echo '<div class="notice notice-warning inline"><p>Ha pagato ' . esc_html( Util::money( $s['paid'] - $s['due'] ) ) . ' in più del dovuto: valuta un rimborso.</p></div>';
@@ -128,8 +137,8 @@ final class CheckinPage {
 			echo '<section class="cvm-card cvm-section"><p>I dati delle persone sono stati cancellati, come da impostazioni. Resta il riepilogo nel registro della tassa.</p></section>';
 			return;
 		}
-		Vault::card();
 		if ( ! Vault::open() ) {
+			Vault::card();
 			return;
 		}
 		$place = static fn( array $x, string $p ): string => 'IT' === $x[ $p . '_country' ] ? $x[ $p . '_town' ] . ' (' . $x[ $p . '_prov' ] . ')' : $x[ $p . '_country' ];
@@ -140,6 +149,7 @@ final class CheckinPage {
 			echo '<tr><td><strong>' . esc_html( $x['last'] . ' ' . $x['first'] ) . '</strong><br>' . esc_html( self::ROLES[ $x['role'] ] . ' · ' . $x['sex'] ) . '</td><td>' . esc_html( Util::format_date_it( $x['birth'], false ) . ' · ' . $place( $x, 'birth' ) ) . '</td><td>' . esc_html( $x['citizenship'] ) . '</td><td>' . ( isset( $x['doc'] ) ? esc_html( self::DOCS[ $x['doc'] ] . ' ' . $x['num'] . ' · ' . $place( $x, 'doc' ) ) : '—' ) . '</td><td>' . esc_html( Tax::label( $child ? 'child' : $x['exempt'] ) ) . ( ! $child && '' !== $x['exempt'] ? '<br><strong>Da verificare</strong>' : '' ) . '</td></tr>';
 		}
 		echo '</tbody></table></div></section>';
+		Vault::card();
 	}
 
 	/** @param array<string,mixed> $s */
@@ -148,7 +158,7 @@ final class CheckinPage {
 			return;
 		}
 		$i    = Documents::info( $s['row'] );
-		$say  = array( '' => 'L\'ospite non lo ha ancora inviato.', 'redo' => 'Hai chiesto all\'ospite di rifare le foto.', 'check' => 'Stripe sta aspettando o controllando il documento.', 'done' => 'stripe' === $i['mode'] ? 'Stripe ha verificato che il documento è autentico.' : ( 'manuale' === $i['mode'] ? 'Accettato a mano.' : 'Foto ricevute: guardale prima di dare il codice.' ) );
+		$say  = array( '' => 'L\'ospite non lo ha ancora inviato.', 'redo' => 'Hai chiesto all\'ospite di rifare le foto.', 'check' => 'Stripe sta aspettando o controllando il documento.', 'done' => 'stripe' === $i['mode'] ? 'Stripe ha verificato che il documento è autentico.' : ( 'manuale' === $i['mode'] ? 'Ricevuto fuori dal sito.' : 'Foto ricevute.' ) );
 		$warn = array( 'grey' => 'Le foto sono quasi senza colore: potrebbe essere una fotocopia.', 'name' => 'Il nome letto da Stripe è diverso da quello scritto dall\'ospite.' );
 		echo '<section class="cvm-card cvm-section" data-ci-booking="' . $id . '"><h2>Documento</h2><p>' . esc_html( $say[ $i['status'] ] ?? '' ) . '</p>';
 		foreach ( $i['flags'] as $f ) {
@@ -164,7 +174,7 @@ final class CheckinPage {
 		if ( ! empty( $i['gone'] ) ) {
 			echo '<p class="description">Immagini cancellate: la registrazione è conclusa.</p>';
 		}
-		echo '<p>' . ( 'done' === $i['status'] ? '<button type="button" class="button" data-ci-do="doc-redo" data-ask="Le foto di adesso vengono cancellate e l\'ospite dovrà rifarle. Continuare?">Non va bene: falle rifare</button>' : '<button type="button" class="button" data-ci-do="doc-ok" data-ask="Accettare il documento senza foto o verifica?">Accetta a mano</button>' ) . '</p><p class="cvm-result" aria-live="polite"></p></section>';
+		echo '<p>' . ( 'done' === $i['status'] && ! $s['identified'] && Settings::get( 'checkin.require_id', true ) ? '<button type="button" class="button button-primary button-hero" data-ci-do="identify">Accetta e manda tutte le informazioni</button> ' : '' ) . ( 'done' === $i['status'] ? '<button type="button" class="button" data-ci-do="doc-redo" data-ask="Le foto di adesso vengono cancellate e l\'ospite dovrà rifarle. Continuare?">Non va bene: falle rifare</button>' : '<button type="button" class="button" data-ci-do="doc-ok" data-ask="Segnare il documento come ricevuto senza foto?">Ce l\'ho già: segna come ricevuto</button>' ) . '</p><p class="cvm-result" aria-live="polite"></p></section>';
 	}
 
 	private static function register(): void {

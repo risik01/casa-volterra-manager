@@ -18,7 +18,7 @@ final class Store {
 	public static function get( int $booking_id ): array {
 		global $wpdb;
 		$r = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE booking_id = %d', $booking_id ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		return $r ?: array( 'booking_id' => $booking_id, 'status' => '', 'guests' => '', 'summary' => '', 'tax_due' => 0, 'tax_paid' => 0, 'tax_method' => '', 'stripe_session' => '', 'stripe_mode' => '', 'stripe_intent' => '', 'identified_at' => null, 'police_status' => '', 'police_at' => null, 'police_note' => '', 'police_fix' => '', 'docs' => '', 'door_at' => null, 'submitted_at' => null, 'paid_at' => null );
+		return $r ?: array( 'booking_id' => $booking_id, 'status' => '', 'guests' => '', 'summary' => '', 'tax_due' => 0, 'tax_paid' => 0, 'tax_method' => '', 'stripe_session' => '', 'stripe_mode' => '', 'stripe_intent' => '', 'identified_at' => null, 'police_status' => '', 'police_at' => null, 'police_note' => '', 'police_fix' => '', 'docs' => '', 'notified_at' => null, 'info_at' => null, 'submitted_at' => null, 'paid_at' => null );
 	}
 
 	/** @param array<string,mixed> $f */

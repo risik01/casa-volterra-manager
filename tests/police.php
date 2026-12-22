@@ -155,7 +155,7 @@ check( ! $l['problems'] && 168 === strlen( $a ) && 168 === strlen( $l['lines'][1
 check( '17' === substr( $a, 0, 2 ) && wp_date( 'd/m/Y' ) === substr( $a, 2, 10 ) && '04' === substr( $a, 12, 2 ) && "D'AVILA" === trim( substr( $a, 14, 50 ) ) && 'JOSE MARIA' === trim( substr( $a, 64, 30 ) ) && '1' === $a[94] && '03/02/1980' === substr( $a, 95, 10 ) && '409050026PI100000100100000100IDENTCA12345ZZ' === substr( $a, 105, 43 ) && '409050039' === substr( $a, 159, 9 ), 'ogni campo al suo posto', $a );
 $a = $l['lines'][1];
 check( '19' === substr( $a, 0, 2 ) && 'MULLER' === trim( substr( $a, 14, 50 ) ) && str_repeat( ' ', 11 ) . '100000216100000216' . str_repeat( ' ', 34 ) === substr( $a, 105 ), 'nato all\'estero e familiare senza documento', $a );
-check( str_contains( rest( 'police', array( 'do' => 'send', 'booking' => $b['id'] ) )->get_data()['message'], 'identità' ) && ! in_array( 'Send', $GLOBALS['log'], true ), 'senza riconoscimento non si invia' );
+check( str_contains( rest( 'police', array( 'do' => 'send', 'booking' => $b['id'] ) )->get_data()['message'], 'accetta' ) && ! in_array( 'Send', $GLOBALS['log'], true ), 'senza riconoscimento non si invia' );
 Store::put( (int) $b['id'], array( 'identified_at' => Util::now_mysql() ) );
 $r = rest( 'police', array( 'do' => 'send', 'booking' => $b['id'] ) );
 check( 200 === $r->get_status() && 'sent' === $st( $b ) && $GLOBALS['last']['Test'] === $GLOBALS['last']['Send'], 'prima controllate, poi inviate', $r->get_data() );

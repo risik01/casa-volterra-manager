@@ -108,6 +108,7 @@ final class Documents {
 		}
 		self::put( (int) $b['id'], array( 'status' => 'done', 'mode' => 'photo', 'flags' => array_values( array_unique( $flags ) ) ) );
 		Log::info( 'checkin', 'Foto del documento ricevute', array( 'booking_id' => (int) $b['id'] ) );
+		Service::advance( $b );
 	}
 
 	public static function image( int $booking_id, string $side ): string {
@@ -170,6 +171,10 @@ final class Documents {
 			$same = array_intersect( explode( ' ', $n( $g['last'] ?? '' ) ), explode( ' ', $n( $o['last_name'] ?? '' ) ) ) && array_intersect( explode( ' ', $n( $g['first'] ?? '' ) ), explode( ' ', $n( $o['first_name'] ?? '' ) ) );
 			self::put( (int) $row['booking_id'], array( 'status' => 'done', 'flags' => $same ? array() : array( 'name' ), 'error' => '' ) + $i );
 			Log::info( 'checkin', 'Documento verificato da Stripe', array( 'booking_id' => (int) $row['booking_id'], 'nome_uguale' => (bool) $same ) );
+			$b = Bookings::find( (int) $row['booking_id'] );
+			if ( $b ) {
+				Service::advance( $b );
+			}
 		} elseif ( 'canceled' === $st ) {
 			self::put( (int) $row['booking_id'], array( 'status' => '', 'mode' => 'stripe' ) );
 		} else {

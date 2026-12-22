@@ -7,6 +7,7 @@ use CVM\Guide\Store as GuideStore;
 use CVM\Installer;
 use CVM\Log;
 use CVM\Repo\Bookings;
+use CVM\Settings;
 use CVM\Util;
 
 defined( 'ABSPATH' ) || exit;
@@ -14,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 final class Rest {
 
 	public static function register(): void {
-		foreach ( array( 'submit', 'pay', 'document', 'identity', 'door' ) as $cb ) {
+		foreach ( array( 'submit', 'pay', 'document', 'identity' ) as $cb ) {
 			register_rest_route( 'cvm/v1', '/checkin/' . $cb, array( 'methods' => 'POST', 'callback' => array( self::class, $cb ), 'permission_callback' => '__return_true' ) );
 		}
 		register_rest_route( 'cvm/v1', '/admin/checkin', array( 'methods' => 'POST', 'callback' => array( self::class, 'admin' ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) ) );
@@ -118,28 +119,6 @@ final class Rest {
 		}
 	}
 
-	/** L'ospite è davanti alla telecamera. */
-	public static function door( \WP_REST_Request $req ): \WP_REST_Response {
-		$b = self::booking( $req );
-		if ( $b instanceof \WP_REST_Response ) {
-			return $b;
-		}
-		$s = Service::state( $b );
-		if ( ! $s['ready'] || $s['identified'] || ! ( Guide::code_window( $b ) || \CVM\Police\Service::is_test( $b ) ) ) {
-			return self::fail( 'already', 409 );
-		}
-		$id = (int) $b['id'];
-		if ( (string) $s['row']['door_at'] < Util::ts_to_mysql( time() - 2 * MINUTE_IN_SECONDS ) ) {
-			Store::put( $id, array( 'door_at' => Util::now_mysql() ) );
-			Log::info( 'checkin', 'L\'ospite è alla porta', array( 'booking_id' => $id ) );
-			\CVM\Direct\Mailer::notice( '🚪 ' . trim( $b['first_name'] . ' ' . $b['last_name'] ) . ' è alla porta', array( 'Guarda la telecamera, confronta il volto con il documento e conferma: il codice comparirà sul suo telefono.', '', admin_url( 'admin.php?page=cvm-checkin&booking=' . $id ) ) );
-			if ( \CVM\Modules::enabled( 'homeassistant' ) ) {
-				\CVM\HomeAssistant::notify( 'guest_at_door', $b );
-			}
-		}
-		return new \WP_REST_Response( array( 'ok' => true, 'url' => '' ) );
-	}
-
 	/** @return \WP_REST_Response|\WP_Error */
 	public static function admin( \WP_REST_Request $req ) {
 		$do = (string) $req->get_param( 'do' );
@@ -162,22 +141,31 @@ final class Rest {
 		}
 		switch ( $do ) {
 			case 'identify':
+				if ( ! $s['docs'] ) {
+					return new \WP_Error( 'cvm_error', 'L\'ospite non ha ancora mandato il documento.', array( 'status' => 409 ) );
+				}
 				Store::put( $id, array( 'identified_at' => Util::now_mysql() ) );
-				$msg = 'Identità verificata.';
+				$msg = trim( 'Documenti accettati. ' . ( $s['left'] >= 0.01 && Settings::get( 'checkin.guide_needs_tax', true ) ? 'Le informazioni partono appena paga la tassa.' : Service::advance( $b ) ) );
+				break;
+			case 'info':
+				if ( ! $s['ready'] ) {
+					return new \WP_Error( 'cvm_error', 'Mancano ancora dei passi.', array( 'status' => 409 ) );
+				}
+				$msg = Service::send_info( $b );
 				break;
 			case 'doc-redo':
 				Documents::drop( $id );
 				Documents::put( $id, array( 'status' => 'redo', 'mode' => Documents::mode() ) );
-				Store::put( $id, array( 'identified_at' => null ) );
+				Store::put( $id, array( 'identified_at' => null, 'notified_at' => null, 'info_at' => null ) );
 				$msg = 'Foto rifiutate: sulla sua pagina l\'ospite trova la richiesta di rifarle.';
 				break;
 			case 'doc-ok':
 				Documents::put( $id, array( 'status' => 'done', 'mode' => 'manuale' ) );
-				$msg = 'Documento accettato a mano.';
+				$msg = 'Documento segnato come ricevuto.';
 				break;
 			case 'unidentify':
 				Store::put( $id, array( 'identified_at' => null ) );
-				$msg = 'Riconoscimento annullato.';
+				$msg = 'Accettazione annullata: la guida è di nuovo chiusa.';
 				break;
 			case 'cash':
 				if ( $s['left'] < 0.01 ) {
@@ -199,10 +187,10 @@ final class Rest {
 					}
 				}
 				Store::put( $id, array( 'tax_paid' => $s['paid'] + $s['left'], 'tax_method' => 'manuale', 'stripe_session' => '', 'paid_at' => Util::now_mysql() ) );
-				$msg = 'Tassa segnata come pagata.';
+				$msg = trim( 'Tassa segnata come pagata. ' . Service::advance( $b ) );
 				break;
 			case 'reopen':
-				Store::put( $id, array( 'status' => 'open', 'identified_at' => null ) );
+				Store::put( $id, array( 'status' => 'open', 'identified_at' => null, 'notified_at' => null, 'info_at' => null ) );
 				$msg = 'Check-in riaperto: l\'ospite può compilarlo di nuovo.';
 				break;
 			default:

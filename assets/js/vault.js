@@ -24,8 +24,9 @@
 			qr.addData(d.uri); qr.make(); pic.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 10, scalable: true });
 			inp.type = 'text'; inp.inputMode = 'numeric'; inp.maxLength = 7; inp.required = true; inp.id = 'cvm-vault-new'; inp.autocomplete = 'one-time-code'; lab.htmlFor = inp.id;
 			form.append(lab, inp, document.createTextNode(' '), go);
-			form.addEventListener('submit', function (e) { e.preventDefault(); go.disabled = true; post({ 'do': 'confirm', code: inp.value }).then(function (r) { codes(r.recovery); }).catch(function (x) { go.disabled = false; fail(x); }); });
+			form.addEventListener('submit', function (e) { e.preventDefault(); go.disabled = true; post({ 'do': 'confirm', code: inp.value }).then(function (r) { codes(r.recovery); }).catch(function (x) { go.disabled = false; inp.cvmReset(); fail(x); }); });
 			var key = el('p', 'Se non puoi inquadrarlo, inserisci questa chiave a mano: '); key.append(el('code', d.secret));
+			setTimeout(function () { window.cvmOtp(inp); }, 0);
 			box.replaceChildren(el('p', '1. Apri un\'app authenticator (Google, Microsoft, 2FAS, Aegis…).'), el('p', '2. Aggiungi un account e inquadra il codice.'), pic, key, form);
 		}).catch(fail);
 	}
@@ -47,5 +48,5 @@
 		if (b.dataset.vault === 'recovery' && window.confirm('I codici di recupero di prima smettono di valere. Continuare?')) { post({ 'do': 'recovery' }).then(function (r) { codes(r.recovery); }).catch(fail); }
 	});
 	var f = root.querySelector('form');
-	if (f) { f.addEventListener('submit', function (e) { e.preventDefault(); post({ 'do': 'unlock', code: f.querySelector('input').value }).then(function () { location.reload(); }).catch(function (x) { f.querySelector('input').value = ''; fail(x); }); }); }
+	if (f) { f.addEventListener('submit', function (e) { e.preventDefault(); post({ 'do': 'unlock', code: f.querySelector('input').value }).then(function () { location.reload(); }).catch(function (x) { f.querySelector('input').cvmReset(); fail(x); }); }); }
 }());

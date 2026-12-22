@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 — accetti una volta, parte tutto da solo
+
+- L'ospite completa dati, tassa e foto del documento, poi aspetta. Tu guardi le foto e premi **Accetta e manda tutte le informazioni**: la guida si apre e il messaggio parte da solo, dal portale o per email. Tolto il pulsante "Sono alla porta".
+- Il testo del messaggio si modifica in *Messaggi → Messaggi automatici*, "Tutte le informazioni".
+- Un solo avviso per te, quando l'ospite ha finito (email ed evento `checkin_ready` in Home Assistant). Se vuoi, l'accettazione si può spegnere.
+- Codice dell'authenticator in sei caselle: si incolla e si invia da solo alla sesta cifra.
+
 ## 0.8.0 — documento, arrivo alla porta, accesso con codice
 
 - **Niente videochiamate.** Il terzo passo del check-in è la foto del documento, fronte e retro (una sola pagina per il passaporto). Il telefono rifiuta foto mosse, scure, piccole o con riflessi; se sono senza colore, la scheda segnala una possibile fotocopia.

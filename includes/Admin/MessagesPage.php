@@ -137,14 +137,14 @@ final class MessagesPage {
 		echo '<section class="cvm-card cvm-section"><h2>Generale</h2>';
 		Form::table( $gen );
 		echo '</section>';
-		$when = array( 'booked' => 'Appena arriva la prenotazione', 'arrival' => 'Rispetto all\'arrivo', 'departure' => 'Rispetto alla partenza' );
+		$when = array( 'booked' => 'Appena arriva la prenotazione', 'arrival' => 'Rispetto all\'arrivo', 'departure' => 'Rispetto alla partenza', 'accepted' => 'Appena accetti i documenti' );
 		foreach ( Templates::defaults() as $k => $t ) {
 			$p = array_values( array_filter( $paths, static fn( $x ) => str_starts_with( $x, "messages.{$k}_" ) ) );
 			echo '<details class="cvm-card cvm-section cvm-msg-tpl"><summary><strong>' . esc_html( $t['label'] ) . '</strong> <span class="cvm-muted">' . esc_html( $when[ $t['anchor'] ] ) . '</span></summary>';
 			Form::table( $p );
 			echo '</details>';
 		}
-		echo '<p class="description">Segnaposto: {name} {property} {arrival} {departure} {nights} {guests} {checkin_time} {checkout_time} {address} {phone} {directions} {guide_link} {checkin_link}. Se un segnaposto non ha valore il messaggio non parte da solo: resta in "Da inviare".</p>';
+		echo '<p class="description">Segnaposto: {name} {property} {arrival} {departure} {nights} {guests} {checkin_time} {checkout_time} {address} {phone} {directions} {guide_link} {checkin_link} {code_from}. Se un segnaposto non ha valore il messaggio non parte da solo: resta in "Da inviare".</p>';
 		Form::close( 'Salva i messaggi automatici' );
 	}
 }

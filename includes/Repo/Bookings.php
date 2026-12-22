@@ -279,6 +279,11 @@ final class Bookings {
 	 *
 	 * @param array<string,mixed> $fields
 	 */
+	public static function set_email( int $id, string $email ): void {
+		global $wpdb;
+		$wpdb->update( self::table(), array( 'email' => $email, 'updated_at' => Util::now_mysql() ), array( 'id' => $id ) );
+	}
+
 	public static function update_fields( int $id, array $fields ): bool {
 		global $wpdb;
 		$row = array_intersect_key( $fields, array_flip( self::DIRECT_FIELDS ) );

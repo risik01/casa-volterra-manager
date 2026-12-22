@@ -194,9 +194,12 @@ final class Vault {
 
 	private static function form( string $key, string $error = '' ): void {
 		nocache_headers();
-		login_header( 'Codice di verifica', '' !== $error ? '' : '<p class="message">Scrivi il codice dell\'app authenticator, lo stesso dell\'archivio di Casa Volterra. Vale anche un codice di recupero.</p>', '' !== $error ? new \WP_Error( 'cvm_2fa', $error ) : null );
-		echo '<form method="post" action="' . esc_url( site_url( 'wp-login.php?action=cvm_2fa', 'login_post' ) ) . '"><input type="hidden" name="cvm_key" value="' . esc_attr( $key ) . '"><p><label for="cvm_code">Codice</label><input type="text" name="cvm_code" id="cvm_code" class="input" size="20" maxlength="20" autocomplete="one-time-code" autofocus required></p><p class="submit"><button class="button button-primary button-large">Accedi</button></p></form>';
-		login_footer( 'cvm_code' );
+		wp_enqueue_style( 'cvm-otp', CVM_URL . 'assets/css/otp.css', array(), CVM_VERSION );
+		wp_register_script( 'cvm-otp', CVM_URL . 'assets/js/otp.js', array(), CVM_VERSION, true );
+		login_header( 'Codice di verifica', '' !== $error ? '' : '<p class="message">Scrivi il codice dell\'app authenticator, lo stesso dell\'archivio di Casa Volterra. </p>', '' !== $error ? new \WP_Error( 'cvm_2fa', $error ) : null );
+		echo '<form method="post" action="' . esc_url( site_url( 'wp-login.php?action=cvm_2fa', 'login_post' ) ) . '"><input type="hidden" name="cvm_key" value="' . esc_attr( $key ) . '"><p><label for="cvm_code">Codice a 6 cifre</label><input type="text" name="cvm_code" id="cvm_code" class="input" size="20" maxlength="20" autocomplete="one-time-code" data-otp="recovery" autofocus required></p><p class="submit"><button class="button button-primary button-large">Accedi</button></p></form>';
+		wp_print_scripts( 'cvm-otp' );
+		login_footer();
 		exit;
 	}
 
@@ -313,7 +316,7 @@ final class Vault {
 			echo '<details' . ( $on && self::data()['key_saved'] ? '' : ' open' ) . '><summary><strong>Sicurezza</strong></summary><p><strong>Accesso a WordPress:</strong> ' . ( $on ? 'password più codice, attivo. <button type="button" class="button" data-vault="login-off">Disattiva</button>' : 'solo password. <button type="button" class="button button-primary" data-vault="login-on">Chiedi il codice anche all\'accesso</button>' ) . '</p><p class="description">Usa lo stesso codice di questo archivio, nessuna voce in più nell\'app. Vale per gli amministratori: ' . esc_html( implode( ', ', $who ) ) . '. Chi non ha il codice sul telefono non entra più.</p>';
 			echo '<p><strong>Chiave di cifratura:</strong> ' . ( self::data()['key_saved'] ? 'copia messa al sicuro ✓ ' : 'da copiare una volta. ' ) . '<button type="button" class="button" data-vault="key">Mostra e copia</button></p><p class="description">È la chiave che apre dati e ricevute. Se il sito si perde e va ripristinato altrove, senza questa riga restano illeggibili.</p></details>';
 		} elseif ( 'locked' === $state ) {
-			echo '<h2>🔒 Archivio protetto</h2><p>Scrivi il codice a 6 cifre dell\'app authenticator, o un codice di recupero.</p><form class="cvm-vault-form"><label class="screen-reader-text" for="cvm-vault-code">Codice</label><input type="text" id="cvm-vault-code" class="regular-text" autocomplete="one-time-code" maxlength="20" required> <button class="button button-primary">Apri</button></form>';
+			echo '<h2>🔒 Archivio protetto</h2><p>Scrivi il codice a 6 cifre dell\'app authenticator.</p><form class="cvm-vault-form"><label class="screen-reader-text" for="cvm-vault-code">Codice</label><input type="text" id="cvm-vault-code" class="regular-text" autocomplete="one-time-code" maxlength="20" data-otp="recovery" required> <button class="button button-primary">Apri</button></form>';
 		} else {
 			echo '<h2>🔒 Attiva la protezione</h2><p>Dati degli ospiti e ricevute si apriranno solo con il codice di un\'app authenticator sul tuo telefono, oltre alla password di WordPress.</p><p><button type="button" class="button button-primary" data-vault="start">Attiva l\'authenticator</button></p>';
 		}

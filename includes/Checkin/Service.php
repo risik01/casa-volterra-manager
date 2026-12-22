@@ -26,7 +26,7 @@ final class Service {
 	 * Situazione di una prenotazione.
 	 *
 	 * @param array<string,mixed> $b
-	 * @return array{row:array<string,mixed>,submitted:bool,docs:bool,due:float,paid:float,left:float,identified:bool,complete:bool,ready:bool}
+	 * @return array{row:array<string,mixed>,submitted:bool,docs:bool,due:float,paid:float,left:float,identified:bool,complete:bool,review:bool,ready:bool}
 	 */
 	public static function state( array $b ): array {
 		$row       = Store::get( (int) $b['id'] );
@@ -38,6 +38,8 @@ final class Service {
 		}
 		$docs = Documents::ok( $row );
 		$left = max( 0.0, round( $due - (float) $row['tax_paid'], 2 ) );
+		// L'ospite ha fatto la sua parte: tocca a chi gestisce guardare i documenti.
+		$review = $submitted && $docs && ( $left < 0.01 || ! Settings::get( 'checkin.guide_needs_tax', true ) );
 		return array(
 			'row'        => $row,
 			'submitted'  => $submitted,
@@ -47,7 +49,8 @@ final class Service {
 			'identified' => ! empty( $row['identified_at'] ),
 			'docs'       => $docs,
 			'complete'   => $submitted && $docs && $left < 0.01,
-			'ready'      => $submitted && $docs && ( $left < 0.01 || ! Settings::get( 'checkin.guide_needs_tax', true ) ),
+			'review'     => $review,
+			'ready'      => $review && ( ! empty( $row['identified_at'] ) || ! Settings::get( 'checkin.require_id', true ) ),
 		);
 	}
 
@@ -151,13 +154,60 @@ final class Service {
 			)
 		);
 		Log::info( 'checkin', 'Check-in compilato', array( 'booking_id' => (int) $b['id'], 'ospiti' => count( $guests ) ) );
-		$lines = array( Util::format_date_it( (string) $b['arrival'] ) . ' → ' . Util::format_date_it( (string) $b['departure'] ), 'Persone registrate: ' . count( $guests ), 'Tassa di soggiorno: ' . Util::money( $t['amount'] ) );
-		if ( array_diff_key( $t['exempt'], array( 'child' => 1 ) ) ) {
+		self::advance( $b );
+	}
+
+	/**
+	 * Dopo ogni passo: se l'ospite ha finito ti avviso una volta sola; se hai già accettato, gli mando tutto.
+	 *
+	 * @param array<string,mixed> $b
+	 * @return string Messaggio per chi gestisce, '' se non è successo nulla.
+	 */
+	public static function advance( array $b ): string {
+		global $wpdb;
+		$id = (int) $b['id'];
+		$s  = self::state( $b );
+		if ( $s['ready'] && empty( $s['row']['info_at'] ) ) {
+			return self::send_info( $b );
+		}
+		if ( ! $s['review'] || $s['identified'] || ! Settings::get( 'checkin.require_id', true ) ) {
+			return '';
+		}
+		$won = $wpdb->query( $wpdb->prepare( 'UPDATE ' . Store::table() . ' SET notified_at = %s WHERE booking_id = %d AND notified_at IS NULL', Util::now_mysql(), $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		if ( 1 !== (int) $won ) {
+			return '';
+		}
+		$sum   = (array) json_decode( (string) $s['row']['summary'], true );
+		$lines = array( Util::format_date_it( (string) $b['arrival'] ) . ' → ' . Util::format_date_it( (string) $b['departure'] ), 'Persone registrate: ' . (int) ( $sum['guests'] ?? 0 ), 'Tassa di soggiorno: ' . Util::money( $s['due'] ) );
+		if ( array_diff_key( (array) ( $sum['exempt'] ?? array() ), array( 'child' => 1 ) ) ) {
 			$lines[] = 'Attenzione: ha dichiarato un\'esenzione da verificare.';
 		}
 		$lines[] = '';
-		$lines[] = 'Apri il check-in: ' . admin_url( 'admin.php?page=cvm-checkin&booking=' . (int) $b['id'] );
-		Mailer::notice( 'Check-in compilato: ' . trim( $b['first_name'] . ' ' . $b['last_name'] ), $lines );
+		$lines[] = 'Guarda i documenti e accetta: le informazioni partono da sole.';
+		$lines[] = admin_url( 'admin.php?page=cvm-checkin&booking=' . $id );
+		Mailer::notice( 'Documenti da accettare: ' . trim( $b['first_name'] . ' ' . $b['last_name'] ), $lines );
+		if ( \CVM\Modules::enabled( 'homeassistant' ) ) {
+			\CVM\HomeAssistant::notify( 'checkin_ready', $b );
+		}
+		return '';
+	}
+
+	/** Manda all'ospite la guida con tutte le informazioni. @param array<string,mixed> $b */
+	public static function send_info( array $b ): string {
+		$id  = (int) $b['id'];
+		$row = Store::get( $id );
+		if ( \CVM\Police\Service::is_test( $b ) && ! is_email( (string) $b['email'] ) ) {
+			$to         = (string) Settings::get( 'direct.email_admin', '' );
+			$b['email'] = is_email( $to ) ? $to : (string) get_option( 'admin_email' ); // La prova la ricevi tu.
+			Bookings::set_email( $id, $b['email'] );
+		}
+		$r = \CVM\Modules::enabled( 'messages' ) ? \CVM\Messages\Service::send_template( 'info', $b, (string) $row['lang'] ) : array( 'ok' => false, 'error' => 'il modulo Messaggi è spento' );
+		if ( $r['ok'] ) {
+			Store::put( $id, array( 'info_at' => Util::now_mysql() ) );
+			return 'Informazioni inviate all\'ospite.';
+		}
+		Log::warning( 'checkin', 'Informazioni non inviate: ' . $r['error'], array( 'booking_id' => $id ) );
+		return 'Le informazioni non sono partite: ' . rtrim( $r['error'], '.' ) . '. Copia il link della guida e mandalo tu.';
 	}
 
 	/** Indirizzo della pagina di pagamento Stripe. @param array<string,mixed> $b */
@@ -211,6 +261,10 @@ final class Service {
 		$ok = Store::settle( (int) $row['booking_id'], $id, Stripe::from_cents( (int) ( $session['amount_total'] ?? 0 ) ), is_array( $pi ) ? (string) ( $pi['id'] ?? '' ) : (string) $pi );
 		if ( $ok ) {
 			Log::info( 'checkin', 'Tassa di soggiorno pagata', array( 'booking_id' => (int) $row['booking_id'] ) );
+			$b = Bookings::find( (int) $row['booking_id'] );
+			if ( $b ) {
+				self::advance( $b );
+			}
 		}
 		return true;
 	}

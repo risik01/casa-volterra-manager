@@ -21,7 +21,7 @@ final class Module {
 	/** @return array<string,array<string,mixed>> */
 	public static function schema(): array {
 		return array(
-			'police.mode' => array( 'type' => 'select', 'default' => 'manual', 'options' => array( 'manual' => 'Invio io con un clic', 'auto' => 'Automatico dal giorno di arrivo' ), 'label' => 'Invio delle schedine', 'help' => 'In automatico parte dopo l\'orario di check-in, e solo se l\'ospite ha dato i dati e tu ne hai confermato l\'identità.' ),
+			'police.mode' => array( 'type' => 'select', 'default' => 'manual', 'options' => array( 'manual' => 'Invio io con un clic', 'auto' => 'Automatico dal giorno di arrivo' ), 'label' => 'Invio delle schedine', 'help' => 'In automatico parte dopo l\'orario di check-in, e solo se l\'ospite ha dato i dati e tu hai accettato i documenti.' ),
 			'police.user' => array( 'type' => 'text', 'default' => '', 'label' => 'Utente di Alloggiati Web' ),
 		);
 	}

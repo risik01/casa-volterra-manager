@@ -230,7 +230,8 @@ final class Installer {
   police_note text NULL,
   police_fix text NULL,
   docs text NULL,
-  door_at datetime NULL,
+  notified_at datetime NULL,
+  info_at datetime NULL,
   updated_at datetime NOT NULL,
   PRIMARY KEY  (booking_id),
   KEY session (stripe_session(64))

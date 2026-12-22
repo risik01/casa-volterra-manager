@@ -51,7 +51,7 @@ final class Service {
 			return 'L\'ospite non ha ancora inserito i dati.';
 		}
 		if ( Settings::get( 'checkin.require_id', true ) && ! $s['identified'] ) {
-			return 'Prima conferma l\'identità dell\'ospite.';
+			return 'Prima accetta i documenti dell\'ospite.';
 		}
 		if ( $b['arrival'] > Util::today() ) {
 			return 'Si invia dal giorno di arrivo.';

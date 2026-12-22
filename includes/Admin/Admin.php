@@ -132,7 +132,9 @@ final class Admin {
 			}
 			if ( in_array( $page, array( 'cvm-checkin', 'cvm-compliance' ), true ) ) {
 				wp_enqueue_script( 'cvm-qrcode', CVM_URL . 'assets/js/vendor/qrcode.js', array(), CVM_VERSION, true );
-				wp_enqueue_script( 'cvm-vault', CVM_URL . 'assets/js/vault.js', array( 'cvm-admin', 'cvm-qrcode' ), CVM_VERSION, true );
+				wp_enqueue_style( 'cvm-otp', CVM_URL . 'assets/css/otp.css', array(), CVM_VERSION );
+				wp_enqueue_script( 'cvm-otp', CVM_URL . 'assets/js/otp.js', array(), CVM_VERSION, true );
+				wp_enqueue_script( 'cvm-vault', CVM_URL . 'assets/js/vault.js', array( 'cvm-admin', 'cvm-qrcode', 'cvm-otp' ), CVM_VERSION, true );
 			}
 			if ( 'cvm-compliance' === $page ) {
 				wp_enqueue_script( 'cvm-police-admin', CVM_URL . 'assets/js/police-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );

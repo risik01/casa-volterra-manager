@@ -13,7 +13,7 @@
 		});
 	}
 	/* Pulsanti che chiamano il server e poi vanno alla pagina indicata, o ricaricano. */
-	['identity', 'door'].forEach(function (what) {
+	['identity'].forEach(function (what) {
 		var b = document.getElementById('cvm-' + what); if (!b) { return; }
 		b.addEventListener('click', function () {
 			var label = b.textContent, box = b.parentNode.querySelector('.err[role=alert]');

@@ -26,6 +26,14 @@ final class Templates {
 				'it'     => "Ciao {name},\ngrazie per aver prenotato {property}! Ti aspettiamo dal {arrival} al {departure}.\n\nIl check-in è dalle {checkin_time}, il check-out entro le {checkout_time}. \n\nPer favore completa qui il check-in online: registra tutti gli ospiti e paga la tassa di soggiorno. Appena fatto riceverai la guida della casa.\n{checkin_link}\n\nPer qualsiasi domanda rispondi pure qui.\nA presto!",
 				'en'     => "Hi {name},\nthank you for booking {property}! We look forward to welcoming you from {arrival} to {departure}.\n\nCheck-in is from {checkin_time}, check-out by {checkout_time}. \n\nPlease complete your online check-in here: register all guests and pay the tourist tax. Once done, you will receive the house guide.\n{checkin_link}\n\nIf you have any questions, just reply here.\nSee you soon!",
 			),
+			'info'     => array(
+				'label'  => 'Tutte le informazioni (dopo che hai accettato i documenti)',
+				'anchor' => 'accepted',
+				'days'   => 0,
+				'time'   => '00:00',
+				'it'     => "Ciao {name},\nè tutto a posto, grazie! Qui trovi tutte le informazioni per il tuo soggiorno dal {arrival} al {departure}: come arrivare, codice di accesso, Wi-Fi e regole della casa.\n{guide_link}\n\nIl check-in è dalle {checkin_time}. Il codice della cassetta delle chiavi compare nella guida dal {code_from}.\n\nPer qualsiasi cosa rispondi pure qui. A presto!",
+				'en'     => "Hi {name},\neverything is in order, thank you! Here is all the information for your stay from {arrival} to {departure}: how to get here, access code, Wi-Fi and house rules.\n{guide_link}\n\nCheck-in is from {checkin_time}. The key box code appears in the guide from {code_from}.\n\nIf you need anything, just reply here. See you soon!",
+			),
 			'documents' => array(
 				'label'  => 'Promemoria check-in',
 				'anchor' => 'arrival',
@@ -85,8 +93,10 @@ final class Templates {
 			'messages.retention_months' => array( 'type' => 'int', 'default' => 24, 'min' => 1, 'max' => 120, 'label' => 'Conserva i messaggi per (mesi dopo la partenza)' ),
 		);
 		foreach ( self::defaults() as $k => $t ) {
-			$s[ "messages.{$k}_mode" ] = array( 'type' => 'select', 'default' => 'suggest', 'options' => array( 'off' => 'Spento', 'suggest' => 'Lo prepara, approvo io', 'auto' => 'Lo invia da solo' ), 'label' => 'Modalità' );
-			if ( 'booked' !== $t['anchor'] ) {
+			if ( 'accepted' !== $t['anchor'] ) {
+				$s[ "messages.{$k}_mode" ] = array( 'type' => 'select', 'default' => 'suggest', 'options' => array( 'off' => 'Spento', 'suggest' => 'Lo prepara, approvo io', 'auto' => 'Lo invia da solo' ), 'label' => 'Modalità' );
+			}
+			if ( ! in_array( $t['anchor'], array( 'booked', 'accepted' ), true ) ) {
 				$s[ "messages.{$k}_days" ] = array( 'type' => 'int', 'default' => $t['days'], 'min' => -60, 'max' => 30, 'label' => 'arrival' === $t['anchor'] ? 'Giorni dall\'arrivo (−2 = due giorni prima)' : 'Giorni dalla partenza (1 = il giorno dopo)' );
 				$s[ "messages.{$k}_time" ] = array( 'type' => 'time', 'default' => $t['time'], 'label' => 'Ora' );
 			}
@@ -133,6 +143,7 @@ final class Templates {
 			'guests'        => (string) ( (int) ( $b['adults'] ?? 0 ) + (int) ( $b['children'] ?? 0 ) ),
 			'checkin_time'  => (string) Settings::get( 'property.checkin_time', '15:00' ),
 			'checkout_time' => (string) Settings::get( 'property.checkout_time', '10:00' ),
+			'code_from'     => (string) apply_filters( 'cvm_code_from', '', $b, $date ),
 			'address'       => (string) Settings::get( 'property.address', '' ),
 			'phone'         => (string) Settings::get( 'property.phone', '' ),
 			'directions'    => (string) Settings::get( "messages.directions_{$lang}", '' ),

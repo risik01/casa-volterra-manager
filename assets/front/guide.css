@@ -65,4 +65,3 @@ input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline
 .sr{position:absolute;inset:0;opacity:0;cursor:pointer}
 .shot label:focus-within{outline:3px solid var(--accent);outline-offset:2px}
 .small{font-size:15px;color:#6d655b}
-.code{margin:6px 0;font-size:40px;font-weight:700;letter-spacing:6px}

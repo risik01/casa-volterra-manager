@@ -71,25 +71,6 @@ final class Page {
 		return $step( 3, 'step3', false, $body . '<button type="submit" class="act main" disabled>' . $t( 'doc_send' ) . '</button><p class="err" role="alert"></p><p class="small">' . $t( 'doc_privacy' ) . '</p></form>' );
 	}
 
-	/** @param array<string,mixed> $b @param array<string,mixed> $s */
-	private static function door( array $b, array $s, callable $t, callable $step, string $attr ): string {
-		$test = \CVM\Police\Service::is_test( $b );
-		if ( ! $s['ready'] ) {
-			return $step( 4, 'step4', false, '<p>' . $t( 'after' ) . '</p>' );
-		}
-		if ( $s['identified'] ) {
-			$code = $test ? '0000' : ( Guide::code_visible( $b ) ? \CVM\Secrets::get( 'lockbox_code' ) : '' );
-			return $step( 4, 'step4', true, '' !== $code ? '<p>' . $t( 'door_ok' ) . '</p><p class="code">' . esc_html( $code ) . '</p>' : '<p>' . $t( 'doc_done' ) . '</p>' );
-		}
-		$body = '<p>' . $t( 'door_info' ) . '</p>';
-		if ( $test || Guide::code_window( $b ) ) {
-			$sent  = (string) $s['row']['door_at'] > Util::ts_to_mysql( time() - 15 * MINUTE_IN_SECONDS );
-			$body  = $sent ? '<p data-reload="6"><strong>' . $t( 'door_wait' ) . '</strong></p>' : $body;
-			$body .= '<button type="button" class="act' . ( $sent ? '' : ' main' ) . '" id="cvm-door" ' . $attr . ' data-wait="' . $t( 'wait' ) . '" data-error="' . $t( 'e_generic' ) . '">🚪 ' . $t( 'door_btn' ) . '</button><p class="err" role="alert"></p>';
-		}
-		return $step( 4, 'step4', false, $body );
-	}
-
 	private static function money( float $v ): string {
 		return '€ ' . number_format( $v, 2, ',', '.' );
 	}
@@ -154,7 +135,7 @@ final class Page {
 		$attr = 'data-base="' . esc_url( rest_url( 'cvm/v1/checkin/' ) ) . '" data-token="' . esc_attr( $token ) . '" data-lang="' . esc_attr( $lang ) . '"';
 		$h   .= self::document( $s, $t, $step, $attr, $lang );
 		if ( Settings::get( 'checkin.require_id', true ) ) {
-			$h .= self::door( $b, $s, $t, $step, $attr );
+			$h .= $step( 4, 'step4', $s['identified'], '<p' . ( $s['review'] && ! $s['identified'] ? ' data-reload="30"' : '' ) . '>' . $t( $s['identified'] ? 'review_ok' : ( $s['review'] ? 'review_wait' : 'after' ) ) . '</p>' );
 		}
 		if ( Modules::enabled( 'guide' ) && array_filter( GuideStore::get()['sections'], static fn( $x ) => ! empty( $x['active'] ) ) && Guide::unlocked( $b ) ) {
 			$h .= '<div class="acts"><a class="act main" href="' . esc_url( add_query_arg( 'l', $lang, Guide::url( $b ) ) ) . '">📖 ' . $t( 'guide' ) . '</a></div>';
