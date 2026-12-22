@@ -46,6 +46,8 @@ final class Settings {
 		$s = array(
 			// Struttura.
 			'property.name'          => array( 'type' => 'text', 'default' => 'Casa Volterra', 'label' => 'Nome della struttura' ),
+			'property.owner'         => array( 'type' => 'text', 'default' => '', 'label' => 'Titolare', 'help' => 'Nome e cognome: compare in privacy e condizioni.' ),
+			'property.owner_email'   => array( 'type' => 'email', 'default' => '', 'label' => 'Email del titolare', 'help' => 'Per le richieste sulla privacy.' ),
 			'property.address'       => array( 'type' => 'text', 'default' => '', 'label' => 'Indirizzo' ),
 			'property.cin'           => array( 'type' => 'text', 'default' => '', 'label' => 'Codice CIN', 'help' => 'Codice identificativo nazionale della locazione.' ),
 			'property.checkin_time'  => array( 'type' => 'time', 'default' => '15:00', 'label' => 'Check-in dalle' ),

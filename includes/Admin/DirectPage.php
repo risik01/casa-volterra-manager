@@ -82,6 +82,7 @@ final class DirectPage {
 			case 'condizioni':
 				self::section( 'Cancellazione', 'Valgono per il rimborso che ti propongo quando cancelli e, se lo permetti, per la cancellazione fatta dall\'ospite.', array( 'direct.free_cancel_days', 'direct.late_refund_pct', 'direct.guest_can_cancel' ), $redirect, 'cancel' );
 				self::section( 'Pagine', 'Condizioni e privacy compaiono accanto alla casella da spuntare prima di pagare.', array( 'direct.terms_url', 'direct.privacy_url', 'direct.booking_page', 'direct.manage_page' ), $redirect, 'pages' );
+				echo '<section class="cvm-card cvm-section"><h2>Bozze da controllare</h2><p>Crea le pagine già scritte con i dati delle impostazioni. Restano bozze: le controlli, le pubblichi e poi le scegli qui sopra.</p><div class="cvm-actions"><button type="button" class="button" data-cvm-post="direct/legal-privacy">Crea bozza privacy</button> <button type="button" class="button" data-cvm-post="direct/legal-terms">Crea bozza condizioni</button></div><div class="cvm-result" aria-live="polite"></div></section>';
 				self::section( 'Campi del modulo', 'Nome, cognome ed email sono sempre obbligatori.', array( 'direct.ask_phone', 'direct.ask_country', 'direct.ask_arrival_time', 'direct.ask_notes', 'direct.ask_invoice' ), $redirect, 'fields' );
 				break;
 			case 'incorpora':
@@ -153,7 +154,8 @@ final class DirectPage {
 		echo '<p class="submit"><button class="button button-primary">Salva chiavi</button></p></form>';
 		echo '<div class="cvm-actions"><button type="button" class="button" data-cvm-post="direct/test-stripe">Prova la chiave</button></div><div class="cvm-result" aria-live="polite"></div>';
 
-		echo '<div class="cvm-sub"><h3>Webhook</h3><p>Su Stripe apri <em>Sviluppatori → Webhook → Aggiungi endpoint</em>, incolla questo indirizzo e scegli gli eventi qui sotto. Poi copia qui sopra il "segreto di firma" (whsec_…). Fallo sia in modalità test sia in quella reale.</p>';
+		echo '<div class="cvm-sub"><h3>Conferma automatica dei pagamenti</h3><p>Stripe avvisa il sito appena un pagamento riesce, anche se l\'ospite chiude la pagina.</p><div class="cvm-actions"><button type="button" class="button button-primary" data-cvm-post="direct/stripe-webhook">Attiva</button></div><div class="cvm-result" aria-live="polite"></div><p>' . ( '' !== \CVM\Direct\Stripe::webhook_secret() ? '✓ Attiva.' : 'Non ancora attiva.' ) . '</p></div>';
+		echo '<div class="cvm-sub"><h3>Webhook a mano</h3><p>Su Stripe apri <em>Sviluppatori → Webhook → Aggiungi endpoint</em>, incolla questo indirizzo e scegli gli eventi qui sotto. Poi copia qui sopra il "segreto di firma" (whsec_…). Fallo sia in modalità test sia in quella reale.</p>';
 		$url = DirectRest::webhook_url();
 		echo '<div class="cvm-copy"><input type="text" readonly class="large-text code" id="cvm-stripe-webhook" value="' . esc_attr( $url ) . '"><button type="button" class="button" data-cvm-copy="#cvm-stripe-webhook">Copia</button></div>';
 		echo '<p><code>checkout.session.completed</code> <code>checkout.session.expired</code> <code>checkout.session.async_payment_succeeded</code> <code>checkout.session.async_payment_failed</code> <code>payment_intent.succeeded</code> <code>payment_intent.payment_failed</code> <code>payment_intent.canceled</code> <code>charge.refunded</code></p>';

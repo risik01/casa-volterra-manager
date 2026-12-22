@@ -5,6 +5,7 @@ use CVM\Installer;
 use CVM\Log;
 use CVM\Repo\Bookings;
 use CVM\Repo\Payments;
+use CVM\Secrets;
 use CVM\Settings;
 use CVM\Util;
 
@@ -44,6 +45,9 @@ final class Rest {
 		$manage = static fn(): bool => current_user_can( Installer::CAP_MANAGE );
 		$admin  = array(
 			array( '/admin/direct/test-stripe', 'POST', 'admin_test_stripe' ),
+			array( '/admin/direct/stripe-webhook', 'POST', 'admin_stripe_webhook' ),
+			array( '/admin/direct/legal-privacy', 'POST', 'admin_legal_privacy' ),
+			array( '/admin/direct/legal-terms', 'POST', 'admin_legal_terms' ),
 			array( '/admin/direct/test-email', 'POST', 'admin_test_email' ),
 			array( '/admin/direct/bookings/(?P<id>\d+)/cancel', 'POST', 'admin_cancel' ),
 			array( '/admin/direct/bookings/(?P<id>\d+)/refund', 'POST', 'admin_refund' ),
@@ -374,6 +378,34 @@ final class Rest {
 			return self::admin_error( 'Prenotazione del sito non trovata.', 404 );
 		}
 		return $b;
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public static function admin_stripe_webhook() {
+		$url = self::webhook_url();
+		if ( ! str_starts_with( $url, 'https://' ) ) {
+			return new \WP_Error( 'cvm_error', 'Stripe accetta solo indirizzi https.', array( 'status' => 422 ) );
+		}
+		try {
+			Secrets::set( 'stripe_' . Stripe::mode() . '_webhook', Stripe::make()->create_webhook( $url ) );
+		} catch ( \Throwable $e ) {
+			return new \WP_Error( 'cvm_error', 'Non riuscito: ' . $e->getMessage() . ' Se usi una chiave limitata, serve il permesso di scrittura su Webhook Endpoints.', array( 'status' => 502 ) );
+		}
+		Log::info( 'direct', 'Webhook Stripe creato', array( 'modalità' => Stripe::mode() ) );
+		return new \WP_REST_Response( array( 'ok' => true, 'message' => 'Conferma automatica attiva (' . ( 'live' === Stripe::mode() ? 'pagamenti veri' : 'modalità di prova' ) . ').' ) );
+	}
+
+	public static function admin_legal_privacy(): \WP_REST_Response {
+		return self::legal( 'privacy' );
+	}
+
+	public static function admin_legal_terms(): \WP_REST_Response {
+		return self::legal( 'terms' );
+	}
+
+	private static function legal( string $kind ): \WP_REST_Response {
+		$d = LegalPages::draft( $kind );
+		return new \WP_REST_Response( array( 'ok' => true, 'message' => $d['created'] ? 'Bozza creata: la trovi in Pagine, tra le bozze.' : 'Questa pagina c\'è già: la trovi in Pagine.', 'edit' => $d['url'] ) );
 	}
 
 	public static function admin_test_stripe() {

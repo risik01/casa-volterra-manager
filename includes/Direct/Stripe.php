@@ -192,6 +192,27 @@ final class Stripe {
 		return $this->request( 'GET', '/account' );
 	}
 
+	/** Eventi che servono al plugin. */
+	public const EVENTS = array( 'checkout.session.completed', 'checkout.session.expired', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed', 'payment_intent.succeeded', 'payment_intent.payment_failed', 'payment_intent.canceled', 'charge.refunded' );
+
+	/** Crea il webhook su Stripe e restituisce il segreto di firma. Stripe lo mostra solo alla creazione: quello vecchio allo stesso indirizzo si sostituisce. */
+	public function create_webhook( string $url ): string {
+		$old = array();
+		foreach ( (array) ( $this->request( 'GET', '/webhook_endpoints', array( 'limit' => 100 ) )['data'] ?? array() ) as $w ) {
+			if ( ( $w['url'] ?? '' ) === $url ) {
+				$old[] = (string) $w['id'];
+			}
+		}
+		$new = $this->request( 'POST', '/webhook_endpoints', array( 'url' => $url, 'enabled_events' => self::EVENTS, 'description' => 'Casa Volterra Manager' ) );
+		if ( empty( $new['secret'] ) ) {
+			throw new StripeException( 'Stripe non ha restituito il segreto di firma.' );
+		}
+		foreach ( $old as $id ) {
+			$this->request( 'DELETE', '/webhook_endpoints/' . rawurlencode( $id ) );
+		}
+		return (string) $new['secret'];
+	}
+
 	/* ---------- Utilità ---------- */
 
 	public static function cents( float $amount ): int {
