@@ -243,6 +243,21 @@ final class Installer {
 ) {$charset};"
 		);
 
+		$chat = self::table( 'chat' );
+		dbDelta(
+			"CREATE TABLE {$chat} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  booking_id bigint(20) unsigned NOT NULL,
+  role varchar(10) NOT NULL DEFAULT 'guest',
+  body text NOT NULL,
+  flag varchar(10) NOT NULL DEFAULT '',
+  created_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY booking_id (booking_id),
+  KEY created_at (created_at)
+) {$charset};"
+		);
+
 		dbDelta(
 			"CREATE TABLE {$log} (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

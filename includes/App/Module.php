@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 final class Module {
 
 	public const EVENTS = array(
-		'message'   => 'Nuovi messaggi degli ospiti',
+		'message'   => 'Messaggi degli ospiti e domande dalla chat',
 		'created'   => 'Nuove prenotazioni',
 		'updated'   => 'Prenotazioni modificate',
 		'cancelled' => 'Prenotazioni cancellate',
@@ -40,6 +40,7 @@ final class Module {
 		add_action( 'cvm_daily', array( self::class, 'morning' ), 20 );
 		add_action( 'cvm_message_received', array( self::class, 'message' ), 20, 2 );
 		add_action( 'cvm_assistant_ready', array( self::class, 'draft' ), 10, 2 );
+		add_action( 'cvm_chat_handoff', array( self::class, 'chat' ), 10, 4 );
 		add_action( 'cvm_checkin_review', array( self::class, 'review' ) );
 		add_action( 'cvm_notice', array( self::class, 'notice' ), 10, 3 );
 		foreach ( array( 'created', 'updated', 'cancelled' ) as $k ) {
@@ -104,6 +105,11 @@ final class Module {
 		}
 		$say = array( 'reply' => 'Bozza pronta da approvare.', 'owner' => 'Decidi tu: ' . $r['reason'], 'none' => 'Non serve rispondere.' )[ $r['action'] ];
 		self::push( 'message', ( $r['urgent'] ? '⚠️ ' : '' ) . self::name( $b ) . ' · ' . Channels::label( (string) $b['channel'] ), mb_substr( $last, 0, 220 ) . "\n" . $say, '#/messaggi/' . (int) $b['id'], 'msg-' . (int) $b['id'], (bool) $r['urgent'] );
+	}
+
+	/** Domanda che la chat della guida passa a te. @param array<string,mixed> $b */
+	public static function chat( array $b, string $text, string $why, bool $urgent ): void {
+		self::push( 'message', ( $urgent ? '⚠️ ' : '' ) . self::name( $b ) . ' · chat della guida', mb_substr( $text, 0, 220 ) . "\n" . $why, '#/chat/' . (int) $b['id'], 'chat-' . (int) $b['id'], $urgent );
 	}
 
 	/** @param array<string,mixed> $b */

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0 — chat nella guida personale
+
+- L'ospite con la guida aperta può fare domande: l'assistente risponde da solo, nella sua lingua, con le stesse schede dei messaggi e senza conoscere codici o password.
+- Quello che richiede una persona arriva a chi gestisce per email e notifica. Conversazioni in Messaggi → Chat della guida e nell'app.
+- Limiti giornalieri per prenotazione e per tutto il sito.
+
 ## 0.18.0 — app per il telefono, assistente a schede
 
 - App da mettere sulla schermata Home, con notifiche cifrate per messaggi, prenotazioni, documenti e problemi. Pagina "App per il telefono" con codice QR.

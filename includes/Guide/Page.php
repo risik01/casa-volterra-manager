@@ -147,6 +147,7 @@ final class Page {
 		$w = $s['show_weather'] && 'after' !== $phase ? self::weather( $s ) : '';
 		$h .= ( '' !== $w ? '<p class="weather">' . $t( 'now' ) . ': <strong>' . esc_html( $w ) . '</strong></p>' : '' ) . ( '' !== $acts ? '<div class="acts">' . $acts . '</div>' : '' );
 
+		$h .= Chat::html( $b, $token, $lang, $preview );
 		$h .= '<h2>' . $t( 'guide' ) . '</h2><div class="sections">';
 		foreach ( $g['sections'] as $x ) {
 			if ( empty( $x['active'] ) || ! in_array( $phase, $x['when'], true ) ) {

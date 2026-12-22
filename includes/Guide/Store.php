@@ -36,6 +36,9 @@ final class Store {
 			'show_checkin'   => true,
 			'show_review'    => false,
 			'show_rebook'    => false,
+			'show_chat'      => true,
+			'chat_name'      => 'Sofia',
+			'chat_max'       => 30,
 		);
 	}
 
@@ -73,6 +76,8 @@ final class Store {
 			$set[ $k ] = match ( true ) {
 				is_bool( $d )             => (bool) $v,
 				'code_hours' === $k       => max( 0, min( 168, (int) $v ) ),
+				'chat_max' === $k         => max( 1, min( 100, (int) $v ) ),
+				'chat_name' === $k        => mb_substr( sanitize_text_field( (string) $v ), 0, 30 ) ?: 'Sofia',
 				'after_days' === $k       => max( 0, min( 90, (int) $v ) ),
 				'lat' === $k              => max( -90.0, min( 90.0, (float) $v ) ),
 				'lng' === $k              => max( -180.0, min( 180.0, (float) $v ) ),

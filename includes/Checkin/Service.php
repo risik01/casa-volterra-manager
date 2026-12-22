@@ -290,6 +290,7 @@ final class Service {
 		$wpdb->delete( Store::table(), array( 'booking_id' => (int) $b['id'], 'status' => '' ) );
 		$wpdb->update( Store::table(), array( 'booking_id' => (int) $b['id'] ), array( 'booking_id' => (int) $old['id'] ) );
 		$wpdb->update( Documents::table(), array( 'booking_id' => (int) $b['id'] ), array( 'booking_id' => (int) $old['id'] ) );
+		$wpdb->update( \CVM\Guide\Chat::table(), array( 'booking_id' => (int) $b['id'] ), array( 'booking_id' => (int) $old['id'] ) );
 		if ( '' !== (string) $old['guide_token'] ) {
 			$wpdb->update( $t, array( 'guide_token' => '' ), array( 'id' => (int) $old['id'] ) );
 			$wpdb->update( $t, array( 'guide_token' => $old['guide_token'] ), array( 'id' => (int) $b['id'] ) );

@@ -8,6 +8,7 @@ use CVM\Checkin\Documents;
 use CVM\Checkin\Service as Checkin;
 use CVM\Checkin\Store;
 use CVM\GoLive;
+use CVM\Guide\Chat;
 use CVM\Installer;
 use CVM\Messages\Assistant;
 use CVM\Messages\Service;
@@ -26,7 +27,7 @@ defined( 'ABSPATH' ) || exit;
 final class Rest {
 
 	public static function register(): void {
-		foreach ( array( 'home' => 'GET', 'threads' => 'GET', 'thread/(?P<id>\d+)' => 'GET', 'guests' => 'GET', 'guest/(?P<id>\d+)' => 'GET', 'device' => 'POST', 'prefs' => 'POST' ) as $path => $m ) {
+		foreach ( array( 'home' => 'GET', 'threads' => 'GET', 'thread/(?P<id>\d+)' => 'GET', 'chat/(?P<id>\d+)' => 'GET', 'guests' => 'GET', 'guest/(?P<id>\d+)' => 'GET', 'device' => 'POST', 'prefs' => 'POST' ) as $path => $m ) {
 			register_rest_route( 'cvm/v1', '/admin/app/' . $path, array( 'methods' => $m, 'callback' => array( self::class, (string) strtok( $path, '/' ) ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) ) );
 		}
 	}
@@ -147,7 +148,11 @@ final class Rest {
 				$add( $b, 'Messaggio da approvare', '', 0 );
 			}
 		}
-		return self::ok( array( 'threads' => $out ) );
+		$chats = array();
+		foreach ( Modules::enabled( 'guide' ) ? Chat::threads( 20 ) : array() as $c ) {
+			$chats[] = array( 'id' => (int) $c['id'], 'name' => Module::name( $c ), 'color' => (string) Settings::get( "channels.{$c['channel']}.color", '#7A6F8F' ), 'dates' => Module::dates( $c ), 'last' => wp_html_excerpt( (string) $c['last_body'], 110, '…' ), 'at' => Admin::format_dt( (string) $c['last_at'] ) );
+		}
+		return self::ok( array( 'threads' => $out, 'chats' => $chats ) );
 	}
 
 	/** @return \WP_REST_Response|\WP_Error */
@@ -178,6 +183,19 @@ final class Rest {
 		return self::ok( array( 'booking' => self::card( $b ), 'flow' => $flow, 'drafts' => $drafts, 'route' => 'email' === $route ? 'email' : ( $route ? Channels::label( (string) $b['channel'] ) : '' ), 'ai' => Claude::configured(), 'templates' => array_map( static fn( $t ) => $t['label'], $tpl ), 'count' => Module::count() ) );
 	}
 
+	/** Conversazione con la chat della guida, in sola lettura. @return \WP_REST_Response|\WP_Error */
+	public static function chat( \WP_REST_Request $req ) {
+		$b = Bookings::find( (int) $req['id'] );
+		if ( ! $b ) {
+			return self::error( 'Conversazione non trovata.', 404 );
+		}
+		$flow = array();
+		foreach ( Chat::history( (int) $b['id'] ) as $m ) {
+			$flow[] = array( 'from' => 'guest' === $m['role'] ? 'guest' : 'host', 'body' => (string) $m['body'], 'at' => Admin::format_dt( (string) $m['created_at'] ), 'label' => '' !== $m['flag'] ? 'passata a te' : '', 'bad' => '' );
+		}
+		return self::ok( array( 'booking' => self::card( $b ), 'flow' => $flow, 'write' => Modules::enabled( 'messages' ) && null !== Service::route( $b ), 'phone' => (string) $b['phone'] ) );
+	}
+
 	public static function guests(): \WP_REST_Response {
 		$rows = self::upcoming( 540 );
 		$test = Modules::enabled( 'checkin' ) ? Checkin::test_booking() : null;
@@ -197,6 +215,7 @@ final class Rest {
 		$out = array(
 			'booking' => self::card( $b ) + array( 'phone' => (string) $b['phone'], 'email' => (string) $b['email'], 'total' => (float) $b['total'] > 0 ? Util::money( (float) $b['total'] ) : '', 'status' => (string) $b['status'], 'notes' => (string) ( $b['guest_notes'] ?? '' ), 'mine' => (string) ( $b['internal_notes'] ?? '' ), 'arrival_time' => (string) $b['arrival_time'] ),
 			'write'   => Modules::enabled( 'messages' ) && null !== Service::route( $b ),
+			'chat'    => Modules::enabled( 'guide' ) ? Chat::count( $id ) : 0,
 			'web'     => admin_url( 'admin.php?page=cvm-bookings&booking=' . $id ),
 			'live'    => GoLive::allows( $b ),
 			'checkin' => null,

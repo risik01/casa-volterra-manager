@@ -10,6 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class Rest {
 
 	public static function register(): void {
+		register_rest_route( 'cvm/v1', '/guide/chat', array( 'methods' => 'POST', 'callback' => array( Chat::class, 'rest' ), 'permission_callback' => '__return_true' ) );
 		foreach ( array( 'save' => '/admin/guide/save', 'translate' => '/admin/guide/translate', 'unlock' => '/admin/guide/unlock' ) as $cb => $path ) {
 			register_rest_route( 'cvm/v1', $path, array( 'methods' => 'POST', 'callback' => array( self::class, $cb ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) ) );
 		}

@@ -2,6 +2,7 @@
 namespace CVM\Admin;
 
 use CVM\Channels;
+use CVM\Guide\Chat;
 use CVM\Guide\Store as Guide;
 use CVM\Messages\Assistant;
 use CVM\Messages\Cards;
@@ -22,6 +23,7 @@ final class MessagesPage {
 
 	public const TABS = array(
 		'posta'   => 'Conversazioni',
+		'chat'    => 'Chat della guida',
 		'coda'    => 'Da inviare',
 		'modelli' => 'Messaggi automatici',
 		'assistente' => 'Assistente',
@@ -47,6 +49,8 @@ final class MessagesPage {
 			self::queue();
 		} elseif ( 'modelli' === $tab ) {
 			self::templates();
+		} elseif ( 'chat' === $tab ) {
+			self::chat();
 		} elseif ( 'assistente' === $tab ) {
 			self::assistant();
 		} else {
@@ -144,6 +148,19 @@ final class MessagesPage {
 			}
 			echo '<textarea rows="8" maxlength="5000" aria-label="Messaggio">' . esc_textarea( (string) $m['body'] ) . '</textarea><p><button class="button button-primary">Invia</button> <button type="button" class="button-link" data-msg-skip="' . (int) $m['id'] . '">Scarta</button> <span class="cvm-result" aria-live="polite"></span></p></form>';
 		}
+	}
+
+	private static function chat(): void {
+		$rows = Chat::threads();
+		echo '<section class="cvm-card cvm-section"><h2>Chat nella guida personale</h2><p>Qui l\'assistente risponde da solo agli ospiti che hanno la guida aperta. Ti avvisa quando serve una tua decisione. <a href="' . esc_url( add_query_arg( 'cvm_guide', 'preview', home_url( '/' ) ) . '#chat' ) . '" target="_blank" rel="noopener">Provala nell\'anteprima della guida</a> · <a href="' . esc_url( admin_url( 'admin.php?page=cvm-guide' ) ) . '">Accendi, spegni e cambia nome in Guida ospiti</a></p>' . ( $rows ? '' : '<p class="cvm-muted">Ancora nessuna conversazione.</p>' ) . '</section>';
+		foreach ( $rows as $b ) {
+			echo '<details class="cvm-card cvm-section" id="chat-' . (int) $b['id'] . '"><summary><strong>' . esc_html( self::name( $b ) ) . '</strong> ' . self::chip( (string) $b['channel'] ) . ' <span class="cvm-muted">' . esc_html( self::dates( $b ) . ' · ' . (int) $b['n'] . ' domande · ' . Admin::format_dt( (string) $b['last_at'] ) ) . '</span>' . ( (int) $b['waiting'] ? ' <span class="cvm-count">' . (int) $b['waiting'] . '</span>' : '' ) . '</summary><div class="cvm-msg-flow">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			foreach ( Chat::history( (int) $b['id'] ) as $m ) {
+				echo '<div class="cvm-msg cvm-msg-' . ( 'guest' === $m['role'] ? 'guest' : 'host' ) . '"><div>' . nl2br( esc_html( (string) $m['body'] ) ) . '</div><small>' . esc_html( Admin::format_dt( (string) $m['created_at'] ) . ( '' !== $m['flag'] ? ' · passata a te' : '' ) ) . '</small></div>';
+			}
+			echo '</div><p><a class="button" href="' . esc_url( self::url( array( 'booking' => (int) $b['id'] ) ) ) . '">Scrivi all\'ospite</a></p></details>';
+		}
+		echo '<script>(function(){var d=location.hash&&document.getElementById(location.hash.slice(1));if(d&&d.tagName==="DETAILS"){d.open=true;d.scrollIntoView();}}());</script>';
 	}
 
 	private static function assistant(): void {

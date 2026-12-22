@@ -19,7 +19,7 @@ foreach ( array( 'checkins', 'receipts' ) as $cvm_table ) {
 		$cvm_keep = array( 'bookings', 'checkins', 'receipts', 'cvm_secrets', 'cvm_vault' );
 	}
 }
-foreach ( array( 'bookings', 'rates', 'events', 'log', 'payments', 'messages', 'checkins', 'receipts', 'docs' ) as $cvm_table ) {
+foreach ( array( 'bookings', 'rates', 'events', 'log', 'payments', 'messages', 'checkins', 'receipts', 'docs', 'chat' ) as $cvm_table ) {
 	if ( in_array( $cvm_table, $cvm_keep, true ) ) {
 		continue;
 	}

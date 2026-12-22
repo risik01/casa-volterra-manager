@@ -6,7 +6,7 @@
 	var D = JSON.parse(window.CVM_GUIDE.json), S = D.settings, dirty = false, open = null, lang = S.source, tab = 'contenuti', busy = false;
 	var EDITOR = 'cvm-guide-body';
 	var WHEN = { before: 'Prima', during: 'Durante', after: 'Dopo' };
-	var EXTRAS = [['show_checkin', 'Check-in online', 'Pulsante per i documenti, prima dell\'arrivo'], ['show_map', 'Mappa', 'Apre Google Maps sull\'indirizzo della casa'], ['show_weather', 'Meteo', 'Tempo e temperatura di adesso'], ['show_whatsapp', 'WhatsApp', 'Pulsante per scriverti'], ['show_review', 'Recensione', 'Dopo la partenza, serve il link qui sotto'], ['show_rebook', 'Prenota il prossimo soggiorno', 'Dopo la partenza']];
+	var EXTRAS = [['show_chat', 'Chat con l\'assistente', 'Risponde da sola alle domande dell\'ospite'], ['show_checkin', 'Check-in online', 'Pulsante per i documenti, prima dell\'arrivo'], ['show_map', 'Mappa', 'Apre Google Maps sull\'indirizzo della casa'], ['show_weather', 'Meteo', 'Tempo e temperatura di adesso'], ['show_whatsapp', 'WhatsApp', 'Pulsante per scriverti'], ['show_review', 'Recensione', 'Dopo la partenza, serve il link qui sotto'], ['show_rebook', 'Prenota il prossimo soggiorno', 'Dopo la partenza']];
 
 	function el(tag, props) {
 		var n = document.createElement(tag);
@@ -121,6 +121,8 @@
 				field('code_hours', 'Mostralo da (ore prima del check-in)', 'number', 'Dopo il check-out il codice sparisce.'),
 				field('wifi_name', 'Rete Wi-Fi'), field('wifi_password', 'Password Wi-Fi', 'text', 'Salvata cifrata.'),
 				row('Sblocco', el('label', {}, unlock, ' La guida si apre solo dopo lo sblocco'), 'Per ora la sblocchi tu dalla scheda Ospiti. Con il check-in online succederà da sola, a documenti e tassa completati.')))),
+			el('section', { className: 'cvm-card' }, el('h2', { text: 'Chat nella guida' }), el('p', { text: 'Risponde da sola, con le stesse schede dei messaggi (Messaggi → Assistente). Non conosce codici e password. Quello che non sa o non può decidere lo passa a te, con email e notifica.' }), el('table', { className: 'form-table' }, el('tbody', {},
+				field('chat_name', 'Nome dell\'assistente'), field('chat_max', 'Domande al giorno per prenotazione', 'number', 'Ogni domanda usa un po\' di credito Anthropic. Le urgenze ti arrivano anche oltre il limite.')))),
 			el('section', { className: 'cvm-card' }, el('h2', { text: 'Lingue' }), el('table', { className: 'form-table' }, el('tbody', {}, row('Lingua in cui scrivi', src), row('Traduci in', ls, 'La lingua giusta si sceglie da sola: portale, Paese, prefisso, browser. L\'ospite può cambiarla.')))),
 			el('section', { className: 'cvm-card' }, el('h2', { text: 'Pagina' }), el('table', { className: 'form-table' }, el('tbody', {},
 				row('Immagine di apertura', el('span', {}, hero, ' ', el('button', { type: 'button', className: 'button', text: 'Scegli', onclick: function () { var f = window.wp.media({ title: 'Immagine di apertura', multiple: false, library: { type: 'image' } }); f.on('select', function () { var a = f.state().get('selection').first().toJSON(); S.hero = hero.value = (a.sizes && a.sizes.large ? a.sizes.large.url : a.url); touch(); }); f.open(); } }))),

@@ -125,10 +125,23 @@
 	function threads() {
 		return get('app/threads').then(function (d) {
 			frame('Messaggi', 'messaggi');
-			if (!d.threads.length) { return [h('p', { cls: 'empty', text: 'Nessuna conversazione. Arriveranno qui quando i portali passano a Beds24.' })]; }
+			var chats = (d.chats || []).length ? [h('h2', { text: 'Chat nella guida' }), list(d.chats.map(function (t) {
+				return h('a', { cls: 'row', href: '#/chat/' + t.id }, h('span', { cls: 'ch', c: t.color }), h('div', {}, h('strong', { text: t.name }), h('small', { cls: 'one', text: t.last }), h('small', { text: t.dates + ' · ' + t.at })), icon('next', 'go'));
+			}))] : [];
+			if (!d.threads.length) { return [h('p', { cls: 'empty', text: 'Nessuna conversazione. Arriveranno qui quando i portali passano a Beds24.' })].concat(chats); }
 			return [list(d.threads.map(function (t) {
 				return h('a', { cls: 'row' + (t.unread ? ' is-new' : ''), href: '#/messaggi/' + t.id }, h('span', { cls: 'ch', c: t.color }), h('div', {}, h('strong', { text: t.name }), h('small', { cls: 'one', text: t.last }), h('small', { text: t.dates + (t.at ? ' · ' + t.at : '') })), t.draft ? h('span', { cls: 'tag me', text: 'Bozza' }) : (t.unread ? h('span', { cls: 'tag warn', text: 'Nuovo' }) : null));
-			})), h('div', { cls: 'acts' }, btn('Controlla ora', function (b) { act(b, post('messages/pull')); }))];
+			})), h('div', { cls: 'acts' }, btn('Controlla ora', function (b) { act(b, post('messages/pull')); }))].concat(chats);
+		});
+	}
+	function chat(id) {
+		return get('app/chat/' + id).then(function (d) {
+			frame(d.booking.name, 'messaggi', '#/messaggi');
+			var tel = (d.phone || '').replace(/\D/g, '');
+			return [h('a', { cls: 'row box', href: '#/ospiti/' + id }, h('span', { cls: 'ch', c: d.booking.color }), h('div', {}, h('strong', { text: 'Chat nella guida' }), h('small', { text: d.booking.dates + ' · ' + d.booking.when })), icon('next', 'go')),
+				d.flow.length ? h('div', { cls: 'flow' }, d.flow.map(function (m) { return h('div', { cls: 'msg ' + m.from }, m.body, h('small', { text: [m.at, m.label].filter(Boolean).join(' · ') })); })) : h('p', { cls: 'empty', text: 'Nessuna domanda.' }),
+				h('p', { cls: 'note', text: 'Qui risponde l\'assistente. Per parlare tu con l\'ospite usa i messaggi, WhatsApp o il telefono.' }),
+				h('div', { cls: 'acts' }, d.write ? h('a', { cls: 'btn main', href: '#/messaggi/' + id, text: 'Scrivi un messaggio' }) : null, tel ? h('a', { cls: 'btn', href: 'https://wa.me/' + tel, target: '_blank', rel: 'noopener', text: 'WhatsApp' }) : null, tel ? h('a', { cls: 'btn', href: 'tel:+' + tel, text: 'Chiama' }) : null)];
 		});
 	}
 	function area(label, value) { return h('textarea', { 'aria-label': label, maxlength: 5000, rows: 5, value: value || '', on: { input: function () { dirty = true; } } }); }
@@ -180,7 +193,7 @@
 			rows.forEach(function (r) { if (r[1]) { dl.appendChild(h('dt', { text: r[0] })); dl.appendChild(h('dd', { text: r[1] })); } });
 			if (b.phone) { dl.appendChild(h('dt', { text: 'Telefono' })); dl.appendChild(h('dd', {}, h('a', { href: 'tel:' + b.phone.replace(/[^\d+]/g, ''), text: b.phone }))); }
 			out.push(h('div', { cls: 'box' }, dl));
-			if (d.write) { out.push(h('div', { cls: 'acts' }, h('a', { cls: 'btn', href: '#/messaggi/' + id, text: 'Messaggi' }))); }
+			if (d.write || d.chat) { out.push(h('div', { cls: 'acts' }, d.write ? h('a', { cls: 'btn', href: '#/messaggi/' + id, text: 'Messaggi' }) : null, d.chat ? h('a', { cls: 'btn', href: '#/chat/' + id, text: 'Chat nella guida' }) : null)); }
 			if (c) {
 				var li = function (ok, t) { return h('li', { cls: ok ? 'y' : '', text: t }); };
 				out.push(h('h2', { text: 'Check-in online' }), h('div', { cls: 'box' }, h('ul', { cls: 'steps' }, li(c.submitted, c.submitted ? 'Dati delle persone ricevuti' : 'Dati delle persone: mancano'), li(c.submitted && !c.left, c.left ? 'Tassa da pagare: ' + c.left : (c.paid ? 'Tassa pagata: ' + c.paid : 'Tassa di soggiorno')), li(c.docs, c.docs ? 'Foto del documento ricevute' : 'Foto del documento: mancano'), c.needs_me ? li(c.identified, c.identified ? 'Accettato da te' : 'Da accettare') : null, li(!!c.info_at, c.info_at ? 'Informazioni inviate il ' + c.info_at : 'Informazioni non ancora inviate'))));
@@ -341,16 +354,16 @@
 	var shown = '';
 	function draw(keep) {
 		var p = (location.hash.replace(/^#\/?/, '') || 'oggi').split('/'), me = ++turn, id = /^\d+$/.test(p[1] || '') ? p[1] : '', key = p.join('/');
-		var page = { oggi: today, messaggi: id ? thread : threads, ospiti: id ? guest : guests, prenotazione: id ? guest : guests, calendario: calendar, impostazioni: settings }[p[0]] || today;
+		var page = { oggi: today, messaggi: id ? thread : threads, chat: id ? chat : threads, ospiti: id ? guest : guests, prenotazione: id ? guest : guests, calendario: calendar, impostazioni: settings }[p[0]] || today;
 		if (key !== shown) { if (keep !== true) { fill(h('p', { cls: 'wait', text: 'Un attimo…' })); } scrollTo(0, 0); }
 		return page(id).then(function (nodes) {
 			if (me !== turn) { return; }
 			var first = key !== shown;
 			shown = key; dirty = false; fill(nodes);
-			if (p[0] === 'messaggi' && id && first) { var box = view.querySelector('.draft') || view.querySelector('.msg:last-child'); if (box) { box.scrollIntoView({ block: 'center' }); } }
+			if ((p[0] === 'messaggi' || p[0] === 'chat') && id && first) { var box = view.querySelector('.draft') || view.querySelector('.msg:last-child'); if (box) { box.scrollIntoView({ block: 'center' }); } }
 		}).catch(function (e) {
 			if (me !== turn) { return; }
-			frame(C.name, p[0], id ? '#/' + p[0] : '');
+			frame(C.name, p[0], id ? '#/' + (p[0] === 'chat' ? 'messaggi' : p[0]) : '');
 			fill(h('div', { cls: 'note bad' }, h('p', { text: e.message }), btn('Riprova', function () { draw(); })));
 		});
 	}
