@@ -44,6 +44,9 @@ final class Plugin {
 		if ( Modules::enabled( 'messages' ) ) {
 			Messages\Module::init();
 		}
+		if ( Modules::enabled( 'guide' ) ) {
+			Guide\Module::init();
+		}
 		Updater::init();
 
 		if ( is_admin() ) {

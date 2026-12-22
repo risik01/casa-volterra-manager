@@ -282,6 +282,9 @@ final class Service {
 				if ( 'arrival' === Templates::defaults()[ $key ]['anchor'] && $now > self::ts( (string) $b['departure'], '10:00' ) ) {
 					continue;
 				}
+				if ( 'guide' === $key && \CVM\Guide\Module::waiting( $b ) ) {
+					continue; // Documenti o tassa mancanti: se ne riparla al prossimo giro.
+				}
 				$dedupe = "auto:{$key}:{$b['id']}";
 				if ( Messages::find_by_dedupe( $dedupe ) ) {
 					continue;

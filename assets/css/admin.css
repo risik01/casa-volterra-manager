@@ -486,3 +486,22 @@ fieldset .cvm-check { display: flex; margin: 0 0 6px; }
 	.cvm-msg-back { display: inline-block; margin-bottom: 10px; }
 	.cvm-msg { max-width: 90%; }
 }
+
+/* ---------- Guida ospiti ---------- */
+.cvm-guide .cvm-card { margin-top: 16px; }
+.cvm-guide-bar { position: sticky; top: 32px; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; background: #f0f0f1; }
+.cvm-guide-dirty { color: #996800; font-weight: 500; }
+.cvm-guide-item { border: 1px solid var(--cvm-border); border-radius: 8px; margin-bottom: 8px; background: #fff; }
+.cvm-guide-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; flex-wrap: wrap; }
+.cvm-guide-row small { flex: 1; color: var(--cvm-muted); }
+.cvm-guide-ico { font-size: 20px; }
+.cvm-guide-move { display: flex; flex-direction: column; }
+.cvm-guide-move button { border: 0; background: none; padding: 1px 6px; font-size: 10px; cursor: pointer; }
+.cvm-guide-move button:disabled { opacity: .25; cursor: default; }
+.cvm-guide-panel { padding: 4px 16px 12px; border-top: 1px solid var(--cvm-border); }
+.cvm-guide-langs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.cvm-guide-when label { margin-right: 14px; white-space: nowrap; }
+.cvm-guide-extras { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.cvm-guide-extras small { display: block; padding-left: 26px; color: var(--cvm-muted); }
+.cvm-guide .cvm-table-scroll { overflow-x: auto; }
+@media (max-width: 782px) { .cvm-guide-bar { top: 46px; } }

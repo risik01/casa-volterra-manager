@@ -46,7 +46,7 @@ final class Modules {
 			),
 			'checkin'       => array(
 				'name'        => 'Check-in online e riconoscimento',
-				'description' => 'Dati e documenti degli ospiti, riconoscimento de visu, guida personalizzata.',
+				'description' => 'Dati e documenti degli ospiti, riconoscimento de visu, sblocco automatico della guida.',
 				'planned'     => 'Fase 3',
 			),
 			'compliance'    => array(
@@ -57,6 +57,11 @@ final class Modules {
 			'messages'      => array(
 				'name'        => 'Messaggi e automazioni',
 				'description' => 'Casella unica dei portali, modelli in italiano e inglese, invii da approvare o automatici.',
+				'default'     => true,
+			),
+			'guide'         => array(
+				'name'        => 'Guida ospiti',
+				'description' => 'Guida personale per ogni prenotazione, a sezioni da accendere e spegnere, tradotta con l\'IA, con il codice della cassetta visibile solo a ridosso dell\'arrivo.',
 				'default'     => true,
 			),
 			'pricing'       => array(

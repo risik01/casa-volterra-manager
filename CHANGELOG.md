@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — guida ospiti
+
+- **Nuovo modulo Guida ospiti**: una pagina personale per ogni prenotazione, a sezioni da aggiungere, ordinare, accendere e spegnere, ognuna visibile prima, durante o dopo il soggiorno. Aggiunte facoltative: check-in, mappa, meteo, WhatsApp, recensione, prossimo soggiorno.
+- **Lingue**: scrivi in italiano, Claude traduce in inglese, tedesco, francese, spagnolo e olandese. Traduzioni salvate, correggibili, segnalate quando il testo originale cambia; scartate se alterano link o segnaposto.
+- **Codice della cassetta e password Wi-Fi** cifrati, fuori dai testi. Il codice si vede solo a guida sbloccata, da poche ore prima del check-in fino al check-out.
+- Il messaggio con la guida aspetta lo sblocco (a mano per ora, automatico con il check-in online).
+- Aggiornamenti: *Verifica di nuovo* controlla subito GitHub.
+
 ## 0.4.0 — messaggi con gli ospiti
 
 - **Nuovo modulo Messaggi**: conversazioni di Airbnb, Booking.com e Vrbo via Beds24, email per le prenotazioni dirette, avviso per email quando scrive un ospite.

@@ -80,7 +80,7 @@ final class Templates {
 			'messages.quiet_to'         => array( 'type' => 'time', 'default' => '08:00', 'label' => 'fino alle' ),
 			'messages.directions_it'    => array( 'type' => 'textarea', 'default' => '', 'label' => 'Come arrivare (italiano)', 'help' => 'Va al posto di {directions}. Non scrivere qui codici di accesso: arriveranno con il check-in online.' ),
 			'messages.directions_en'    => array( 'type' => 'textarea', 'default' => '', 'label' => 'Come arrivare (inglese)' ),
-			'messages.guide_url'        => array( 'type' => 'url', 'default' => '', 'label' => 'Indirizzo della guida', 'help' => 'Va al posto di {guide_link}.' ),
+			'messages.guide_url'        => array( 'type' => 'url', 'default' => '', 'label' => 'Indirizzo di un\'altra guida', 'help' => 'Vuoto = la guida personale del plugin, che parte solo dopo lo sblocco. Compila solo se usi una guida esterna.' ),
 			'messages.checkin_url'      => array( 'type' => 'url', 'default' => '', 'label' => 'Indirizzo del check-in online', 'help' => 'Va al posto di {checkin_link}. Finché è vuoto la richiesta documenti non parte.' ),
 			'messages.retention_months' => array( 'type' => 'int', 'default' => 24, 'min' => 1, 'max' => 120, 'label' => 'Conserva i messaggi per (mesi dopo la partenza)' ),
 		);
@@ -136,7 +136,7 @@ final class Templates {
 			'address'       => (string) Settings::get( 'property.address', '' ),
 			'phone'         => (string) Settings::get( 'property.phone', '' ),
 			'directions'    => (string) Settings::get( "messages.directions_{$lang}", '' ),
-			'guide_link'    => (string) Settings::get( 'messages.guide_url', '' ),
+			'guide_link'    => (string) apply_filters( 'cvm_guide_link', (string) Settings::get( 'messages.guide_url', '' ), $b ),
 			'checkin_link'  => (string) apply_filters( 'cvm_checkin_link', (string) Settings::get( 'messages.checkin_url', '' ), $b ),
 		);
 	}

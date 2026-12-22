@@ -169,6 +169,8 @@ Lo zip dell'ultima versione si scarica sempre da:
 - `php tests/direct.php /percorso/di/wp-load.php` — 122 controlli sulla prenotazione diretta con uno Stripe finto: disponibilità, preventivo, prenotazione, blocco in Beds24, webhook firmato, conferma, scadenza, pagamento in ritardo, saldo, carta rifiutata, cauzione, rimborsi, cancellazioni, email, shortcode, blocco, verifica Beds24, moduli, schermate. Va lanciato dopo `integration.php`.
 - `php tests/pricing.php /percorso/di/wp-load.php` — 75 controlli sui prezzi con un Claude finto: prezzi dei portali e arrotondamenti, invio a Beds24 dei prezzi giornalieri, blocchi, riallineamento, Pasqua e festività, stagioni, ogni fattore della formula, limiti, modalità, eventi, radar (ricerca in pausa, doppioni, date cambiate, scartati, approvazione automatica, tetto mensile, consumi), apprendimento, verifica Beds24, schermate. Va lanciato dopo `direct.php`.
 
+- `php tests/guide.php /percorso/di/wp-load.php` — 37 controlli sulla guida con un Claude finto. Va lanciato dopo `integration.php`.
+
 ## Cosa è stato verificato e cosa no
 
 - Verificato: tutto il flusso in simulazione, le pagine dei prezzi in un browser vero (applicare giorni scelti, bloccare, esempi dei portali mentre scrivi, approvare e aggiungere eventi, lucchetto nel calendario), la firma HMAC di Smoobu (identica a `openssl`), il protocollo di autenticazione Beds24 (codice invito, rinnovo, nuovo tentativo dopo 401) con risposte simulate, la prenotazione diretta dall'inizio alla fine in un browser vero (scelta date, extra, codice, dati, pagamento con uno Stripe finto, ritorno, date occupate, pagamento annullato, telefono, iframe in inglese).
