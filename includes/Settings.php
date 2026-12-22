@@ -107,6 +107,14 @@ final class Settings {
 			'smoobu.live'         => array( 'type' => 'bool', 'default' => true, 'label' => 'Tieni aggiornate le prenotazioni in arrivo da Smoobu', 'help' => 'Sola lettura, ogni ora. Serve finché i portali restano su Smoobu: spegnilo quando passano a Beds24.' ),
 			'smoobu.apartment_id' => array( 'type' => 'text', 'default' => '', 'label' => 'ID appartamento Smoobu' ),
 
+			// Articoli.
+			'articles.instructions' => array( 'type' => 'textarea', 'default' => "Italiano naturale, come un padrone di casa che consiglia un amico.\nSpiega sempre come arrivare a piedi dal centro, se lo sai.\nNiente superlativi.", 'label' => 'Stile', 'help' => 'Vale per tutti gli articoli. Non inventare e citare la fonte sono regole fisse.' ),
+			'articles.max_month'    => array( 'type' => 'int', 'default' => 8, 'min' => 1, 'max' => 60, 'label' => 'Articoli al mese, al massimo', 'help' => 'Limite di spesa: ogni articolo usa il credito Anthropic.' ),
+			'articles.searches'     => array( 'type' => 'int', 'default' => 6, 'min' => 1, 'max' => 15, 'label' => 'Ricerche web per articolo' ),
+			'articles.cta_text'     => array( 'type' => 'text', 'default' => 'Cerchi dove dormire nel centro storico di Volterra?', 'label' => 'Invito in fondo', 'help' => 'Vuoto = nessun invito.' ),
+			'articles.cta_url'      => array( 'type' => 'url', 'default' => '', 'label' => 'Pagina per prenotare', 'help' => 'Vuoto = quella scelta in Prenotazione diretta, o la pagina iniziale.' ),
+			'articles.noindex_days' => array( 'type' => 'int', 'default' => 30, 'min' => 0, 'max' => 365, 'unit' => 'giorni', 'label' => 'Togli da Google gli eventi passati dopo', 'help' => 'La pagina resta sul sito. Vale solo per gli articoli scritti da qui. 0 = mai.' ),
+
 			// Generale.
 			'general.log_retention_days'       => array( 'type' => 'int', 'default' => 30, 'min' => 7, 'max' => 365, 'label' => 'Conserva il registro per (giorni)' ),
 			'general.updater_enabled'          => array( 'type' => 'bool', 'default' => true, 'label' => 'Aggiornamenti da GitHub' ),

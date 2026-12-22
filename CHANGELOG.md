@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.23.0 — articoli ed eventi
+
+- Nuovo modulo Articoli: l'IA cerca sul web e prepara una bozza, tu la leggi e la pubblichi. Entra solo ciò che ha una fonte vista davvero e, per gli eventi, una data nel periodo. Se c'è troppo poco non scrive nulla.
+- Le rubriche possono aggiornare sempre la stessa pagina invece di crearne una nuova ogni volta.
+- Eventi passati: avviso in cima e, dopo 30 giorni, fuori da Google.
+- `[cvm_eventi]`: elenco degli eventi approvati nel radar, con dati per Google, senza usare l'IA.
+
 ## 0.22.1 — supplemento ospiti in euro o in percentuale
 
 - Prenotazione diretta: il supplemento per ogni ospite in più può essere in euro a notte o in percentuale sul prezzo della notte.

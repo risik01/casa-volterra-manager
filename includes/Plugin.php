@@ -59,6 +59,9 @@ final class Plugin {
 		if ( Modules::enabled( 'cleaning' ) ) {
 			Cleaning\Module::init();
 		}
+		if ( Modules::enabled( 'articles' ) ) {
+			Articles\Module::init();
+		}
 		if ( Modules::enabled( 'app' ) ) {
 			App\Module::init();
 		}

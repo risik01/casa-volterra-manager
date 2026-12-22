@@ -74,6 +74,11 @@ final class Modules {
 				'description' => 'La TV dell\'appartamento. Il passaggio dal vecchio TV Launcher si fa dalla pagina ScreenTV, a casa vuota.',
 				'core'        => true,
 			),
+			'articles'      => array(
+				'name'        => 'Articoli ed eventi',
+				'description' => 'Bozze scritte con l\'IA, con fonti verificate e la tua approvazione. Elenco eventi sempre aggiornato per il sito. Prende il posto di AI Editor.',
+				'default'     => true,
+			),
 			'app'           => array(
 				'name'        => 'App per il telefono',
 				'description' => 'Oggi, messaggi, ospiti e calendario in un\'app da mettere sulla schermata Home, con notifiche.',
