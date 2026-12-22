@@ -232,10 +232,13 @@ final class Service {
 		}
 	}
 
-	/** Cancella i dati delle persone; resta il riepilogo della tassa. */
+	/** Cancella i dati delle persone solo se è impostato un numero di giorni; resta il riepilogo della tassa. */
 	public static function purge(): int {
 		$n    = 0;
-		$keep = max( 1, (int) Settings::get( 'checkin.retention_days', 30 ) );
+		$keep = (int) Settings::get( 'checkin.retention_days', 0 );
+		if ( $keep < 1 ) {
+			return 0; // 0 = non cancellare mai.
+		}
 		foreach ( Store::where( "guests <> ''" ) as $row ) {
 			$b = Bookings::find( (int) $row['booking_id'] );
 			if ( ! $b || Util::add_days( (string) $b['departure'], $keep ) < Util::today() ) {

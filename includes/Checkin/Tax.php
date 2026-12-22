@@ -62,7 +62,7 @@ final class Tax {
 		$paying = 0;
 		$exempt = array();
 		foreach ( $guests as $g ) {
-			$why = self::age( (string) $g['birth'], (string) $b['arrival'] ) <= (int) Settings::get( 'checkin.tax_child_age', 12 ) ? 'child' : (string) ( $g['exempt'] ?? '' );
+			$why = self::age( (string) $g['birth'], (string) $b['arrival'] ) < (int) Settings::get( 'checkin.tax_child_age', 12 ) ? 'child' : (string) ( $g['exempt'] ?? '' );
 			if ( '' === $why ) {
 				++$paying;
 			} else {

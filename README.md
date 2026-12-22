@@ -2,7 +2,7 @@
 
 Plugin WordPress che sostituisce Smoobu, PriceLabs e Vikey per Casa Volterra. Beds24 fa solo da collegamento certificato con Airbnb, Booking.com e Vrbo; tutto il resto vive qui.
 
-Versione **0.6.0**: calendario, collegamento Beds24 con verifica guidata, iCal, import da Smoobu, API per Home Assistant, prenotazione diretta sul sito con Stripe, **prezzi dinamici, prezzi diversi per ogni portale e radar eventi con Claude**, messaggi, guida ospiti, **check-in online con tassa di soggiorno**. È un unico plugin a moduli: in *Casa Volterra → Moduli* ogni parte si accende e si spegne. Le fasi successive (invio ad Alloggiati Web, statistiche) compariranno lì come nuovi moduli.
+Versione **0.6.1**: calendario, collegamento Beds24 con verifica guidata, iCal, import da Smoobu, API per Home Assistant, prenotazione diretta sul sito con Stripe, **prezzi dinamici, prezzi diversi per ogni portale e radar eventi con Claude**, messaggi, guida ospiti, **check-in online con tassa di soggiorno**. È un unico plugin a moduli: in *Casa Volterra → Moduli* ogni parte si accende e si spegne. Le fasi successive (invio ad Alloggiati Web, statistiche) compariranno lì come nuovi moduli.
 
 ## Requisiti
 
@@ -172,7 +172,7 @@ Lo zip dell'ultima versione si scarica sempre da:
 - `php tests/pricing.php /percorso/di/wp-load.php` — 75 controlli sui prezzi con un Claude finto: prezzi dei portali e arrotondamenti, invio a Beds24 dei prezzi giornalieri, blocchi, riallineamento, Pasqua e festività, stagioni, ogni fattore della formula, limiti, modalità, eventi, radar (ricerca in pausa, doppioni, date cambiate, scartati, approvazione automatica, tetto mensile, consumi), apprendimento, verifica Beds24, schermate. Va lanciato dopo `direct.php`.
 
 - `php tests/guide.php /percorso/di/wp-load.php` — 37 controlli sulla guida con un Claude finto. Va lanciato dopo `integration.php`.
-- `php tests/checkin.php /percorso/di/wp-load.php` — 38 controlli sul check-in con uno Stripe finto. Va lanciato dopo `integration.php`.
+- `php tests/checkin.php /percorso/di/wp-load.php` — 39 controlli sul check-in con uno Stripe finto. Va lanciato dopo `integration.php`.
 
 ## Cosa è stato verificato e cosa no
 

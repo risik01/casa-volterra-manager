@@ -47,13 +47,13 @@ final class Module {
 		$s = array(
 			'checkin.guide_needs_tax' => array( 'type' => 'bool', 'default' => true, 'label' => 'Apri la guida solo a tassa pagata', 'help' => 'Spento: bastano i dati degli ospiti, e la tassa si può pagare più tardi.' ),
 			'checkin.require_id'     => array( 'type' => 'bool', 'default' => true, 'label' => 'Mostra il codice della cassetta solo dopo il mio riconoscimento', 'help' => 'Dopo la videochiamata dal vivo premi "Identità verificata". La guida si apre comunque, ma senza codice.' ),
-			'checkin.retention_days' => array( 'type' => 'int', 'default' => 30, 'min' => 1, 'max' => 365, 'label' => 'Cancella i dati delle persone dopo (giorni dalla partenza)', 'help' => 'Resta solo il riepilogo della tassa: numero di persone, notti, esenzioni, importo.' ),
+			'checkin.retention_days' => array( 'type' => 'int', 'default' => 0, 'min' => 0, 'max' => 3650, 'label' => 'Cancella i dati delle persone dopo (giorni dalla partenza)', 'help' => '0 = mai: i dati restano, cifrati. Con un numero, dopo quei giorni resta solo il riepilogo della tassa.' ),
 			'checkin.tax_enabled'    => array( 'type' => 'bool', 'default' => true, 'label' => 'Chiedi la tassa di soggiorno' ),
 			'checkin.tax_rate'       => array( 'type' => 'float', 'default' => 2.0, 'min' => 0, 'max' => 20, 'step' => 0.5, 'label' => 'Euro a notte per persona' ),
 			'checkin.tax_next_rate'  => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 20, 'step' => 0.5, 'label' => 'Nuova tariffa (se il Comune la cambia)' ),
 			'checkin.tax_next_from'  => array( 'type' => 'date', 'default' => '', 'label' => 'In vigore dagli arrivi del', 'help' => 'Vuoto = nessun cambio previsto.' ),
 			'checkin.tax_max_nights' => array( 'type' => 'int', 'default' => 5, 'min' => 1, 'max' => 365, 'label' => 'Notti al massimo' ),
-			'checkin.tax_child_age'  => array( 'type' => 'int', 'default' => 12, 'min' => 0, 'max' => 18, 'label' => 'Esenti fino a (anni compiuti all\'arrivo)', 'help' => 'Il regolamento di Volterra dice "fino al 12° anno compreso".' ),
+			'checkin.tax_child_age'  => array( 'type' => 'int', 'default' => 12, 'min' => 0, 'max' => 18, 'label' => 'Esenti sotto i (anni)', 'help' => 'Con 12: chi ha 11 anni all\'arrivo è esente, chi ne ha 12 compiuti paga.' ),
 			'checkin.tax_exempt'     => array( 'type' => 'multi', 'default' => array( 'resident', 'hospital', 'group', 'student' ), 'options' => array_diff_key( Tax::LABELS, array( '' => 1, 'child' => 1 ) ), 'label' => 'Altre esenzioni che l\'ospite può scegliere' ),
 			'checkin.tax_exempt_more' => array( 'type' => 'textarea', 'default' => '', 'label' => 'Esenzioni aggiuntive', 'help' => 'Una per riga: italiano | inglese. Le altre lingue mostrano l\'inglese.' ),
 		);

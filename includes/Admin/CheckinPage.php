@@ -98,7 +98,7 @@ final class CheckinPage {
 			if ( $s['left'] >= 0.01 ) {
 				$h .= $btn( 'cash', 'Tassa ricevuta a mano', false, 'Hai già incassato ' . Util::money( $s['left'] ) . '?' );
 			}
-			$h .= $btn( 'reopen', 'Riapri il modulo', false, 'I dati inviati vengono cancellati e l\'ospite dovrà compilarli di nuovo. Continuare?' );
+			$h .= $btn( 'reopen', 'Riapri il modulo', false, 'L\'ospite compilerà di nuovo il modulo. I dati di prima restano salvati finché non invia quelli corretti. Continuare?' );
 		}
 		echo $h . '<span class="cvm-result" aria-live="polite"></span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		if ( $s['paid'] - $s['due'] >= 0.01 ) {
@@ -118,7 +118,7 @@ final class CheckinPage {
 		$place = static fn( array $x, string $p ): string => 'IT' === $x[ $p . '_country' ] ? $x[ $p . '_town' ] . ' (' . $x[ $p . '_prov' ] . ')' : $x[ $p . '_country' ];
 		echo '<section class="cvm-card cvm-section"><h2>Persone</h2><div class="cvm-table-scroll"><table class="widefat striped"><thead><tr><th>Cognome e nome</th><th>Nascita</th><th>Cittadinanza</th><th>Documento</th><th>Tassa</th></tr></thead><tbody>';
 		foreach ( $g as $x ) {
-			$child = Tax::age( $x['birth'], (string) $b['arrival'] ) <= (int) Settings::get( 'checkin.tax_child_age', 12 );
+			$child = Tax::age( $x['birth'], (string) $b['arrival'] ) < (int) Settings::get( 'checkin.tax_child_age', 12 );
 			echo '<tr><td><strong>' . esc_html( $x['last'] . ' ' . $x['first'] ) . '</strong><br>' . esc_html( self::ROLES[ $x['role'] ] . ' · ' . $x['sex'] ) . '</td><td>' . esc_html( Util::format_date_it( $x['birth'], false ) . ' · ' . $place( $x, 'birth' ) ) . '</td><td>' . esc_html( $x['citizenship'] ) . '</td><td>' . ( isset( $x['doc'] ) ? esc_html( self::DOCS[ $x['doc'] ] . ' ' . $x['num'] . ' · ' . $place( $x, 'doc' ) ) : '—' ) . '</td><td>' . esc_html( Tax::label( $child ? 'child' : $x['exempt'] ) ) . ( ! $child && '' !== $x['exempt'] ? '<br><strong>Da verificare</strong>' : '' ) . '</td></tr>';
 		}
 		echo '</tbody></table></div></section>';

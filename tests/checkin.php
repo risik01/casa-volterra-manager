@@ -77,8 +77,8 @@ $two  = array( 'last' => 'Müller', 'first' => 'Jörg', 'sex' => 'M', 'birth' =>
 /* Tassa */
 $b = $mk( 'a', 0, 7 );
 $k = static fn( string $d, string $e = '' ): array => array( 'birth' => $d, 'exempt' => $e );
-$t = Tax::compute( $b, array( $k( '1980-01-01' ), $k( '1981-01-01' ), $k( $born( 13, 1 ) ), $k( $born( 13 ) ), $k( '1950-01-01', 'hospital' ) ) );
-check( 30.0 === $t['amount'] && 5 === $t['nights'] && 3 === $t['paying'] && array( 'child' => 1, 'hospital' => 1 ) === $t['exempt'], 'tassa: 3 paganti × 5 notti × 2 €, 12 anni esente e 13 no', $t );
+$t = Tax::compute( $b, array( $k( '1980-01-01' ), $k( '1981-01-01' ), $k( $born( 12, 1 ) ), $k( $born( 12 ) ), $k( '1950-01-01', 'hospital' ) ) );
+check( 30.0 === $t['amount'] && 5 === $t['nights'] && 3 === $t['paying'] && array( 'child' => 1, 'hospital' => 1 ) === $t['exempt'], 'tassa: 3 paganti × 5 notti × 2 €, 11 anni esente e 12 compiuti no', $t );
 $set( array( 'tax_next_from' => Util::add_days( Util::today(), 5 ), 'tax_next_rate' => 3.5 ) );
 check( 2.0 === Tax::rate( Util::add_days( Util::today(), 4 ) ) && 3.5 === Tax::rate( Util::add_days( Util::today(), 5 ) ), 'nuova tariffa dalla data scelta' );
 $set( array( 'tax_next_rate' => 0 ) );
@@ -165,12 +165,14 @@ Bookings::upsert( array( 'uid' => 't:b', 'source' => 'manual', 'channel' => 'boo
 $b2 = Bookings::find( (int) $b2['id'] );
 check( 4.0 === Service::state( $b2 )['left'], 'soggiorno allungato: manca la differenza' );
 $do( $b2, 'reopen' );
-check( ! Service::state( $b2 )['submitted'] && ! Store::guests( Store::get( (int) $b2['id'] ) ) && 8.0 === Service::state( $b2 )['paid'], 'riaperto: dati cancellati, incasso conservato' );
+check( ! Service::state( $b2 )['submitted'] && Store::guests( Store::get( (int) $b2['id'] ) ) && 8.0 === Service::state( $b2 )['paid'], 'riaperto: dati e incasso conservati' );
 
 /* Cancellazione dati */
 $b3 = $mk( 'c', 0, 2 );
 Service::submit( $b3, Service::validate( $b3, array( 'confirm' => 1, 'guests' => array( $main ) ) )[0], 'it' );
 $wpdb->update( Bookings::table(), array( 'arrival' => Util::add_days( Util::today(), -40 ), 'departure' => Util::add_days( Util::today(), -38 ) ), array( 'id' => (int) $b3['id'] ) );
+check( 0 === Service::purge() && Store::guests( Store::get( (int) $b3['id'] ) ), 'di base i dati non si cancellano mai' );
+$set( array( 'retention_days' => 30 ) );
 check( 1 === Service::purge() && ! Store::guests( Store::get( (int) $b3['id'] ) ) && Store::guests( Store::get( (int) $b['id'] ) ), 'dati vecchi cancellati, recenti no' );
 $s = Service::state( Bookings::find( (int) $b3['id'] ) );
 check( 4.0 === $s['due'], 'riepilogo della tassa conservato' );

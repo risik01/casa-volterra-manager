@@ -122,7 +122,7 @@ final class Rest {
 				$msg = 'Tassa segnata come pagata.';
 				break;
 			case 'reopen':
-				Store::put( $id, array( 'status' => 'open', 'guests' => '', 'identified_at' => null ) );
+				Store::put( $id, array( 'status' => 'open', 'identified_at' => null ) );
 				$msg = 'Check-in riaperto: l\'ospite può compilarlo di nuovo.';
 				break;
 			default:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+
+- Check-in: i dati degli ospiti di base **non si cancellano mai** (0 giorni). La cancellazione parte solo se imposti un numero di giorni. Riaprire il modulo conserva i dati finché l'ospite non invia quelli corretti.
+- Tassa di soggiorno: chi ha 12 anni compiuti paga; l'esenzione vale *sotto* l'età impostata.
+
 ## 0.6.0 — check-in online e tassa di soggiorno
 
 - **Nuovo modulo Check-in**: una pagina personale per ogni prenotazione, in sei lingue, dove l'ospite inserisce i dati di tutti e paga la tassa di soggiorno con carta (Stripe). Finiti i due passi, la guida si apre da sola.
