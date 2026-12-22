@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.26.1
+
+- Sito nuovo: niente barra di scorrimento nelle news, foto degli articoli a tutta larghezza, testi vecchi ripuliti.
+
 ## 0.26.0 — sito nuovo, rifatto sullo stile di quello attuale
 
 - Foto a scorrimento con la ricerca in alto, contatori, stanze a slide, icone dei servizi, galleria, vicinanze, eventi, news, calendario.

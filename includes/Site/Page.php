@@ -337,7 +337,8 @@ final class Page {
 
 	/** Testo scritto in WordPress, ripulito; le miniature diventano foto vere. */
 	private static function prose( string $html ): string {
-		$html = wp_kses_post( wpautop( strip_shortcodes( $html ) ) );
+		$html = (string) preg_replace( '/<!--.*?-->/s', '', strip_shortcodes( $html ) );
+		$html = (string) preg_replace( '/>\s*View details\s*</i', '>' . self::t( 'more' ) . '<', wp_kses_post( wpautop( $html ) ) );
 		return (string) preg_replace_callback(
 			'/<img[^>]*>/i',
 			static function ( array $m ): string {
