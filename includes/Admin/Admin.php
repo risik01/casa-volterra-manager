@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Admin {
 
-	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
+	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
 
 	public static function init(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
@@ -48,6 +48,9 @@ final class Admin {
 		add_submenu_page( 'cvm-calendar', 'Calendario', 'Calendario', Installer::CAP_CALENDAR, 'cvm-calendar', array( Pages::class, 'calendar' ) );
 		add_submenu_page( 'cvm-calendar', 'Cruscotto', 'Cruscotto', Installer::CAP_MANAGE, 'cvm-dashboard', array( Pages::class, 'dashboard' ) );
 		add_submenu_page( 'cvm-calendar', 'Prenotazioni', 'Prenotazioni', Installer::CAP_MANAGE, 'cvm-bookings', array( Pages::class, 'bookings' ) );
+		if ( Modules::enabled( 'messages' ) ) {
+			add_submenu_page( 'cvm-calendar', 'Messaggi', 'Messaggi', Installer::CAP_MANAGE, 'cvm-messages', array( MessagesPage::class, 'render' ) );
+		}
 		if ( Modules::enabled( 'pricing' ) ) {
 			add_submenu_page( 'cvm-calendar', 'Prezzi', 'Prezzi', Installer::CAP_MANAGE, 'cvm-pricing', array( PricingPage::class, 'render' ) );
 		}
@@ -111,6 +114,9 @@ final class Admin {
 			wp_localize_script( 'cvm-admin', 'CVM_ADMIN', $common );
 			if ( in_array( $page, array( 'cvm-direct', 'cvm-bookings', 'cvm-pricing' ), true ) ) {
 				wp_enqueue_script( 'cvm-direct-admin', CVM_URL . 'assets/js/direct-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
+			}
+			if ( 'cvm-messages' === $page ) {
+				wp_enqueue_script( 'cvm-messages-admin', CVM_URL . 'assets/js/messages-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
 			}
 			if ( 'cvm-pricing' === $page ) {
 				wp_enqueue_script( 'cvm-pricing-admin', CVM_URL . 'assets/js/pricing-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
@@ -434,6 +440,9 @@ final class Admin {
 		}
 		if ( Modules::enabled( 'direct' ) ) {
 			$out = array_merge( $out, \CVM\Direct\Module::health() );
+		}
+		if ( Modules::enabled( 'messages' ) ) {
+			$out = array_merge( $out, \CVM\Messages\Module::health() );
 		}
 		if ( Modules::enabled( 'pricing' ) ) {
 			$out = array_merge( $out, \CVM\Pricing\Module::health() );

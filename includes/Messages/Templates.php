@@ -1,0 +1,172 @@
+<?php
+namespace CVM\Messages;
+
+use CVM\Settings;
+use CVM\Util;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Modelli dei messaggi, in italiano e in inglese, con segnaposto.
+ */
+final class Templates {
+
+	/**
+	 * anchor: booked = subito dopo la prenotazione; arrival / departure = giorni rispetto alla data.
+	 *
+	 * @return array<string,array{label:string,anchor:string,days:int,time:string,it:string,en:string}>
+	 */
+	public static function defaults(): array {
+		return array(
+			'confirm'  => array(
+				'label'  => 'Conferma e benvenuto',
+				'anchor' => 'booked',
+				'days'   => 0,
+				'time'   => '00:00',
+				'it'     => "Ciao {name},\ngrazie per aver prenotato {property}! Ti aspettiamo dal {arrival} al {departure}.\n\nIl check-in è dalle {checkin_time}, il check-out entro le {checkout_time}. Prima dell'arrivo ti scriverò tutto quello che serve.\n\nPer qualsiasi domanda rispondi pure qui.\nA presto!",
+				'en'     => "Hi {name},\nthank you for booking {property}! We look forward to welcoming you from {arrival} to {departure}.\n\nCheck-in is from {checkin_time}, check-out by {checkout_time}. I will send you everything you need before your arrival.\n\nIf you have any questions, just reply here.\nSee you soon!",
+			),
+			'documents' => array(
+				'label'  => 'Richiesta documenti',
+				'anchor' => 'arrival',
+				'days'   => -7,
+				'time'   => '10:00',
+				'it'     => "Ciao {name},\nmanca poco al tuo arrivo a {property}! La legge italiana chiede di registrare tutti gli ospiti.\n\nCompila qui i dati di ogni persona, bastano pochi minuti:\n{checkin_link}\n\nGrazie!",
+				'en'     => "Hi {name},\nyour stay at {property} is getting close! Italian law requires us to register every guest.\n\nPlease fill in the details of each person here, it only takes a few minutes:\n{checkin_link}\n\nThank you!",
+			),
+			'arrival'  => array(
+				'label'  => 'Istruzioni per l\'arrivo',
+				'anchor' => 'arrival',
+				'days'   => -2,
+				'time'   => '10:00',
+				'it'     => "Ciao {name},\nti aspettiamo il {arrival} dalle {checkin_time}.\n\nIndirizzo: {address}\n\n{directions}\n\nA che ora pensi di arrivare?",
+				'en'     => "Hi {name},\nwe look forward to seeing you on {arrival} from {checkin_time}.\n\nAddress: {address}\n\n{directions}\n\nWhat time do you expect to arrive?",
+			),
+			'guide'    => array(
+				'label'  => 'Guida della casa',
+				'anchor' => 'arrival',
+				'days'   => 0,
+				'time'   => '09:00',
+				'it'     => "Buongiorno {name},\noggi si parte! Qui trovi la guida della casa, con tutto quello che serve e i nostri consigli su Volterra:\n{guide_link}\n\nBuon viaggio!",
+				'en'     => "Good morning {name},\ntoday is the day! Here is the house guide, with everything you need and our tips for Volterra:\n{guide_link}\n\nHave a safe trip!",
+			),
+			'checkout' => array(
+				'label'  => 'Promemoria per la partenza',
+				'anchor' => 'departure',
+				'days'   => -1,
+				'time'   => '17:00',
+				'it'     => "Ciao {name},\nspero che il soggiorno stia andando bene. Ti ricordo che domani il check-out è entro le {checkout_time}.\n\nGrazie e buona serata!",
+				'en'     => "Hi {name},\nI hope you are enjoying your stay. A quick reminder that check-out tomorrow is by {checkout_time}.\n\nThank you and have a lovely evening!",
+			),
+			'thanks'   => array(
+				'label'  => 'Ringraziamento e recensione',
+				'anchor' => 'departure',
+				'days'   => 1,
+				'time'   => '11:00',
+				'it'     => "Ciao {name},\ngrazie per essere stati a {property}! Se vi siete trovati bene, una recensione ci aiuta molto.\n\nSperiamo di rivedervi a Volterra!",
+				'en'     => "Hi {name},\nthank you for staying at {property}! If you enjoyed it, a review would help us a lot.\n\nWe hope to see you again in Volterra!",
+			),
+		);
+	}
+
+	/**
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function schema(): array {
+		$s = array(
+			'messages.auto_enabled'     => array( 'type' => 'bool', 'default' => false, 'label' => 'Prepara i messaggi automatici', 'help' => 'Spento: nessun messaggio viene preparato o inviato da solo. Accendilo dopo aver spento gli automatismi di Smoobu e MyVikey, altrimenti gli ospiti ricevono tutto due volte.' ),
+			'messages.notify_email'     => array( 'type' => 'bool', 'default' => true, 'label' => 'Avvisami per email quando scrive un ospite' ),
+			'messages.quiet_from'       => array( 'type' => 'time', 'default' => '21:00', 'label' => 'Non inviare da solo dalle' ),
+			'messages.quiet_to'         => array( 'type' => 'time', 'default' => '08:00', 'label' => 'fino alle' ),
+			'messages.directions_it'    => array( 'type' => 'textarea', 'default' => '', 'label' => 'Come arrivare (italiano)', 'help' => 'Va al posto di {directions}. Non scrivere qui codici di accesso: arriveranno con il check-in online.' ),
+			'messages.directions_en'    => array( 'type' => 'textarea', 'default' => '', 'label' => 'Come arrivare (inglese)' ),
+			'messages.guide_url'        => array( 'type' => 'url', 'default' => '', 'label' => 'Indirizzo della guida', 'help' => 'Va al posto di {guide_link}.' ),
+			'messages.checkin_url'      => array( 'type' => 'url', 'default' => '', 'label' => 'Indirizzo del check-in online', 'help' => 'Va al posto di {checkin_link}. Finché è vuoto la richiesta documenti non parte.' ),
+			'messages.retention_months' => array( 'type' => 'int', 'default' => 24, 'min' => 1, 'max' => 120, 'label' => 'Conserva i messaggi per (mesi dopo la partenza)' ),
+		);
+		foreach ( self::defaults() as $k => $t ) {
+			$s[ "messages.{$k}_mode" ] = array( 'type' => 'select', 'default' => 'suggest', 'options' => array( 'off' => 'Spento', 'suggest' => 'Lo prepara, approvo io', 'auto' => 'Lo invia da solo' ), 'label' => 'Modalità' );
+			if ( 'booked' !== $t['anchor'] ) {
+				$s[ "messages.{$k}_days" ] = array( 'type' => 'int', 'default' => $t['days'], 'min' => -60, 'max' => 30, 'label' => 'arrival' === $t['anchor'] ? 'Giorni dall\'arrivo (−2 = due giorni prima)' : 'Giorni dalla partenza (1 = il giorno dopo)' );
+				$s[ "messages.{$k}_time" ] = array( 'type' => 'time', 'default' => $t['time'], 'label' => 'Ora' );
+			}
+			$s[ "messages.{$k}_it" ] = array( 'type' => 'textarea', 'default' => $t['it'], 'label' => 'Testo italiano' );
+			$s[ "messages.{$k}_en" ] = array( 'type' => 'textarea', 'default' => $t['en'], 'label' => 'Testo inglese (tutte le altre lingue)' );
+		}
+		return $s;
+	}
+
+	/**
+	 * @param array<string,mixed> $b
+	 */
+	public static function lang( array $b ): string {
+		$lang = strtolower( substr( (string) ( $b['lang'] ?? '' ), 0, 2 ) );
+		if ( '' !== $lang ) {
+			return 'it' === $lang ? 'it' : 'en';
+		}
+		if ( '' !== (string) ( $b['country'] ?? '' ) ) {
+			return 'IT' === strtoupper( (string) $b['country'] ) ? 'it' : 'en';
+		}
+		return str_starts_with( preg_replace( '/[^\d+]/', '', (string) ( $b['phone'] ?? '' ) ), '+39' ) ? 'it' : 'en';
+	}
+
+	/**
+	 * @param array<string,mixed> $b
+	 * @return array<string,string>
+	 */
+	public static function vars( array $b, string $lang ): array {
+		$date  = static function ( string $d ) use ( $lang ): string {
+			$ts = (int) strtotime( $d . ' 12:00:00 UTC' );
+			if ( 'it' === $lang ) {
+				$m = array( 'gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre' );
+				return (int) gmdate( 'j', $ts ) . ' ' . $m[ (int) gmdate( 'n', $ts ) - 1 ] . ' ' . gmdate( 'Y', $ts );
+			}
+			return gmdate( 'j F Y', $ts );
+		};
+		$first = trim( (string) ( $b['first_name'] ?? '' ) );
+		return array(
+			'name'          => '' !== $first ? $first : trim( (string) ( $b['last_name'] ?? '' ) ),
+			'property'      => (string) Settings::get( 'property.name', '' ),
+			'arrival'       => $date( (string) $b['arrival'] ),
+			'departure'     => $date( (string) $b['departure'] ),
+			'nights'        => (string) Util::nights( (string) $b['arrival'], (string) $b['departure'] ),
+			'guests'        => (string) ( (int) ( $b['adults'] ?? 0 ) + (int) ( $b['children'] ?? 0 ) ),
+			'checkin_time'  => (string) Settings::get( 'property.checkin_time', '15:00' ),
+			'checkout_time' => (string) Settings::get( 'property.checkout_time', '10:00' ),
+			'address'       => (string) Settings::get( 'property.address', '' ),
+			'phone'         => (string) Settings::get( 'property.phone', '' ),
+			'directions'    => (string) Settings::get( "messages.directions_{$lang}", '' ),
+			'guide_link'    => (string) Settings::get( 'messages.guide_url', '' ),
+			'checkin_link'  => (string) apply_filters( 'cvm_checkin_link', (string) Settings::get( 'messages.checkin_url', '' ), $b ),
+		);
+	}
+
+	/**
+	 * @param array<string,mixed> $b
+	 * @return array{body:string,missing:string[]} "missing": segnaposto senza valore, il messaggio non deve partire.
+	 */
+	public static function render( string $key, array $b, ?string $lang = null ): array {
+		$lang    = $lang ?? self::lang( $b );
+		$text    = (string) Settings::get( "messages.{$key}_{$lang}", self::defaults()[ $key ][ $lang ] ?? '' );
+		$vars    = self::vars( $b, $lang );
+		$missing = array();
+		$body    = (string) preg_replace_callback(
+			'/\{([a-z_]+)\}/',
+			static function ( array $m ) use ( $vars, &$missing ): string {
+				if ( ! isset( $vars[ $m[1] ] ) || '' === $vars[ $m[1] ] ) {
+					$missing[] = $m[0];
+					return $m[0];
+				}
+				return $vars[ $m[1] ];
+			},
+			$text
+		);
+		if ( '' === trim( $body ) ) {
+			$missing[] = 'testo vuoto';
+		}
+		return array(
+			'body'    => trim( $body ),
+			'missing' => array_values( array_unique( $missing ) ),
+		);
+	}
+}

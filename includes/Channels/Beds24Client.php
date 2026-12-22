@@ -407,6 +407,34 @@ final class Beds24Client {
 	}
 
 	/**
+	 * Messaggi recenti di tutta la struttura, tutte le pagine.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function list_messages( string $property_id, int $max_age ): array {
+		$items = array();
+		$page  = 1;
+		do {
+			$json = $this->request( 'GET', '/bookings/messages', array( 'propertyId' => $property_id, 'maxAge' => max( 1, min( 999, $max_age ) ), 'page' => $page ) );
+			foreach ( (array) ( $json['data'] ?? array() ) as $m ) {
+				if ( is_array( $m ) ) {
+					$items[] = $m;
+				}
+			}
+			++$page;
+		} while ( ! empty( $json['pages']['nextPageExists'] ) && $page <= 20 );
+		return $items;
+	}
+
+	/**
+	 * @param string[] $ids
+	 */
+	public function mark_messages_read( array $ids ): void {
+		$body = array_map( static fn( $id ) => array( 'id' => (int) $id, 'read' => true ), $ids );
+		$this->request( 'POST', '/bookings/messages', array(), $body );
+	}
+
+	/**
 	 * Trasporto HTTP predefinito (WordPress HTTP API).
 	 *
 	 * @param array<string,string> $headers

@@ -1,0 +1,323 @@
+<?php
+namespace CVM\Messages;
+
+use CVM\Channels\Beds24Adapter;
+use CVM\Direct\Mailer;
+use CVM\Log;
+use CVM\Modules;
+use CVM\Repo\Bookings;
+use CVM\Repo\Messages;
+use CVM\Settings;
+use CVM\Util;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Lettura dai portali, invio e messaggi automatici.
+ */
+final class Service {
+
+	public const STATE = 'cvm_messages_state';
+	/** Un messaggio programmato che ha più di un giorno di ritardo non si manda più. */
+	private const GRACE = DAY_IN_SECONDS;
+	/** Limite di sicurezza per ogni giro automatico. */
+	private const MAX_PER_RUN = 10;
+
+	/**
+	 * Da dove si scrive a questo ospite: portale, email, oppure null.
+	 *
+	 * @param array<string,mixed> $b
+	 */
+	public static function route( array $b ): ?string {
+		if ( 'block' === $b['status'] ) {
+			return null;
+		}
+		if ( 'beds24' === $b['source'] && in_array( $b['channel'], array( 'airbnb', 'booking', 'vrbo' ), true ) && '' !== (string) $b['external_id'] && Modules::enabled( 'beds24' ) ) {
+			return 'portal';
+		}
+		return is_email( (string) $b['email'] ) ? 'email' : null;
+	}
+
+	/* ---------- Lettura ---------- */
+
+	/**
+	 * @return array{read:int,new:int,error:string}
+	 */
+	public static function pull(): array {
+		$out     = array( 'read' => 0, 'new' => 0, 'error' => '' );
+		$adapter = Modules::enabled( 'beds24' ) ? Beds24Adapter::make() : null;
+		if ( ! $adapter || ! $adapter->is_ready() ) {
+			return $out;
+		}
+		$state   = (array) get_option( self::STATE, array() );
+		$initial = empty( $state['initialized'] );
+		try {
+			$items = $adapter->fetch_messages( $initial ? 90 : 3 );
+		} catch ( \Throwable $e ) {
+			$out['error'] = $e->getMessage();
+			Log::warning( 'messages', 'Messaggi non letti: ' . $e->getMessage() );
+			update_option( self::STATE, array( 'error' => $out['error'] ) + $state, false );
+			return $out;
+		}
+		$prefix  = $adapter->is_simulated() ? 'sim:' : '';
+		$waiting = false;
+		foreach ( $items as $m ) {
+			++$out['read'];
+			$b = Bookings::find_by_uid( 'beds24:' . $prefix . $m['booking_id'] );
+			if ( ! $b ) {
+				$waiting = true; // La prenotazione arriverà con la prossima sincronizzazione.
+				continue;
+			}
+			$key = 'b24:' . $prefix . $m['id'];
+			if ( Messages::find_by_dedupe( $key ) ) {
+				continue;
+			}
+			if ( 'host' === $m['source'] ) {
+				$echo = Messages::find_echo( (int) $b['id'], $m['body'] );
+				if ( $echo ) {
+					Messages::update( (int) $echo['id'], array( 'external_id' => $m['id'], 'status' => 'sent', 'error' => '' ) );
+					// Una riga nascosta non serve: la prossima volta si riconosce dall'ID.
+					continue;
+				}
+				if ( Messages::has_external( (int) $b['id'], $m['id'] ) ) {
+					continue;
+				}
+			}
+			$guest = 'guest' === $m['source'];
+			$id    = Messages::insert(
+				array(
+					'booking_id'  => (int) $b['id'],
+					'external_id' => $m['id'],
+					'dedupe'      => $key,
+					'direction'   => $m['source'],
+					'body'        => $m['body'],
+					'status'      => $guest || 'system' === $m['source'] ? 'received' : 'sent',
+					'is_read'     => ! $guest || $m['read'],
+					'message_at'  => $m['time'],
+				)
+			);
+			if ( $id ) {
+				++$out['new'];
+				if ( $guest && ! $m['read'] && ! $initial ) {
+					self::notify( $b, $m['body'] );
+					do_action( 'cvm_message_received', $b, $m['body'] );
+				}
+			}
+		}
+		$state['initialized'] = true;
+		$state['last']        = Util::now_mysql();
+		$state['waiting']     = $waiting;
+		$state['error']       = '';
+		update_option( self::STATE, $state, false );
+		return $out;
+	}
+
+	/**
+	 * @param array<string,mixed> $b
+	 */
+	private static function notify( array $b, string $body ): void {
+		if ( ! Settings::get( 'messages.notify_email', true ) ) {
+			return;
+		}
+		$name = trim( $b['first_name'] . ' ' . $b['last_name'] );
+		Mailer::notice(
+			'Nuovo messaggio da ' . ( '' !== $name ? $name : 'un ospite' ),
+			array(
+				\CVM\Channels::label( (string) $b['channel'] ) . ' · ' . Util::format_date_it( (string) $b['arrival'] ) . ' → ' . Util::format_date_it( (string) $b['departure'] ),
+				'',
+				$body,
+				'',
+				'Rispondi qui: ' . admin_url( 'admin.php?page=cvm-messages&booking=' . (int) $b['id'] ),
+			)
+		);
+	}
+
+	public static function mark_read( int $booking_id ): void {
+		$ids = Messages::mark_read( $booking_id );
+		if ( ! $ids || ! Modules::enabled( 'beds24' ) ) {
+			return;
+		}
+		try {
+			Beds24Adapter::make()->mark_messages_read( $ids );
+		} catch ( \Throwable $e ) {
+			Log::warning( 'messages', 'Messaggi non segnati come letti sul portale: ' . $e->getMessage() );
+		}
+	}
+
+	/* ---------- Invio ---------- */
+
+	/**
+	 * Risposta scritta a mano.
+	 *
+	 * @return array{ok:bool,id:int,error:string}
+	 */
+	public static function reply( array $b, string $body ): array {
+		$id = Messages::insert(
+			array(
+				'booking_id' => (int) $b['id'],
+				'dedupe'     => 'man:' . Util::uuid4(),
+				'via'        => self::route( $b ) ?? 'portal',
+				'body'       => $body,
+				'status'     => 'draft',
+				'is_read'    => 1,
+				'template'   => 'manual',
+			)
+		);
+		return self::send( $id ) + array( 'id' => $id );
+	}
+
+	/**
+	 * @return array{ok:bool,error:string}
+	 */
+	public static function send( int $id ): array {
+		$fail = static fn( string $e ): array => array( 'ok' => false, 'error' => $e );
+		$m    = Messages::find( $id );
+		$b    = $m ? Bookings::find( (int) $m['booking_id'] ) : null;
+		if ( ! $m || ! $b ) {
+			return $fail( 'Messaggio o prenotazione non trovati.' );
+		}
+		$route = self::route( $b );
+		if ( null === $route ) {
+			return $fail( 'Nessun modo per scrivere a questo ospite: manca il portale o un indirizzo email.' );
+		}
+		if ( 'manual' !== $m['template'] && 'confirmed' !== $b['status'] ) {
+			Messages::update( $id, array( 'status' => 'skipped', 'error' => 'La prenotazione non è più confermata.' ) );
+			return $fail( 'La prenotazione non è più confermata: messaggio annullato.' );
+		}
+		if ( ! Messages::claim( $id, array( 'draft', 'failed', 'unknown' ) ) ) {
+			return $fail( 'Messaggio già inviato o in corso di invio.' );
+		}
+		$ext = '';
+		try {
+			if ( 'portal' === $route ) {
+				$ext = Beds24Adapter::make()->send_message( (string) $b['external_id'], (string) $m['body'] );
+			} elseif ( ! Mailer::plain( (string) $b['email'], (string) Settings::get( 'property.name', 'Casa Volterra' ), (string) $m['body'] ) ) {
+				throw new \RuntimeException( 'WordPress non è riuscito a inviare l\'email.' );
+			}
+		} catch ( \Throwable $e ) {
+			// Se la connessione cade non sappiamo se il messaggio è partito: mai ripetere da soli.
+			$unsure = str_contains( $e->getMessage(), 'Connessione a Beds24' ) || preg_match( '/HTTP 5\d\d/', $e->getMessage() );
+			Messages::update( $id, array( 'status' => $unsure ? 'unknown' : 'failed', 'via' => $route, 'error' => $e->getMessage() ) );
+			Log::error( 'messages', 'Messaggio non inviato: ' . $e->getMessage(), array( 'id' => $id, 'booking_id' => (int) $b['id'] ) );
+			return $fail( $e->getMessage() );
+		}
+		Messages::update(
+			$id,
+			array(
+				'status'      => 'sent',
+				'via'         => $route,
+				'external_id' => $ext,
+				'message_at'  => Util::now_mysql(),
+				'error'       => '',
+			)
+		);
+		Log::info( 'messages', 'Messaggio inviato', array( 'id' => $id, 'booking_id' => (int) $b['id'], 'template' => $m['template'], 'via' => $route ) );
+		return array( 'ok' => true, 'error' => '' );
+	}
+
+	/* ---------- Automatismi ---------- */
+
+	private static function ts( string $date, string $time ): int {
+		return ( new \DateTimeImmutable( $date . ' ' . $time, wp_timezone() ) )->getTimestamp();
+	}
+
+	/**
+	 * Quando va mandato un modello per una prenotazione. Null = mai.
+	 *
+	 * @param array<string,mixed> $b
+	 */
+	public static function due_at( string $key, array $b ): ?int {
+		$t      = Templates::defaults()[ $key ];
+		$booked = ! empty( $b['booked_at'] ) ? Util::mysql_to_ts( (string) $b['booked_at'] ) : 0;
+		if ( 'booked' === $t['anchor'] ) {
+			return $booked > 0 ? $booked : null;
+		}
+		$day = Util::add_days( (string) $b[ $t['anchor'] ], (int) Settings::get( "messages.{$key}_days", $t['days'] ) );
+		$due = self::ts( $day, (string) Settings::get( "messages.{$key}_time", $t['time'] ) );
+		// Prenotazione arrivata dopo il momento previsto (ultimo minuto): il messaggio parte poco dopo la prenotazione.
+		if ( 'arrival' === $t['anchor'] && $booked > $due ) {
+			$due = $booked + 10 * MINUTE_IN_SECONDS;
+		}
+		return $due;
+	}
+
+	public static function quiet( int $now ): bool {
+		$t    = wp_date( 'H:i', $now );
+		$from = (string) Settings::get( 'messages.quiet_from', '21:00' );
+		$to   = (string) Settings::get( 'messages.quiet_to', '08:00' );
+		if ( $from === $to ) {
+			return false;
+		}
+		return $from < $to ? ( $t >= $from && $t < $to ) : ( $t >= $from || $t < $to );
+	}
+
+	/**
+	 * Prepara i messaggi maturi e invia quelli che hanno il via libera.
+	 *
+	 * @return array{drafted:int,sent:int,failed:int}
+	 */
+	public static function automate( ?int $now = null ): array {
+		$out = array( 'drafted' => 0, 'sent' => 0, 'failed' => 0 );
+		if ( ! Settings::get( 'messages.auto_enabled', false ) ) {
+			return $out;
+		}
+		$now   = $now ?? time();
+		$today = wp_date( 'Y-m-d', $now );
+		$sent  = 0;
+		$rows  = Bookings::dedupe( Bookings::in_range( Util::add_days( $today, -40 ), Util::add_days( $today, 730 ) ) );
+		foreach ( $rows as $b ) {
+			if ( 'confirmed' !== $b['status'] || null === self::route( $b ) ) {
+				continue;
+			}
+			foreach ( array_keys( Templates::defaults() ) as $key ) {
+				$mode = (string) Settings::get( "messages.{$key}_mode", 'suggest' );
+				// Le prenotazioni dal sito hanno già la loro email di conferma.
+				if ( 'off' === $mode || ( 'confirm' === $key && 'direct' === $b['source'] ) ) {
+					continue;
+				}
+				$due = self::due_at( $key, $b );
+				if ( null === $due || $due > $now || $now - $due > self::GRACE ) {
+					continue;
+				}
+				if ( 'arrival' === Templates::defaults()[ $key ]['anchor'] && $now > self::ts( (string) $b['departure'], '10:00' ) ) {
+					continue;
+				}
+				$dedupe = "auto:{$key}:{$b['id']}";
+				if ( Messages::find_by_dedupe( $dedupe ) ) {
+					continue;
+				}
+				if ( 'auto' === $mode && ( self::quiet( $now ) || $sent >= self::MAX_PER_RUN ) ) {
+					continue; // Se ne riparla al prossimo giro.
+				}
+				$r  = Templates::render( $key, $b );
+				$id = Messages::insert(
+					array(
+						'booking_id' => (int) $b['id'],
+						'dedupe'     => $dedupe,
+						'via'        => (string) self::route( $b ),
+						'template'   => $key,
+						'body'       => $r['body'],
+						'status'     => 'draft',
+						'is_read'    => 1,
+					)
+				);
+				if ( ! $id ) {
+					continue;
+				}
+				if ( $r['missing'] ) {
+					Messages::update( $id, array( 'error' => 'Da completare: ' . implode( ', ', $r['missing'] ) ) );
+				}
+				if ( 'auto' !== $mode || $r['missing'] ) {
+					++$out['drafted'];
+					continue;
+				}
+				++$sent;
+				++$out[ self::send( $id )['ok'] ? 'sent' : 'failed' ];
+			}
+		}
+		if ( array_sum( $out ) ) {
+			Log::info( 'messages', 'Messaggi automatici', $out );
+		}
+		return $out;
+	}
+}

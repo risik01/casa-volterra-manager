@@ -1,8 +1,14 @@
 # Changelog
 
+## 0.4.0 — messaggi con gli ospiti
+
+- **Nuovo modulo Messaggi**: conversazioni di Airbnb, Booking.com e Vrbo via Beds24, email per le prenotazioni dirette, avviso per email quando scrive un ospite.
+- **Messaggi automatici** in italiano e inglese: conferma, richiesta documenti, istruzioni di arrivo, guida, promemoria di partenza, ringraziamento. Ognuno spento, da approvare o automatico. L'interruttore generale parte **spento**.
+- Protezioni: mai due volte lo stesso messaggio, nessun arretrato per le prenotazioni importate, niente invii notturni, stop se manca un segnaposto o la prenotazione è cancellata, nessuna ripetizione automatica se l'esito è incerto.
+
 ## 0.3.1
 
-- **Disponibilità**: letta da `/inventory/rooms/availability` di Beds24. Prima il plugin usava il campo `numAvail` del calendario, che può valere 0 anche con la casa libera: la prenotazione diretta mostrava tutto occupato.
+- **Disponibilità**: letta da `/inventory/rooms/availability` di Beds24. Nota: su un account Beds24 appena creato la disponibilità può risultare 0 ovunque finché non viene creata la prima prenotazione o il primo blocco.
 - **Radar**: due edizioni con lo stesso nome nella stessa scansione (Palio di Siena a luglio e ad agosto) restano due eventi distinti.
 
 ## 0.3.0 — prezzi dinamici, prezzi per portale, radar eventi

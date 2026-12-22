@@ -454,3 +454,35 @@ fieldset .cvm-check { display: flex; margin: 0 0 6px; }
 .button-link.cvm-danger { color: #b32d2e; }
 .cvm-price.is-locked span { font-size: 9px; margin-right: 2px; }
 .cvm-price.has-proposal { text-decoration: underline dotted #8B4A2B; text-underline-offset: 2px; }
+
+/* ---------- Messaggi ---------- */
+.cvm-msg-layout { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.cvm-msg-list { padding: 8px; max-height: 75vh; overflow-y: auto; }
+.cvm-msg-list > p { padding: 8px; }
+.cvm-msg-thread { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 10px; border-radius: 8px; text-decoration: none; color: inherit; }
+.cvm-msg-thread:hover, .cvm-msg-thread.is-active { background: #f4efe8; color: inherit; }
+.cvm-msg-thread strong { font-weight: 500; }
+.cvm-msg-thread.is-unread strong { font-weight: 700; }
+.cvm-msg-thread small, .cvm-msg-preview { flex-basis: 100%; color: #646970; }
+.cvm-msg-chip { display: inline-block; padding: 1px 8px; border-radius: 10px; color: #fff; font-size: 11px; font-weight: 500; line-height: 18px; vertical-align: middle; }
+.cvm-msg-conv { padding: 16px; min-width: 0; }
+.cvm-msg-conv h2 { margin: 0; }
+.cvm-msg-back { display: none; }
+.cvm-msg-flow { display: flex; flex-direction: column; gap: 10px; max-height: 50vh; overflow-y: auto; padding: 8px 4px; }
+.cvm-msg { max-width: 78%; padding: 10px 14px; border-radius: 12px; background: #f0f0f1; align-self: flex-start; overflow-wrap: anywhere; }
+.cvm-msg small { display: block; margin-top: 4px; color: #646970; }
+.cvm-msg-host { align-self: flex-end; background: #f3e6dc; }
+.cvm-msg-system, .cvm-msg-internalnote { align-self: center; background: #fff; border: 1px dashed #c3c4c7; }
+.cvm-msg.is-failed, .cvm-msg.is-unknown { outline: 2px solid #b32d2e; }
+.cvm-msg-form { margin-top: 14px; }
+.cvm-msg-form textarea, .cvm-msg-queue textarea { width: 100%; margin-top: 8px; }
+.cvm-msg-error { color: #b32d2e; }
+.cvm-msg-tpl summary { cursor: pointer; }
+.cvm-msg-tpl textarea { min-height: 190px; }
+@media (max-width: 782px) {
+	.cvm-msg-layout { grid-template-columns: minmax(0, 1fr); }
+	.cvm-msg-layout.is-open .cvm-msg-list { display: none; }
+	.cvm-msg-layout:not(.is-open) .cvm-msg-conv { display: none; }
+	.cvm-msg-back { display: inline-block; margin-bottom: 10px; }
+	.cvm-msg { max-width: 90%; }
+}

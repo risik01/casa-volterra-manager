@@ -308,4 +308,47 @@ final class Beds24Adapter implements ChannelAdapter {
 			)
 		);
 	}
+
+	/**
+	 * @return array<int,array{id:string,booking_id:string,source:string,body:string,read:bool,time:string}>
+	 */
+	public function fetch_messages( int $max_age ): array {
+		$out = array();
+		foreach ( $this->api->list_messages( (string) Settings::get( 'beds24.property_id', '' ), $max_age ) as $m ) {
+			$id   = (string) ( $m['id'] ?? '' );
+			$body = trim( (string) ( $m['message'] ?? '' ) );
+			if ( '' === $body && ! empty( $m['attachmentName'] ) ) {
+				$body = '[Allegato: ' . $m['attachmentName'] . ' — aprilo sul portale]';
+			}
+			if ( '' === $id || '' === $body || empty( $m['bookingId'] ) ) {
+				continue;
+			}
+			$source = (string) ( $m['source'] ?? 'system' );
+			$out[]  = array(
+				'id'         => $id,
+				'booking_id' => (string) $m['bookingId'],
+				'source'     => in_array( $source, array( 'guest', 'host', 'system', 'internalNote' ), true ) ? $source : 'system',
+				'body'       => $body,
+				'read'       => ! empty( $m['read'] ),
+				'time'       => Util::to_mysql_datetime( (string) ( $m['time'] ?? '' ) ) ?? Util::now_mysql(),
+			);
+		}
+		usort( $out, static fn( $x, $y ) => strcmp( $x['time'], $y['time'] ) );
+		return $out;
+	}
+
+	/**
+	 * @return string ID del messaggio, se Beds24 lo restituisce.
+	 */
+	public function send_message( string $booking_id, string $body ): string {
+		$r = $this->api->send_message( $booking_id, $body );
+		return (string) ( $r['new']['id'] ?? $r['id'] ?? '' );
+	}
+
+	/**
+	 * @param string[] $ids
+	 */
+	public function mark_messages_read( array $ids ): void {
+		$this->api->mark_messages_read( $ids );
+	}
 }

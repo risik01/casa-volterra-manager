@@ -136,6 +136,24 @@ final class Mailer {
 		return self::send( $to, '[' . Settings::get( 'property.name', 'Casa Volterra' ) . '] ' . $subject, $html, $text );
 	}
 
+	/**
+	 * Avviso a te che non dipende dalle opzioni della prenotazione diretta.
+	 *
+	 * @param string[] $lines
+	 */
+	public static function notice( string $subject, array $lines ): bool {
+		$to   = (string) Settings::get( 'direct.email_admin', '' );
+		$to   = is_email( $to ) ? $to : (string) get_option( 'admin_email' );
+		$text = implode( "\n", $lines ) . "\n\n— Casa Volterra Manager";
+		return self::plain( $to, '[' . Settings::get( 'property.name', 'Casa Volterra' ) . '] ' . $subject, $text );
+	}
+
+	/** Email semplice, solo testo. */
+	public static function plain( string $to, string $subject, string $text ): bool {
+		$html = '<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55">' . nl2br( make_clickable( esc_html( $text ) ) ) . '</div>';
+		return self::send( $to, $subject, $html, $text );
+	}
+
 	private static function send( string $to, string $subject, string $html, string $text ): bool {
 		$from_name  = (string) Settings::get( 'direct.email_from_name', '' );
 		$from_name  = '' !== $from_name ? $from_name : (string) Settings::get( 'property.name', 'Casa Volterra' );

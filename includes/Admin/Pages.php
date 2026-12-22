@@ -341,7 +341,7 @@ final class Pages {
 			return;
 		}
 		$currency = (string) $b['currency'];
-		echo '<div class="cvm-detail-head"><h2>' . esc_html( self::guest_name( $b ) ) . '</h2> ' . self::channel_badge( (string) $b['channel'] ) . ' ' . self::status_badge( (string) $b['status'] ) . ( (int) $b['is_simulated'] ? ' <span class="cvm-sim-tag">prova</span>' : '' ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<div class="cvm-detail-head"><h2>' . esc_html( self::guest_name( $b ) ) . '</h2> ' . self::channel_badge( (string) $b['channel'] ) . ' ' . self::status_badge( (string) $b['status'] ) . ( (int) $b['is_simulated'] ? ' <span class="cvm-sim-tag">prova</span>' : '' ) . ( Modules::enabled( 'messages' ) && 'block' !== $b['status'] ? ' <a class="button" href="' . esc_url( admin_url( 'admin.php?page=cvm-messages&booking=' . (int) $b['id'] ) ) . '">Messaggi</a>' : '' ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '<div class="cvm-grid">';
 
 		echo '<section class="cvm-card"><h2>Soggiorno</h2><dl class="cvm-dl">';

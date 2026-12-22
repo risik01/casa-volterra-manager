@@ -332,4 +332,35 @@ final class Beds24Simulator {
 	public function send_message( string $booking_id, string $message ): array {
 		return array( 'success' => true );
 	}
+
+	/**
+	 * Un messaggio di prova per le prime prenotazioni dai portali.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function list_messages( string $property_id, int $max_age ): array {
+		$this->spend( 1 );
+		$texts = array( 'Hi! Is there parking close to the apartment?', 'Buongiorno, a che ora possiamo arrivare?' );
+		$out   = array();
+		foreach ( $this->get_bookings( array( 'departureFrom' => Util::today(), 'arrivalTo' => Util::add_days( Util::today(), 120 ) ) )['items'] as $b ) {
+			if ( ! in_array( $b['status'], array( 'confirmed', 'new' ), true ) || count( $out ) >= count( $texts ) ) {
+				continue;
+			}
+			$out[] = array(
+				'id'        => 900000 + count( $out ),
+				'bookingId' => $b['id'],
+				'message'   => $texts[ count( $out ) ],
+				'source'    => 'guest',
+				'read'      => false,
+				'time'      => gmdate( 'Y-m-d\TH:i:s\Z', time() - HOUR_IN_SECONDS * ( 1 + count( $out ) ) ),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * @param string[] $ids
+	 */
+	public function mark_messages_read( array $ids ): void {
+	}
 }

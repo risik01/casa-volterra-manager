@@ -2,7 +2,7 @@
 
 Plugin WordPress che sostituisce Smoobu, PriceLabs e Vikey per Casa Volterra. Beds24 fa solo da collegamento certificato con Airbnb, Booking.com e Vrbo; tutto il resto vive qui.
 
-Versione **0.3.1**: calendario, collegamento Beds24 con verifica guidata, iCal, import da Smoobu, API per Home Assistant, prenotazione diretta sul sito con Stripe, **prezzi dinamici, prezzi diversi per ogni portale e radar eventi con Claude**. È un unico plugin a moduli: in *Casa Volterra → Moduli* ogni parte si accende e si spegne. Le fasi successive (check-in e adempimenti, messaggi, statistiche) compariranno lì come nuovi moduli.
+Versione **0.4.0**: calendario, collegamento Beds24 con verifica guidata, iCal, import da Smoobu, API per Home Assistant, prenotazione diretta sul sito con Stripe, **prezzi dinamici, prezzi diversi per ogni portale e radar eventi con Claude**. È un unico plugin a moduli: in *Casa Volterra → Moduli* ogni parte si accende e si spegne. Le fasi successive (check-in, adempimenti, statistiche) compariranno lì come nuovi moduli.
 
 ## Requisiti
 
@@ -25,6 +25,7 @@ Versione **0.3.1**: calendario, collegamento Beds24 con verifica guidata, iCal, 
 | Import da Smoobu | Storico delle prenotazioni prima di disdire Smoobu |
 | Home Assistant | Stato della casa con token e notifiche via webhook |
 | Prenotazione diretta | Motore di prenotazione sul sito con Stripe |
+| Messaggi | Conversazioni dei portali, risposte, messaggi automatici da approvare o inviare da soli |
 | Prezzi | Prezzi dinamici, un prezzo per ogni portale, festività, eventi, radar con Claude e apprendimento |
 
 Spegnere un modulo non cancella dati né impostazioni: si nascondono le sue pagine, si fermano le sue attività automatiche e i suoi indirizzi API smettono di rispondere.
@@ -93,6 +94,10 @@ Quando cambi le regole dei portali, il plugin rimanda da solo i giorni interessa
 - *Approva da solo gli eventi sicuri*: solo con fonte e affidabilità almeno 80%.
 - Costi: ogni ricerca web costa 1 centesimo di dollaro più i token; con 8 ricerche a settimana sono pochi dollari l'anno. In pagina vedi il consumo del mese e c'è un tetto di scansioni mensili.
 - **Apprendimento**: dopo ogni evento il plugin misura il ricavo per notte disponibile nelle notti dell'evento contro le 4 settimane intorno, e corregge la stima (di default 70% vecchia, 30% osservata). Gli eventi che si ripetono vengono riproposti l'anno dopo con la stima corretta. Con almeno 2 eventi misurati, anche l'aumento della categoria tiene conto di quanto osservato.
+
+## Messaggi
+
+*Casa Volterra → Messaggi*: conversazioni, coda "Da inviare", messaggi automatici. La lettura avviene ogni 5 minuti (o quando gira il cron). Gli automatismi si accendono da *Messaggi automatici → Prepara i messaggi automatici*, dopo aver spento quelli di Smoobu e MyVikey. "Esito incerto" vuol dire che la connessione è caduta durante l'invio: controlla sul portale prima di rimandare. Test: `php tests/messages.php /percorso/di/wp-load.php`, 37 controlli con un Beds24 finto.
 
 ## Prenotazione diretta
 

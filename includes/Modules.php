@@ -56,8 +56,8 @@ final class Modules {
 			),
 			'messages'      => array(
 				'name'        => 'Messaggi e automazioni',
-				'description' => 'Casella unica dei portali, modelli e invii automatici.',
-				'planned'     => 'Fase 4',
+				'description' => 'Casella unica dei portali, modelli in italiano e inglese, invii da approvare o automatici.',
+				'default'     => true,
 			),
 			'pricing'       => array(
 				'name'        => 'Prezzi: dinamici, per portale, radar eventi',

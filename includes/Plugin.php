@@ -41,6 +41,9 @@ final class Plugin {
 		if ( Modules::enabled( 'pricing' ) ) {
 			Pricing\Module::init();
 		}
+		if ( Modules::enabled( 'messages' ) ) {
+			Messages\Module::init();
+		}
 		Updater::init();
 
 		if ( is_admin() ) {

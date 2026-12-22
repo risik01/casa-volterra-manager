@@ -158,6 +158,30 @@ final class Installer {
 ) {$charset};"
 		);
 
+		$messages = self::table( 'messages' );
+		dbDelta(
+			"CREATE TABLE {$messages} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  booking_id bigint(20) unsigned NOT NULL,
+  external_id varchar(64) NOT NULL DEFAULT '',
+  dedupe varchar(120) NOT NULL,
+  direction varchar(20) NOT NULL DEFAULT 'host',
+  via varchar(10) NOT NULL DEFAULT 'portal',
+  template varchar(30) NOT NULL DEFAULT '',
+  body longtext NOT NULL,
+  status varchar(20) NOT NULL DEFAULT 'draft',
+  is_read tinyint(1) NOT NULL DEFAULT 0,
+  error text NULL,
+  message_at datetime NOT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY dedupe (dedupe),
+  KEY booking (booking_id),
+  KEY status (status)
+) {$charset};"
+		);
+
 		dbDelta(
 			"CREATE TABLE {$log} (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

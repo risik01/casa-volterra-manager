@@ -116,6 +116,7 @@ final class Settings {
 
 		$s += self::direct_schema();
 
+		$s += Messages\Templates::schema();
 		foreach ( Modules::all() as $id => $m ) {
 			if ( empty( $m['core'] ) && empty( $m['planned'] ) ) {
 				$s[ "modules.{$id}" ] = array( 'type' => 'bool', 'default' => $m['default'] ?? true, 'label' => $m['name'] );
