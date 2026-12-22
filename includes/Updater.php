@@ -91,7 +91,8 @@ final class Updater {
 		if ( plugin_basename( CVM_FILE ) !== $plugin_file ) {
 			return $update;
 		}
-		$rel = self::latest();
+		// "Verifica di nuovo" in Bacheca → Aggiornamenti interroga subito GitHub.
+		$rel = self::latest( is_admin() && ! empty( $_GET['force-check'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( ! $rel || '' === $rel['package'] ) {
 			return $update;
 		}
