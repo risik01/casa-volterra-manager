@@ -405,7 +405,7 @@ final class Rest {
 
 	private static function legal( string $kind ): \WP_REST_Response {
 		$d = LegalPages::draft( $kind );
-		return new \WP_REST_Response( array( 'ok' => true, 'message' => $d['created'] ? 'Bozza creata: la trovi in Pagine, tra le bozze.' : 'Questa pagina c\'è già: la trovi in Pagine.', 'edit' => $d['url'] ) );
+		return new \WP_REST_Response( array( 'ok' => true, 'message' => $d['created'] ? 'Bozza creata: la trovi in Pagine, tra le bozze.' : ( $d['updated'] ? 'Bozza aggiornata con le impostazioni di adesso.' : 'Questa pagina l\'hai già modificata o pubblicata: non la tocco. La trovi in Pagine.' ), 'edit' => $d['url'] ) );
 	}
 
 	public static function admin_test_stripe() {

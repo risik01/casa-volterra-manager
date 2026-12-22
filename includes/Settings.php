@@ -328,6 +328,7 @@ final class Settings {
 			'direct.custom_css'           => array( 'type' => 'css', 'default' => '', 'label' => 'CSS personalizzato', 'help' => 'Le regole partono da .cvm-bw (il contenitore del widget).' ),
 
 			// Condizioni, campi, pagine.
+			'direct.house_rules'          => array( 'type' => 'textarea', 'default' => "Gli animali non sono ammessi.\nÈ vietato fumare in tutta la casa.\nFeste ed eventi non sono ammessi.", 'label' => 'Regole della casa', 'help' => 'Una per riga. Compaiono nella bozza delle condizioni.' ),
 			'direct.terms_url'            => array( 'type' => 'url', 'default' => '', 'label' => 'Pagina dei termini e condizioni' ),
 			'direct.privacy_url'          => array( 'type' => 'url', 'default' => '', 'label' => 'Pagina della privacy' ),
 			'direct.ask_phone'            => array( 'type' => 'select', 'default' => 'required', 'options' => $ask, 'label' => 'Telefono' ),

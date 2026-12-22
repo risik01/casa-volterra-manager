@@ -136,7 +136,7 @@ final class MessagesPage {
 		Form::open( 'messages', $paths, 'cvm-messages&tab=modelli' );
 		echo '<section class="cvm-card cvm-section"><h2>Generale</h2>';
 		Form::table( $gen );
-		echo '<details><summary>Come arrivare nelle altre lingue</summary><p class="description">Vuoto = si usa il testo inglese.</p>';
+		echo '<details><summary>Come arrivare nelle altre lingue</summary><p class="description">Vuoto = si usa la guida, oppure il testo inglese.</p>';
 		Form::table( array_values( array_filter( $paths, static fn( $x ) => preg_match( '/directions_(de|fr|es|nl)$/', $x ) ) ) );
 		echo '</details></section>';
 		$when = array( 'booked' => 'Appena arriva la prenotazione', 'arrival' => 'Rispetto all\'arrivo', 'departure' => 'Rispetto alla partenza', 'accepted' => 'Appena accetti i documenti' );

@@ -118,5 +118,13 @@ update_option( Store::OPTION, $keep[0] ?: array(), false );
 update_option( 'cvm_settings', $keep[1] );
 update_option( 'cvm_secrets', $keep[2] ?: array(), false );
 check( CVM\Guide\Store::hash( array( 'title' => 'A', 'body' => "<p>Uno</p>\n<p>Due <strong>x</strong> y</p>" ) ) === CVM\Guide\Store::hash( array( 'title' => 'A', 'body' => '<p>Uno</p><p>Due <strong>x</strong> y</p>' ) ) && CVM\Guide\Store::hash( array( 'title' => 'A', 'body' => '<p>Uno</p>' ) ) !== CVM\Guide\Store::hash( array( 'title' => 'A', 'body' => '<p>Una</p>' ) ), 'gli a capo non fanno invecchiare le traduzioni' );
+$keep = get_option( 'cvm_guide' );
+CVM\Guide\Store::save( array( 'settings' => array( 'source' => 'it', 'langs' => array( 'en' ) ), 'sections' => array(
+	array( 'id' => 'access', 'title' => 'Accesso', 'active' => true, 'body' => '<p>Codice: {lockbox_code}</p><h3>ZTL</h3><p>Dalle 9 alle 22.</p>', 'tr' => array( 'en' => array( 'title' => 'Access', 'body' => '<p>Code: {lockbox_code}</p><h3>ZTL</h3><p>From 9 to 22.</p>' ) ) ),
+	array( 'id' => 'parking', 'title' => 'Parcheggio', 'active' => true, 'body' => '<p>Vicino:</p><ul><li>Uno</li><li>Due</li></ul>' ),
+) ) );
+$di = CVM\Guide\Service::directions( 'it' );
+check( str_contains( $di, "- Uno\n- Due" ) && strpos( $di, 'Vicino' ) < strpos( $di, 'ZTL' ) && ! str_contains( $di, 'Codice' ) && str_contains( CVM\Guide\Service::directions( 'en' ), 'From 9' ), 'indicazioni prese dalla guida, senza codici', $di );
+update_option( 'cvm_guide', $keep, false );
 echo "\n{$GLOBALS['p']} superati, {$GLOBALS['f']} falliti\n";
 exit( $GLOBALS['f'] ? 1 : 0 );

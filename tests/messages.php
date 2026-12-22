@@ -55,7 +55,7 @@ foreach ( array_keys( Templates::defaults() ) as $k ) {
 		$modes[ "{$k}_{$l}" ] = Templates::defaults()[ $k ][ $l ];
 	}
 }
-Settings::update( array( 'modules' => array( 'messages' => true ), 'beds24' => array( 'simulation' => false, 'room_id' => '777', 'property_id' => '55' ), 'property' => array( 'address' => 'Vicolo Chinzica 28' ), 'messages' => $modes + array( 'auto_enabled' => false, 'quiet_from' => '21:00', 'quiet_to' => '08:00', 'guide_url' => '', 'checkin_url' => '', 'directions_it' => '', 'directions_en' => '', 'notify_email' => true ) ) );
+Settings::update( array( 'modules' => array( 'messages' => true, 'guide' => false ), 'beds24' => array( 'simulation' => false, 'room_id' => '777', 'property_id' => '55' ), 'property' => array( 'address' => 'Vicolo Chinzica 28' ), 'messages' => $modes + array( 'auto_enabled' => false, 'quiet_from' => '21:00', 'quiet_to' => '08:00', 'guide_url' => '', 'checkin_url' => '', 'directions_it' => '', 'directions_en' => '', 'notify_email' => true ) ) );
 
 $GLOBALS['inbox'] = array();
 $GLOBALS['posts'] = array();
@@ -232,5 +232,6 @@ foreach ( array_keys( CVM\Messages\Templates::defaults() ) as $k ) {
 	}
 }
 check( 'de' === CVM\Messages\Templates::lang( array( 'phone' => '0049 170' ) ) && 'fr' === CVM\Messages\Templates::lang( array( 'country' => 'FR' ) ) && 'en' === CVM\Messages\Templates::lang( array( 'lang' => 'pl' ) ), 'messaggi nella lingua dell\'ospite' );
+Settings::update( array( 'modules' => array( 'guide' => true ) ) );
 echo "\n{$GLOBALS['p']} superati, {$GLOBALS['f']} falliti\n";
 exit( $GLOBALS['f'] ? 1 : 0 );

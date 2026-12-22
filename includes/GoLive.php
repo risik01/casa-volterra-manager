@@ -76,7 +76,7 @@ final class GoLive {
 					$row( 'arrivals', 'Prenotazioni future importate', $next > 0 || isset( $seen['beds24:booking'] ), true, $next . ' arrivi letti da Smoobu.', $adm( 'cvm-checkin' ) ),
 					$row( 'secrets', 'Codice della cassetta e Wi-Fi nella guida', Secrets::has( 'lockbox_code' ) && Secrets::has( 'wifi_password' ), true, '', $adm( 'cvm-guide#opzioni' ) ),
 					$row( 'guide', 'Guida tradotta', ! $guide, false, $guide ? count( $guide ) . ' traduzioni da rivedere.' : '', $adm( 'cvm-guide' ) ),
-					$row( 'directions', 'Indicazioni per arrivare', '' !== trim( (string) Settings::get( 'messages.directions_it', '' ) ), false, 'Servono al messaggio "Istruzioni per l\'arrivo".', $adm( 'cvm-messages&tab=modelli' ) ),
+					$row( 'directions', 'Indicazioni per arrivare', '' !== Messages\Templates::directions( 'it' ), false, 'Servono al messaggio "Istruzioni per l\'arrivo".', $adm( 'cvm-messages&tab=modelli' ) ),
 					$row( 'police', 'Alloggiati Web collegato', Police\Client::configured() && '' !== Police\Tables::updated(), true, Police\Client::configured() && '' === Police\Tables::updated() ? 'Le chiavi ci sono. Mancano le tabelle dei comuni: si scaricano da sole la mattina, oppure premi "Prova e scarica le tabelle".' : '', $adm( 'cvm-checkin&tab=collegamenti' ) ),
 					$row( 'login', 'Accesso con codice', Vault::login_on(), true, '', $adm( 'cvm-checkin&tab=ricevute' ) ),
 					$row( 'privacy', 'Pagina privacy', '' !== (string) Settings::get( 'direct.privacy_url', '' ), true, 'Compare nel check-in: deve citare documenti, Stripe e Alloggiati Web.', $adm( 'cvm-direct' ) ),

@@ -9,19 +9,35 @@ defined( 'ABSPATH' ) || exit;
 /** Bozze delle pagine privacy e condizioni, riempite con le impostazioni. Restano bozze finché non le pubblica il titolare. */
 final class LegalPages {
 
-	/** @return array{id:int,url:string,created:bool} */
+	/** @return array{id:int,url:string,created:bool,updated:bool} */
 	public static function draft( string $kind ): array {
 		$key = 'terms' === $kind ? 'terms' : 'privacy';
 		$old = get_posts( array( 'post_type' => 'page', 'post_status' => array( 'draft', 'publish', 'pending', 'private' ), 'meta_key' => '_cvm_legal', 'meta_value' => $key, 'numberposts' => 1 ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+		$txt = 'terms' === $key ? self::terms() : self::privacy();
 		$id  = $old ? (int) $old[0]->ID : 0;
-		if ( ! $id ) {
-			$id = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'terms' === $key ? 'Condizioni di prenotazione' : 'Privacy degli ospiti', 'post_content' => wp_slash( 'terms' === $key ? self::terms() : self::privacy() ), 'meta_input' => array( '_cvm_legal' => $key ) ), true );
+		$new = ! $id;
+		$upd = false;
+		if ( $new ) {
+			$id = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'terms' === $key ? 'Condizioni di prenotazione' : 'Privacy degli ospiti', 'post_content' => wp_slash( $txt ), 'meta_input' => array( '_cvm_legal' => $key ) ), true );
 			if ( is_wp_error( $id ) ) {
 				throw new \RuntimeException( $id->get_error_message() );
 			}
-			Log::info( 'direct', 'Bozza creata: ' . $key, array( 'pagina' => $id ) );
+		} elseif ( 'draft' === $old[0]->post_status && self::untouched( $old[0] ) ) {
+			wp_update_post( array( 'ID' => $id, 'post_content' => wp_slash( $txt ) ) );
+			$upd = true;
 		}
-		return array( 'id' => (int) $id, 'url' => admin_url( 'post.php?post=' . (int) $id . '&action=edit' ), 'created' => ! $old );
+		if ( $new || $upd ) {
+			update_post_meta( $id, '_cvm_legal_hash', md5( (string) get_post( $id )->post_content ) );
+			Log::info( 'direct', ( $new ? 'Bozza creata: ' : 'Bozza aggiornata: ' ) . $key, array( 'pagina' => $id ) );
+		}
+		return array( 'id' => (int) $id, 'url' => admin_url( 'post.php?post=' . (int) $id . '&action=edit' ), 'created' => $new, 'updated' => $upd );
+	}
+
+	/** Una bozza ritoccata a mano non si sovrascrive mai. */
+	private static function untouched( \WP_Post $p ): bool {
+		$h = (string) get_post_meta( $p->ID, '_cvm_legal_hash', true );
+		// Le prime bozze non avevano l'impronta: valgono come intatte se nessuno le ha più salvate.
+		return '' !== $h ? md5( $p->post_content ) === $h : $p->post_date === $p->post_modified;
 	}
 
 	private static function v( string $path, string $missing ): string {
@@ -72,7 +88,7 @@ final class LegalPages {
 				array( 'Prezzo e pagamento', $dep . ' Il pagamento con carta è gestito da Stripe. L\'imposta di soggiorno non è compresa e si paga con il check-in online.' ),
 				array( 'Cancellazione', ( $days > 0 ? 'Fino a ' . $days . ' giorni prima dell\'arrivo ricevi il rimborso completo.' : 'Il rimborso completo non è previsto.' ) . ' Dopo, il rimborso è del ' . $late . '%. Per i soggiorni con date fissate non si applica il recesso di 14 giorni previsto per gli acquisti online.' ),
 				array( 'Arrivo e partenza', 'Arrivo dalle ' . esc_html( (string) Settings::get( 'property.checkin_time', '' ) ) . ', partenza entro le ' . esc_html( (string) Settings::get( 'property.checkout_time', '' ) ) . '. Prima dell\'arrivo ogni ospite va registrato con il check-in online, come chiede la legge. Senza registrazione non possiamo consegnare l\'accesso.' ),
-				array( 'Uso della casa', array( 'Possono soggiornare al massimo ' . (int) Settings::get( 'property.max_guests', 4 ) . ' persone, tutte registrate.', 'Rispetta le regole della casa scritte nella guida e la quiete dei vicini.', 'I danni causati durante il soggiorno sono a carico di chi ha prenotato.', '[DA CONTROLLARE: animali, fumo, feste]' ) ),
+				array( 'Uso della casa', array_merge( array( 'Possono soggiornare al massimo ' . (int) Settings::get( 'property.max_guests', 4 ) . ' persone, tutte registrate.', 'Rispetta le regole della casa scritte nella guida e la quiete dei vicini.', 'I danni causati durante il soggiorno sono a carico di chi ha prenotato.' ), array_map( 'esc_html', array_values( array_filter( array_map( 'trim', explode( "\n", (string) Settings::get( 'direct.house_rules', '' ) ) ) ) ) ?: array( '[DA SCRIVERE: regole su animali, fumo e feste]' ) ) ) ),
 				array( 'Legge applicabile', 'Si applica la legge italiana. Se sei un consumatore, è competente il giudice del luogo in cui risiedi.' ),
 			)
 		);

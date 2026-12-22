@@ -86,7 +86,7 @@ final class Templates {
 			'messages.notify_email'     => array( 'type' => 'bool', 'default' => true, 'label' => 'Avvisami per email quando scrive un ospite' ),
 			'messages.quiet_from'       => array( 'type' => 'time', 'default' => '21:00', 'label' => 'Non inviare da solo dalle' ),
 			'messages.quiet_to'         => array( 'type' => 'time', 'default' => '08:00', 'label' => 'fino alle' ),
-			'messages.directions_it'    => array( 'type' => 'textarea', 'default' => '', 'label' => 'Come arrivare (italiano)', 'help' => 'Va al posto di {directions}. Non scrivere qui codici di accesso: arriveranno con il check-in online.' ),
+			'messages.directions_it'    => array( 'type' => 'textarea', 'default' => '', 'label' => 'Come arrivare (italiano)', 'help' => 'Va al posto di {directions}. Vuoto = parcheggio e ZTL presi dalla guida, nella lingua dell\'ospite. Non scrivere qui codici di accesso: arriveranno con il check-in online.' ),
 			'messages.directions_en'    => array( 'type' => 'textarea', 'default' => '', 'label' => 'Come arrivare (inglese)' ),
 			'messages.guide_url'        => array( 'type' => 'url', 'default' => '', 'label' => 'Indirizzo di un\'altra guida', 'help' => 'Vuoto = la guida personale del plugin, che parte solo dopo lo sblocco. Compila solo se usi una guida esterna.' ),
 			'messages.checkin_url'      => array( 'type' => 'url', 'default' => '', 'label' => 'Indirizzo di un altro check-in', 'help' => 'Vuoto = il check-in del plugin. Compila solo se usi un servizio esterno.' ),
@@ -133,6 +133,13 @@ final class Templates {
 		return 'en';
 	}
 
+	/** Il testo scritto a mano vince; se manca si usa la guida. */
+	public static function directions( string $lang ): string {
+		$guide = static fn( string $l ): string => \CVM\Modules::enabled( 'guide' ) ? \CVM\Guide\Service::directions( $l ) : '';
+		$t     = trim( (string) Settings::get( "messages.directions_{$lang}", '' ) );
+		return '' !== $t ? $t : ( $guide( $lang ) ?: ( trim( (string) Settings::get( 'messages.directions_en', '' ) ) ?: $guide( 'en' ) ) );
+	}
+
 	/**
 	 * @param array<string,mixed> $b
 	 * @return array<string,string>
@@ -159,7 +166,7 @@ final class Templates {
 			'code_from'     => (string) apply_filters( 'cvm_code_from', '', $b, $date ),
 			'address'       => (string) Settings::get( 'property.address', '' ),
 			'phone'         => (string) Settings::get( 'property.phone', '' ),
-			'directions'    => (string) Settings::get( "messages.directions_{$lang}", '' ) ?: (string) Settings::get( 'messages.directions_en', '' ),
+			'directions'    => self::directions( $lang ),
 			'guide_link'    => (string) apply_filters( 'cvm_guide_link', (string) Settings::get( 'messages.guide_url', '' ), $b ),
 			'checkin_link'  => (string) apply_filters( 'cvm_checkin_link', (string) Settings::get( 'messages.checkin_url', '' ), $b ),
 		);

@@ -144,6 +144,40 @@ final class Service {
 		);
 	}
 
+	/** Come arrivare, preso dalla guida: parcheggio e zona a traffico limitato, mai righe con codici o password. */
+	public static function directions( string $lang ): string {
+		$g   = Store::get();
+		$src = (string) $g['settings']['source'];
+		$out = array();
+		foreach ( $g['sections'] as $s ) {
+			if ( empty( $s['active'] ) || ! in_array( $s['id'], array( 'access', 'parking' ), true ) ) {
+				continue;
+			}
+			$body = (string) ( $lang === $src ? $s['body'] : ( $s['tr'][ $lang ]['body'] ?? '' ) );
+			if ( 'access' === $s['id'] ) {
+				$at   = strpos( $body, '<h3' ); // Prima del primo titolo c'è come si entra: arriva dopo, con la guida.
+				$body = false === $at ? '' : substr( $body, $at );
+			}
+			if ( '' === trim( $body ) || preg_match( '/\{(lockbox_code|wifi_password|wifi_name)\}/', $body ) ) {
+				continue;
+			}
+			$txt = (string) preg_replace( array( '#<li[^>]*>#', '#</(p|h[1-6]|li|ul|ol)>|<br\s*/?>#' ), array( '- ', "\n" ), $body );
+			$txt = html_entity_decode( wp_strip_all_tags( $txt ), ENT_QUOTES, 'UTF-8' );
+			$txt = trim( (string) preg_replace( array( '/[ \t]+/', '/ *\n */', '/\n{3,}/' ), array( ' ', "\n", "\n\n" ), $txt ) );
+			foreach ( array( 'lockbox_code', 'wifi_password' ) as $k ) {
+				$v = (string) \CVM\Secrets::get( $k );
+				if ( '' !== $v && str_contains( $txt, $v ) ) {
+					$txt = ''; // Un codice scritto a mano nel testo non deve uscire da qui.
+				}
+			}
+			if ( '' !== $txt ) {
+				$out[ $s['id'] ] = $txt;
+			}
+		}
+		krsort( $out ); // Prima il parcheggio.
+		return implode( "\n\n", $out );
+	}
+
 	public static function rebook_url(): string {
 		return \CVM\Modules::enabled( 'direct' ) ? Frontend::booking_page_url() : home_url( '/' );
 	}
