@@ -1,8 +1,10 @@
 <?php
 namespace CVM\Admin;
 
+use CVM\Direct\Availability;
 use CVM\Direct\Frontend;
 use CVM\Direct\Mailer;
+use CVM\Direct\Quote;
 use CVM\Direct\Rest as DirectRest;
 use CVM\Direct\Stripe;
 use CVM\Direct\Texts;
@@ -90,7 +92,7 @@ final class DirectPage {
 				self::embed_tab( $redirect );
 				break;
 			default:
-				self::section( 'Prezzi', 'Quanto paga chi prenota sul tuo sito. Si parte dal prezzo di ogni notte del calendario.', array( 'direct.discount_pct', 'direct.weekly_discount_pct', 'direct.monthly_discount_pct', 'direct.cleaning_fee', 'direct.extra_guest_from', 'direct.extra_guest_fee', 'direct.fallback_price' ), $redirect, 'prices' );
+				self::section( 'Prezzi', 'Quanto paga chi prenota sul tuo sito. Si parte dal prezzo di ogni notte del calendario.', array( 'direct.discount_pct', 'direct.weekly_discount_pct', 'direct.monthly_discount_pct', 'direct.cleaning_fee', 'direct.extra_guest_from', 'direct.extra_guest_unit', 'direct.extra_guest_fee', 'direct.fallback_price' ), $redirect, 'prices' );
 				self::example();
 				self::section( 'Soggiorno', 'Il soggiorno minimo di ogni giorno arriva da Beds24 e dal calendario; qui c\'è quello di riserva.', array( 'direct.min_nights_default', 'direct.max_nights', 'direct.min_advance_days', 'direct.same_day_cutoff', 'direct.max_advance_days', 'direct.arrival_days', 'direct.departure_days' ), $redirect, 'stay' );
 				self::section( 'Ospiti', 'Il numero massimo di ospiti si imposta in Impostazioni → Struttura (ora: ' . (int) Settings::get( 'property.max_guests', 4 ) . ').', array( 'direct.allow_children', 'direct.allow_infants', 'direct.infants_count', 'direct.allow_pets', 'direct.pet_fee' ), $redirect, 'guests' );
@@ -116,39 +118,62 @@ final class DirectPage {
 		echo '</section>';
 	}
 
-	/** Un conto vero con i valori salvati, per capire cosa fa ogni campo. */
-	private static function example(): void {
-		$get  = static fn( string $k ): float => (float) Settings::get( 'direct.' . $k, 0 );
-		$max  = max( 1, (int) Settings::get( 'property.max_guests', 4 ) );
-		$free = (int) $get( 'extra_guest_from' );
-		$pct  = static fn( float $v ): string => rtrim( rtrim( number_format( $v, 1, ',', '' ), '0' ), ',' ) . '%';
-		$cols = array_unique( array( min( 2, $max ), $max ) );
-		$rows = array(
-			'3 notti da 100 €' => static fn( int $g ): float => 300.0,
-			'Sconto sito ' . $pct( $get( 'discount_pct' ) ) => static fn( int $g ): float => -300 * $get( 'discount_pct' ) / 100,
-			'Ospiti in più'    => static fn( int $g ): float => $free > 0 ? max( 0, $g - $free ) * $get( 'extra_guest_fee' ) * 3 : 0.0,
-			'Pulizie finali'   => static fn( int $g ): float => $get( 'cleaning_fee' ),
-		);
-		$sum = array_fill_keys( $cols, 0.0 );
-		echo '<section class="cvm-card cvm-section" id="esempio"><h2>Esempio con i valori salvati</h2><p class="cvm-lead">Tre notti che nel calendario costano 100 € l\'una. La tassa di soggiorno è a parte.</p><table class="widefat striped" style="max-width:560px"><thead><tr><th></th>';
-		foreach ( $cols as $g ) {
-			echo '<th>' . esc_html( 1 === $g ? '1 ospite' : $g . ' ospiti' ) . '</th>';
-		}
-		echo '</tr></thead><tbody>';
-		foreach ( $rows as $label => $f ) {
-			echo '<tr><td>' . esc_html( $label ) . '</td>';
-			foreach ( $cols as $g ) {
-				$v          = round( $f( $g ), 2 );
-				$sum[ $g ] += $v;
-				echo '<td>' . esc_html( ( $v < 0 ? '−' : '' ) . Util::money( abs( $v ) ) ) . '</td>';
+	/** Primo soggiorno libero di 3 notti a partire da un giorno. */
+	private static function free_stay( string $from ): string {
+		for ( $i = 0; $i < 60; $i++ ) {
+			$d = Util::add_days( $from, $i );
+			if ( ! Availability::check( $d, Util::add_days( $d, 3 ) )['errors'] ) {
+				return $d;
 			}
-			echo '</tr>';
 		}
-		echo '<tr><td><strong>Totale</strong></td>';
-		foreach ( $sum as $v ) {
-			echo '<td><strong>' . esc_html( Util::money( $v ) ) . '</strong></td>';
+		return '';
+	}
+
+	/** Preventivi veri, con le date libere e i prezzi del calendario. */
+	private static function example(): void {
+		$max  = max( 1, (int) Settings::get( 'property.max_guests', 4 ) );
+		$t    = Util::today();
+		$july = substr( $t, 0, 4 ) . '-07-10';
+		$july = $july <= $t ? Util::add_days( $july, 365 ) : $july;
+		$when = array_values( array_unique( array_filter( array( self::free_stay( Util::add_days( $t, 1 ) ), self::free_stay( $july ) ) ) ) );
+		if ( ! $when ) {
+			return;
 		}
-		echo '</tr></tbody></table></section>';
+		echo '<section class="cvm-card cvm-section" id="esempio"><h2>Quanto paga davvero l\'ospite</h2><p class="cvm-lead">Preventivi veri di 3 notti: prime date libere, prezzi del calendario e valori salvati qui sopra. La tassa di soggiorno è a parte.</p>';
+		foreach ( $when as $d ) {
+			$q = array();
+			for ( $g = min( 2, $max ); $g <= $max; $g++ ) {
+				$q[ $g ] = Quote::calculate( Quote::input( array( 'arrival' => $d, 'departure' => Util::add_days( $d, 3 ), 'adults' => $g ) ), 'it' );
+			}
+			$rows = array();
+			foreach ( $q as $x ) {
+				foreach ( $x['lines'] as $l ) {
+					$rows[ $l['key'] ] = 'accommodation' === $l['key'] ? '3 notti, già scontate' : $l['label'];
+				}
+			}
+			echo '<h3>' . esc_html( ucfirst( wp_date( 'D j F Y', (int) strtotime( $d . ' 12:00 UTC' ) ) ) . ', 3 notti' ) . '</h3><table class="widefat striped" style="max-width:620px"><thead><tr><th></th>';
+			foreach ( $q as $g => $x ) {
+				echo '<th>' . esc_html( 1 === $g ? '1 ospite' : $g . ' ospiti' ) . '</th>';
+			}
+			echo '</tr></thead><tbody>';
+			foreach ( $rows as $key => $label ) {
+				echo '<tr><td>' . esc_html( $label ) . '</td>';
+				foreach ( $q as $x ) {
+					$v = array_sum( array_column( array_filter( $x['lines'], static fn( $l ) => $l['key'] === $key ), 'amount' ) );
+					echo '<td>' . ( $v ? esc_html( ( $v < 0 ? '−' : '' ) . Util::money( abs( $v ) ) ) : '—' ) . '</td>';
+				}
+				echo '</tr>';
+			}
+			foreach ( array( 'Totale' => 1, 'In media a notte' => 3 ) as $label => $n ) {
+				echo '<tr><td><strong>' . esc_html( $label ) . '</strong></td>';
+				foreach ( $q as $x ) {
+					echo '<td><strong>' . esc_html( Util::money( $x['total'] / $n ) ) . '</strong></td>';
+				}
+				echo '</tr>';
+			}
+			echo '</tbody></table>';
+		}
+		echo '</section>';
 	}
 
 	private static function status_strip(): void {

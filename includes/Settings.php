@@ -281,7 +281,8 @@ final class Settings {
 			'direct.monthly_discount_pct' => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 60, 'step' => 0.5, 'unit' => '%', 'label' => 'Altro sconto da 28 notti in su', 'help' => 'Da 28 notti vale il più alto tra questo e quello da 7. 0 = nessuno.' ),
 			'direct.cleaning_fee'         => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 1000, 'step' => 1, 'unit' => '€ a soggiorno', 'label' => 'Pulizie finali, pagate dall\'ospite', 'help' => 'Si aggiunge una volta sola al totale, qualunque sia il numero di notti. Non è quanto paghi tu a chi pulisce: quello sta in Pulizie → Tariffa.' ),
 			'direct.extra_guest_from'     => array( 'type' => 'int', 'default' => 0, 'min' => 0, 'max' => 30, 'unit' => 'ospiti', 'label' => 'Ospiti compresi nel prezzo della notte', 'help' => 'Chi è in più paga il supplemento qui sotto. 0 = compresi tutti, nessun supplemento.' ),
-			'direct.extra_guest_fee'      => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 500, 'step' => 1, 'unit' => '€ a notte', 'label' => 'Supplemento per ogni ospite in più', 'help' => 'Contano adulti e bambini, non i neonati.' ),
+			'direct.extra_guest_unit'     => array( 'type' => 'select', 'default' => 'eur', 'options' => array( 'eur' => 'Euro a notte per ospite', 'pct' => 'Percentuale sul prezzo della notte' ), 'label' => 'Supplemento calcolato in', 'help' => 'La percentuale segue le stagioni: in estate, quando la notte costa di più, sale anche il supplemento.' ),
+			'direct.extra_guest_fee'      => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 500, 'step' => 0.5, 'unit' => 'pct' === self::raw_extra_unit() ? '% per ogni ospite in più' : '€ a notte per ogni ospite in più', 'label' => 'Supplemento per ogni ospite in più', 'help' => 'Contano adulti e bambini, non i neonati.' ),
 			'direct.allow_children'       => array( 'type' => 'bool', 'default' => true, 'label' => 'Bambini ammessi' ),
 			'direct.allow_infants'        => array( 'type' => 'bool', 'default' => true, 'label' => 'Neonati ammessi (sotto i 2 anni)' ),
 			'direct.infants_count'        => array( 'type' => 'bool', 'default' => false, 'label' => 'I neonati contano negli ospiti massimi' ),
@@ -581,6 +582,12 @@ final class Settings {
 			);
 		}
 		return $out;
+	}
+
+	/** Letta direttamente dall'opzione: lo schema non può chiamare se stesso. */
+	private static function raw_extra_unit(): string {
+		$o = get_option( 'cvm_settings', array() );
+		return is_array( $o ) && 'pct' === ( $o['direct']['extra_guest_unit'] ?? '' ) ? 'pct' : 'eur';
 	}
 
 	/**

@@ -156,7 +156,8 @@ final class Quote {
 			$lines[] = array(
 				'key'    => 'extra_guests',
 				'label'  => Texts::get( 'line_extra_guests', $lang ),
-				'amount' => round( ( $paying_guests - $from ) * $fee * $n_nights, 2 ),
+				// In percentuale si calcola sul prezzo delle notti già scontato per il sito.
+				'amount' => round( ( $paying_guests - $from ) * ( 'pct' === Settings::get( 'direct.extra_guest_unit', 'eur' ) ? $accom * min( 100, $fee ) / 100 : $fee * $n_nights ), 2 ),
 			);
 		}
 

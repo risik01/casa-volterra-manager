@@ -700,5 +700,16 @@ check( ! CVM\Direct\LegalPages::draft( 'terms' )['updated'] && str_starts_with( 
 check( $d1['id'] === $d2['id'] && 'draft' === get_post_status( $d1['id'] ) && str_contains( get_post( $d1['id'] )->post_content, 'Alloggiati Web' ) && str_contains( get_post( $d1['id'] )->post_content, 'dopo 7 giorni' ) && str_contains( get_post( $tp['id'] )->post_content, 'Cancellazione' ), 'bozze di privacy e condizioni, mai doppie' );
 wp_delete_post( $d1['id'], true );
 wp_delete_post( $tp['id'], true );
+// Supplemento per ospite in più: euro o percentuale.
+Settings::update( array( 'direct' => array( 'extra_guest_from' => 2, 'extra_guest_unit' => 'pct', 'extra_guest_fee' => 5, 'arrival_days' => array( '0', '1', '2', '3', '4', '5', '6' ) ) ) );
+$day = Util::add_days( Util::today(), 200 );
+$amt = static function ( int $g ) use ( $day ): array {
+	$l = array_column( Quote::calculate( Quote::input( array( 'arrival' => $day, 'departure' => Util::add_days( $day, 3 ), 'adults' => $g ) ), 'it' )['lines'], 'amount', 'key' );
+	return array( (float) $l['accommodation'], (float) ( $l['extra_guests'] ?? 0 ) );
+};
+check( $amt( 2 )[0] > 0 && 0.0 === $amt( 2 )[1] && abs( $amt( 4 )[1] - round( $amt( 4 )[0] * 0.10, 2 ) ) < 0.011, 'supplemento in percentuale: 2 ospiti in più al 5% fanno 10%', array( $amt( 2 ), $amt( 4 ) ) );
+Settings::update( array( 'direct' => array( 'extra_guest_unit' => 'eur', 'extra_guest_fee' => 8 ) ) );
+check( 24.0 === $amt( 3 )[1] && 48.0 === $amt( 4 )[1], 'supplemento in euro: 8 € a notte per ospite', array( $amt( 3 ), $amt( 4 ) ) );
+Settings::update( array( 'direct' => array( 'extra_guest_from' => 0, 'extra_guest_fee' => 0 ) ) );
 echo "\n{$GLOBALS['cvm_passed']} superati, {$GLOBALS['cvm_failed']} falliti\n";
 exit( $GLOBALS['cvm_failed'] > 0 ? 1 : 0 );

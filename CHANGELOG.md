@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.1 — supplemento ospiti in euro o in percentuale
+
+- Prenotazione diretta: il supplemento per ogni ospite in più può essere in euro a notte o in percentuale sul prezzo della notte.
+- L'esempio di conto usa date libere e prezzi veri del calendario, per 2, 3 e 4 ospiti.
+
 ## 0.22.0 — ospiti della TV dalle prenotazioni, prezzi più chiari
 
 - ScreenTV: nome, date e guida dell'ospite si possono prendere dalle prenotazioni del plugin invece che da Smoobu. Spento; la pagina mostra il confronto campo per campo. Si accende solo dopo il passaggio della TV.
