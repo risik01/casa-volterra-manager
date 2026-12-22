@@ -12,10 +12,23 @@ if ( empty( $cvm_settings['general']['delete_data_on_uninstall'] ) ) {
 }
 
 global $wpdb;
-foreach ( array( 'bookings', 'rates', 'events', 'log', 'payments', 'messages', 'checkins' ) as $cvm_table ) {
+// Dati degli ospiti e ricevute della Polizia non si cancellano mai: restano, cifrati, con le loro prenotazioni e le chiavi.
+$cvm_keep = array();
+foreach ( array( 'checkins', 'receipts' ) as $cvm_table ) {
+	if ( $wpdb->get_var( "SHOW TABLES LIKE '{$wpdb->prefix}cvm_{$cvm_table}'" ) && $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}cvm_{$cvm_table}" ) ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$cvm_keep = array( 'bookings', 'checkins', 'receipts', 'cvm_secrets', 'cvm_vault' );
+	}
+}
+foreach ( array( 'bookings', 'rates', 'events', 'log', 'payments', 'messages', 'checkins', 'receipts' ) as $cvm_table ) {
+	if ( in_array( $cvm_table, $cvm_keep, true ) ) {
+		continue;
+	}
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}cvm_{$cvm_table}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 }
-foreach ( array( 'cvm_settings', 'cvm_secrets', 'cvm_db_version', 'cvm_sync_state', 'cvm_beds24_state', 'cvm_sim_anchor', 'cvm_sim_extra', 'cvm_sim_rates', 'cvm_sim_purged', 'cvm_beds24_verify', 'cvm_direct_lock', 'cvm_direct_push_queue', 'cvm_direct_cancel_queue', 'cvm_stripe_webhook_seen', 'cvm_messages_state', 'cvm_guide' ) as $cvm_option ) {
+foreach ( array( 'cvm_settings', 'cvm_secrets', 'cvm_db_version', 'cvm_sync_state', 'cvm_beds24_state', 'cvm_sim_anchor', 'cvm_sim_extra', 'cvm_sim_rates', 'cvm_sim_purged', 'cvm_beds24_verify', 'cvm_direct_lock', 'cvm_direct_push_queue', 'cvm_direct_cancel_queue', 'cvm_stripe_webhook_seen', 'cvm_messages_state', 'cvm_guide', 'cvm_police_tables', 'cvm_police_map', 'cvm_vault' ) as $cvm_option ) {
+	if ( in_array( $cvm_option, $cvm_keep, true ) ) {
+		continue;
+	}
 	delete_option( $cvm_option );
 }
 delete_site_transient( 'cvm_update_release' );

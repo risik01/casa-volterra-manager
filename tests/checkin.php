@@ -27,6 +27,8 @@ function rest( string $route, array $body = array(), array $h = array(), ?string
 	return rest_do_request( $r );
 }
 global $wpdb;
+delete_option( 'cvm_vault' );
+CVM\Secrets::set( 'vault_totp', '' );
 $keep = array( get_option( 'cvm_settings' ), get_option( 'cvm_secrets' ), get_option( GuideStore::OPTION ) );
 $adm  = get_users( array( 'role' => 'administrator', 'number' => 1 ) )[0]->ID;
 $wpdb->query( 'DELETE FROM ' . Bookings::table() );
@@ -186,7 +188,7 @@ CVM\Admin\CheckinPage::render();
 $_GET = array( 'page' => 'cvm-checkin' );
 CVM\Admin\CheckinPage::render();
 $h = ob_get_clean();
-check( str_contains( $h, 'Rossi Maria' ) && str_contains( $h, 'Registro della tassa' ) && str_contains( $h, 'tax_next_from' ), 'schermate di gestione' );
+check( ! str_contains( $h, 'Rossi' ) && str_contains( $h, 'Attiva la protezione' ) && str_contains( $h, 'Registro della tassa' ) && str_contains( $h, 'tax_next_from' ), 'schermate di gestione' );
 check( Module::health() !== null && null === Guide::find( '' ), 'avvisi del cruscotto' );
 foreach ( ( new ReflectionClass( CVM\Checkin\Texts::class ) )->getConstant( 'T' ) as $key => $row ) {
 	if ( 6 !== count( $row ) || in_array( '', $row, true ) || 1 !== count( array_unique( array_map( static fn( $v ) => implode( ',', preg_match_all( '/\{\w\}/', $v, $m ) ? ( sort( $m[0] ) ? $m[0] : array() ) : array() ), $row ) ) ) ) {

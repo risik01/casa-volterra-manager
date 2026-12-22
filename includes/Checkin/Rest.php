@@ -80,8 +80,16 @@ final class Rest {
 
 	/** @return \WP_REST_Response|\WP_Error */
 	public static function admin( \WP_REST_Request $req ) {
-		$b  = Bookings::find( (int) $req->get_param( 'booking' ) );
 		$do = (string) $req->get_param( 'do' );
+		if ( 'test-on' === $do || 'test-off' === $do ) {
+			if ( 'test-on' === $do ) {
+				Service::test_booking( true );
+			} else {
+				Service::test_remove();
+			}
+			return new \WP_REST_Response( array( 'ok' => true ) );
+		}
+		$b = Bookings::find( (int) $req->get_param( 'booking' ) );
 		if ( ! $b || 'confirmed' !== $b['status'] ) {
 			return new \WP_Error( 'cvm_error', 'Prenotazione non trovata o non confermata.', array( 'status' => 404 ) );
 		}

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 — Alloggiati Web, ricevute e archivio protetto
+
+- **Archivio protetto**: dati degli ospiti e ricevute si aprono solo con il codice di un'app authenticator, oltre alla password di WordPress. Resta aperto 15 minuti. Codici di recupero, blocco dopo 5 errori, avvisi per email, registro degli accessi. Telefono e codici persi: `define( 'CVM_VAULT_RESET', true );` in wp-config.php.
+- **Schedine per la Polizia** (*Adempimenti*): compilate dal check-in, controllate con le tabelle ufficiali e poi inviate, con un clic o in automatico. Mai due invii della stessa prenotazione; se la rete cade durante l'invio decidi tu.
+- **Ricevute** scaricate da sole, cifrate, mai cancellate, nemmeno disinstallando il plugin. Recupero degli ultimi 30 giorni.
+- **Check-in di prova** per vedere e pagare come un ospite.
+- Aggiornamenti: la nuova versione si vede subito in Bacheca → Aggiornamenti.
+
 ## 0.6.1
 
 - Check-in: i dati degli ospiti di base **non si cancellano mai** (0 giorni). La cancellazione parte solo se imposti un numero di giorni. Riaprire il modulo conserva i dati finché l'ospite non invia quelli corretti.

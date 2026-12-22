@@ -213,6 +213,28 @@ final class Service {
 		return true;
 	}
 
+	/** Prenotazione finta per provare il percorso: oltre un anno avanti, così non tocca il calendario vero. @return array<string,mixed>|null */
+	public static function test_booking( bool $create = false ): ?array {
+		global $wpdb;
+		$find = static fn(): ?array => ( $id = (int) $wpdb->get_var( 'SELECT id FROM ' . Bookings::table() . " WHERE uid = 'test:checkin'" ) ) ? Bookings::find( $id ) : null; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$b    = $find();
+		if ( ! $b && $create ) {
+			$from = Util::add_days( Util::today(), 500 );
+			Bookings::upsert( array( 'uid' => 'test:checkin', 'source' => 'manual', 'channel' => 'direct', 'status' => 'confirmed', 'first_name' => 'Ospite', 'last_name' => 'di prova', 'adults' => 2, 'arrival' => $from, 'departure' => Util::add_days( $from, 3 ) ) );
+			$b = $find();
+		}
+		return $b;
+	}
+
+	public static function test_remove(): void {
+		global $wpdb;
+		$b = self::test_booking();
+		if ( $b ) {
+			$wpdb->delete( Store::table(), array( 'booking_id' => (int) $b['id'] ) );
+			$wpdb->delete( Bookings::table(), array( 'id' => (int) $b['id'] ) );
+		}
+	}
+
 	/** Dal webhook di Stripe. @param array<string,mixed>|null $session */
 	public static function on_stripe( string $id, ?array $session ): void {
 		$row = '' !== $id ? ( Store::where( 'stripe_session = %s', array( $id ) )[0] ?? null ) : null;

@@ -47,7 +47,7 @@ final class Module {
 		$s = array(
 			'checkin.guide_needs_tax' => array( 'type' => 'bool', 'default' => true, 'label' => 'Apri la guida solo a tassa pagata', 'help' => 'Spento: bastano i dati degli ospiti, e la tassa si può pagare più tardi.' ),
 			'checkin.require_id'     => array( 'type' => 'bool', 'default' => true, 'label' => 'Mostra il codice della cassetta solo dopo il mio riconoscimento', 'help' => 'Dopo la videochiamata dal vivo premi "Identità verificata". La guida si apre comunque, ma senza codice.' ),
-			'checkin.retention_days' => array( 'type' => 'int', 'default' => 0, 'min' => 0, 'max' => 3650, 'label' => 'Cancella i dati delle persone dopo (giorni dalla partenza)', 'help' => '0 = mai: i dati restano, cifrati. Con un numero, dopo quei giorni resta solo il riepilogo della tassa.' ),
+			'checkin.retention_days' => array( 'type' => 'int', 'default' => 0, 'min' => 0, 'max' => 3650, 'label' => 'Cancella i dati delle persone dopo (giorni dalla partenza)', 'help' => '0 = mai: i dati restano, cifrati nell\'archivio protetto. Con un numero, dopo quei giorni resta solo il riepilogo della tassa.' ),
 			'checkin.tax_enabled'    => array( 'type' => 'bool', 'default' => true, 'label' => 'Chiedi la tassa di soggiorno' ),
 			'checkin.tax_rate'       => array( 'type' => 'float', 'default' => 2.0, 'min' => 0, 'max' => 20, 'step' => 0.5, 'label' => 'Euro a notte per persona' ),
 			'checkin.tax_next_rate'  => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 20, 'step' => 0.5, 'label' => 'Nuova tariffa (se il Comune la cambia)' ),

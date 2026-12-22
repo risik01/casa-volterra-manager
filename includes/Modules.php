@@ -51,8 +51,8 @@ final class Modules {
 			),
 			'compliance'    => array(
 				'name'        => 'Adempimenti',
-				'description' => 'Invio ad Alloggiati Web, statistiche e registro della tassa per Motourist.',
-				'planned'     => 'Prossima fase',
+				'description' => 'Schedine ad Alloggiati Web e archivio cifrato delle ricevute. Richiede il modulo Check-in. Statistiche per Motourist in arrivo.',
+				'default'     => true,
 			),
 			'messages'      => array(
 				'name'        => 'Messaggi e automazioni',

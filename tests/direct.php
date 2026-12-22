@@ -276,7 +276,7 @@ Sync::reset_initialized( 'beds24' );
 Sync::run( 'test', true );
 
 check( Modules::enabled( 'direct' ) && Modules::enabled( 'beds24' ), 'moduli attivi' );
-check( ! Modules::enabled( 'compliance' ) && Modules::enabled( 'pricing' ), 'moduli futuri spenti, prezzi attivi' );
+check( Modules::enabled( 'compliance' ) && Modules::enabled( 'pricing' ), 'adempimenti e prezzi attivi' );
 check( Stripe::is_configured() && 'test' === Stripe::mode(), 'Stripe finto configurato' );
 
 /* ---------- Testi ---------- */
@@ -661,7 +661,7 @@ try {
 	ob_start();
 	\CVM\Admin\Pages::modules();
 	$html = ob_get_clean();
-	check( str_contains( $html, 'Prenotazione diretta' ) && str_contains( $html, 'In arrivo' ), 'pagina Moduli' );
+	check( str_contains( $html, 'Prenotazione diretta' ) && str_contains( $html, 'Adempimenti' ), 'pagina Moduli' );
 } catch ( \Throwable $e ) {
 	ob_end_clean();
 	check( false, 'pagina Moduli', $e->getMessage() );

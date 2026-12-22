@@ -9,6 +9,7 @@ use CVM\Checkin\Tax;
 use CVM\Repo\Bookings;
 use CVM\Settings;
 use CVM\Util;
+use CVM\Vault;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -73,7 +74,12 @@ final class CheckinPage {
 	}
 
 	private static function arrivals(): void {
+		$test = Service::test_booking();
+		echo '<section class="cvm-card cvm-section" data-ci-booking="' . ( $test ? (int) $test['id'] : 0 ) . '"><h2>Prova il percorso dell\'ospite</h2><p>' . ( $test ? 'La prenotazione di prova è pronta: apri la pagina come la vede l\'ospite.' : 'Crea una prenotazione finta, lontana nel tempo, e fai il check-in come un ospite.' ) . '</p><p>' . ( $test ? '<a class="button button-primary" target="_blank" rel="noopener" href="' . esc_url( Service::url( $test ) ) . '">Apri il check-in di prova</a> <button type="button" class="button" data-ci-do="test-off" data-ask="Togliere la prenotazione di prova e i suoi dati?">Togli la prova</button>' : '<button type="button" class="button" data-ci-do="test-on" data-ask="">Crea la prova</button>' ) . '</p><p class="cvm-result" aria-live="polite"></p></section>';
 		$rows = array_filter( Bookings::dedupe( Bookings::in_range( Util::today(), Util::add_days( Util::today(), 365 ) ) ), static fn( $b ) => 'confirmed' === $b['status'] );
+		if ( $test ) {
+			array_unshift( $rows, $test );
+		}
 		if ( ! $rows ) {
 			echo '<section class="cvm-card cvm-section"><p>Nessun arrivo in programma nel plugin. Compariranno quando le prenotazioni passeranno da Beds24.</p></section>';
 			return;
@@ -115,6 +121,10 @@ final class CheckinPage {
 			echo '<section class="cvm-card cvm-section"><p>I dati delle persone sono stati cancellati, come da impostazioni. Resta il riepilogo nel registro della tassa.</p></section>';
 			return;
 		}
+		Vault::card();
+		if ( ! Vault::open() ) {
+			return;
+		}
 		$place = static fn( array $x, string $p ): string => 'IT' === $x[ $p . '_country' ] ? $x[ $p . '_town' ] . ' (' . $x[ $p . '_prov' ] . ')' : $x[ $p . '_country' ];
 		echo '<section class="cvm-card cvm-section"><h2>Persone</h2><div class="cvm-table-scroll"><table class="widefat striped"><thead><tr><th>Cognome e nome</th><th>Nascita</th><th>Cittadinanza</th><th>Documento</th><th>Tassa</th></tr></thead><tbody>';
 		foreach ( $g as $x ) {
@@ -128,7 +138,7 @@ final class CheckinPage {
 		$by = array();
 		foreach ( Store::where( "status = 'submitted'" ) as $r ) {
 			$b = Bookings::find( (int) $r['booking_id'] );
-			if ( $b ) {
+			if ( $b && ! \CVM\Police\Service::is_test( $b ) ) {
 				$by[ substr( (string) $b['arrival'], 0, 7 ) ][] = array( $b, $r );
 			}
 		}

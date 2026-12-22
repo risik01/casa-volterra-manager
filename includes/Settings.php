@@ -118,6 +118,7 @@ final class Settings {
 
 		$s += Messages\Templates::schema();
 		$s += Checkin\Module::schema();
+		$s += Police\Module::schema();
 		foreach ( Modules::all() as $id => $m ) {
 			if ( empty( $m['core'] ) && empty( $m['planned'] ) ) {
 				$s[ "modules.{$id}" ] = array( 'type' => 'bool', 'default' => $m['default'] ?? true, 'label' => $m['name'] );

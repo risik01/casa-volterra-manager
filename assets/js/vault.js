@@ -1,0 +1,40 @@
+/* Casa Volterra Manager — archivio protetto. Il codice QR si disegna qui: il segreto non va a servizi esterni. */
+(function () {
+	'use strict';
+	var C = window.CVM_ADMIN || {}, root = document.querySelector('.cvm-vault');
+	if (!root) { return; }
+	var box = root.querySelector('.cvm-vault-box'), res = root.querySelector('.cvm-result');
+	function post(body) {
+		res.textContent = ''; res.className = 'cvm-result';
+		return fetch(C.rest.replace(/\/$/, '') + '/vault', { method: 'POST', credentials: 'same-origin', headers: { 'X-WP-Nonce': C.nonce, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+			.then(function (r) { return r.json().then(function (d) { if (!r.ok) { throw new Error(d.message); } return d; }); });
+	}
+	function fail(e) { res.textContent = e.message || 'Non riuscito, riprova.'; res.className = 'cvm-result cvm-result-error'; }
+	function el(tag, text, cls) { var n = document.createElement(tag); if (text) { n.textContent = text; } if (cls) { n.className = cls; } return n; }
+	function codes(list) {
+		var done = el('button', 'Li ho salvati', 'button button-primary'), pre = el('pre', list.join('\n'), 'cvm-vault-codes'), copy = el('button', 'Copia', 'button');
+		done.type = copy.type = 'button';
+		done.addEventListener('click', function () { location.reload(); });
+		copy.addEventListener('click', function () { navigator.clipboard.writeText(list.join('\n')).then(function () { copy.textContent = 'Copiati'; }); });
+		box.replaceChildren(el('h3', 'Salva i codici di recupero'), el('p', 'Servono se perdi il telefono. Ognuno vale una volta. Tienili fuori dal sito, per esempio nel gestore di password. Non li rivedrai.'), pre, copy, document.createTextNode(' '), done);
+	}
+	function setup() {
+		post({ 'do': 'start' }).then(function (d) {
+			var qr = window.qrcode(0, 'M'), pic = el('div', '', 'cvm-vault-qr'), form = el('form', '', 'cvm-vault-form'), inp = el('input'), go = el('button', 'Conferma', 'button button-primary'), lab = el('label', '3. Scrivi il codice a 6 cifre che vedi: ');
+			qr.addData(d.uri); qr.make(); pic.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 10, scalable: true });
+			inp.type = 'text'; inp.inputMode = 'numeric'; inp.maxLength = 7; inp.required = true; inp.id = 'cvm-vault-new'; inp.autocomplete = 'one-time-code'; lab.htmlFor = inp.id;
+			form.append(lab, inp, document.createTextNode(' '), go);
+			form.addEventListener('submit', function (e) { e.preventDefault(); go.disabled = true; post({ 'do': 'confirm', code: inp.value }).then(function (r) { codes(r.recovery); }).catch(function (x) { go.disabled = false; fail(x); }); });
+			var key = el('p', 'Se non puoi inquadrarlo, inserisci questa chiave a mano: '); key.append(el('code', d.secret));
+			box.replaceChildren(el('p', '1. Apri un\'app authenticator (Google, Microsoft, 2FAS, Aegis…).'), el('p', '2. Aggiungi un account e inquadra il codice.'), pic, key, form);
+		}).catch(fail);
+	}
+	root.addEventListener('click', function (e) {
+		var b = e.target.closest('[data-vault]'); if (!b) { return; }
+		if (b.dataset.vault === 'start') { setup(); }
+		if (b.dataset.vault === 'lock') { post({ 'do': 'lock' }).then(function () { location.reload(); }).catch(fail); }
+		if (b.dataset.vault === 'recovery' && window.confirm('I codici di recupero di prima smettono di valere. Continuare?')) { post({ 'do': 'recovery' }).then(function (r) { codes(r.recovery); }).catch(fail); }
+	});
+	var f = root.querySelector('form');
+	if (f) { f.addEventListener('submit', function (e) { e.preventDefault(); post({ 'do': 'unlock', code: f.querySelector('input').value }).then(function () { location.reload(); }).catch(function (x) { f.querySelector('input').value = ''; fail(x); }); }); }
+}());

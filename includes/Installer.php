@@ -186,6 +186,18 @@ final class Installer {
 		);
 
 		$checkins = self::table( 'checkins' );
+		$receipts = self::table( 'receipts' );
+		dbDelta(
+			"CREATE TABLE {$receipts} (
+  day date NOT NULL,
+  pdf longtext NOT NULL,
+  size int(10) unsigned NOT NULL DEFAULT 0,
+  sha256 varchar(64) NOT NULL DEFAULT '',
+  fetched_at datetime NOT NULL,
+  PRIMARY KEY  (day)
+) {$charset};"
+		);
+
 		dbDelta(
 			"CREATE TABLE {$checkins} (
   booking_id bigint(20) unsigned NOT NULL,
@@ -202,6 +214,10 @@ final class Installer {
   submitted_at datetime NULL,
   paid_at datetime NULL,
   identified_at datetime NULL,
+  police_status varchar(12) NOT NULL DEFAULT '',
+  police_at datetime NULL,
+  police_note text NULL,
+  police_fix text NULL,
   updated_at datetime NOT NULL,
   PRIMARY KEY  (booking_id),
   KEY session (stripe_session(64))

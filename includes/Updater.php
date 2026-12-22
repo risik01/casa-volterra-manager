@@ -17,7 +17,9 @@ final class Updater {
 
 	public static function init(): void {
 		add_filter( 'update_plugins_github.com', array( self::class, 'check' ), 10, 4 );
+		add_action( 'load-update-core.php', array( self::class, 'force' ), 5 );
 		add_filter( 'upgrader_source_selection', array( self::class, 'fix_folder' ), 10, 4 );
+		add_filter( 'site_transient_update_plugins', array( self::class, 'show' ) );
 		add_filter( 'plugins_api', array( self::class, 'info' ), 20, 3 );
 	}
 
@@ -103,6 +105,37 @@ final class Updater {
 			'package'      => $rel['package'],
 			'requires_php' => '8.1',
 		);
+	}
+
+	/**
+	 * WordPress rilegge l'elenco quando decide lui: così la nuova versione, se la conosciamo, si vede sempre.
+	 *
+	 * @param mixed $t
+	 * @return mixed
+	 */
+	public static function show( $t ) {
+		static $busy = false;
+		if ( $busy || ! is_object( $t ) || ! is_admin() ) {
+			return $t;
+		}
+		$busy = true;
+		$file = plugin_basename( CVM_FILE );
+		$c    = get_site_transient( self::CACHE );
+		$rel  = is_array( $c ) && self::enabled() && ( $c['repo'] ?? '' ) === self::repo() ? $c['release'] : null;
+		if ( $rel && '' !== $rel['package'] && version_compare( $rel['version'], CVM_VERSION, '>' ) ) {
+			$t->response          = (array) ( $t->response ?? array() );
+			$t->response[ $file ] = (object) array( 'id' => 'github.com/' . self::repo(), 'slug' => CVM_SLUG, 'plugin' => $file, 'new_version' => $rel['version'], 'url' => $rel['url'], 'package' => $rel['package'], 'requires_php' => '8.1', 'icons' => array(), 'banners' => array() );
+			unset( $t->no_update[ $file ] );
+		}
+		$busy = false;
+		return $t;
+	}
+
+	/** "Verifica di nuovo" chiede sempre a GitHub, anche se WordPress ha controllato da poco. */
+	public static function force(): void {
+		if ( ! empty( $_GET['force-check'] ) && current_user_can( 'update_plugins' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			self::latest( true );
+		}
 	}
 
 	/**

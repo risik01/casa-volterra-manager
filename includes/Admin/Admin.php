@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Admin {
 
-	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
+	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-compliance', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
 
 	public static function init(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
@@ -53,6 +53,9 @@ final class Admin {
 		}
 		if ( Modules::enabled( 'checkin' ) ) {
 			add_submenu_page( 'cvm-calendar', 'Check-in', 'Check-in', Installer::CAP_MANAGE, 'cvm-checkin', array( CheckinPage::class, 'render' ) );
+			if ( Modules::enabled( 'compliance' ) ) {
+				add_submenu_page( 'cvm-calendar', 'Adempimenti', 'Adempimenti', Installer::CAP_MANAGE, 'cvm-compliance', array( CompliancePage::class, 'render' ) );
+			}
 		}
 		if ( Modules::enabled( 'guide' ) ) {
 			add_submenu_page( 'cvm-calendar', 'Guida ospiti', 'Guida ospiti', Installer::CAP_MANAGE, 'cvm-guide', array( GuidePage::class, 'render' ) );
@@ -126,6 +129,13 @@ final class Admin {
 			}
 			if ( 'cvm-checkin' === $page ) {
 				wp_enqueue_script( 'cvm-checkin-admin', CVM_URL . 'assets/js/checkin-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
+			}
+			if ( in_array( $page, array( 'cvm-checkin', 'cvm-compliance' ), true ) ) {
+				wp_enqueue_script( 'cvm-qrcode', CVM_URL . 'assets/js/vendor/qrcode.js', array(), CVM_VERSION, true );
+				wp_enqueue_script( 'cvm-vault', CVM_URL . 'assets/js/vault.js', array( 'cvm-admin', 'cvm-qrcode' ), CVM_VERSION, true );
+			}
+			if ( 'cvm-compliance' === $page ) {
+				wp_enqueue_script( 'cvm-police-admin', CVM_URL . 'assets/js/police-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
 			}
 			if ( 'cvm-guide' === $page && Modules::enabled( 'guide' ) ) {
 				wp_enqueue_editor();
@@ -464,6 +474,9 @@ final class Admin {
 		}
 		if ( Modules::enabled( 'checkin' ) ) {
 			$out = array_merge( $out, \CVM\Checkin\Module::health() );
+			if ( Modules::enabled( 'compliance' ) ) {
+				$out = array_merge( $out, \CVM\Police\Module::health() );
+			}
 		}
 		if ( Modules::enabled( 'pricing' ) ) {
 			$out = array_merge( $out, \CVM\Pricing\Module::health() );

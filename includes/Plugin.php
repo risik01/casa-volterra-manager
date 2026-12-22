@@ -49,7 +49,11 @@ final class Plugin {
 		}
 		if ( Modules::enabled( 'checkin' ) ) {
 			Checkin\Module::init();
+			if ( Modules::enabled( 'compliance' ) ) {
+				Police\Module::init();
+			}
 		}
+		Vault::init();
 		Updater::init();
 
 		if ( is_admin() ) {
