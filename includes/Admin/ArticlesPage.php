@@ -24,7 +24,7 @@ final class ArticlesPage {
 		self::drafts();
 		self::topics();
 		echo '<section class="cvm-card cvm-section"><h2>Elenco eventi per il sito</h2><p>Metti <code>[cvm_eventi]</code> in una pagina: mostra gli eventi che hai approvato in <a href="' . esc_url( admin_url( 'admin.php?page=cvm-pricing&tab=eventi' ) ) . '">Prezzi → Eventi e radar</a> e si aggiorna da solo. Non usa l\'IA. Per un periodo diverso: <code>[cvm_eventi giorni="180"]</code>.</p></section>';
-		$paths = array( 'articles.instructions', 'articles.max_month', 'articles.searches', 'articles.cta_text', 'articles.cta_url', 'articles.noindex_days' );
+		$paths = array( 'articles.instructions', 'articles.max_month', 'articles.searches', 'articles.photos', 'articles.photo_sites', 'articles.cta_text', 'articles.cta_url', 'articles.noindex_days' );
 		echo '<section class="cvm-card cvm-section" id="opzioni"><h2>Opzioni</h2>';
 		Form::open( 'articles', $paths, 'cvm-articles' );
 		Form::table( $paths );
@@ -41,8 +41,8 @@ final class ArticlesPage {
 		}
 		foreach ( $list as $p ) {
 			$m = (array) get_post_meta( $p->ID, Service::META, true );
-			echo '<article data-article="' . (int) $p->ID . '" style="border-top:1px solid #dcdcde;padding:12px 0"><h3 style="margin:0 0 4px">' . esc_html( $p->post_title ) . '</h3><p class="description">' . (int) str_word_count( wp_strip_all_tags( $p->post_content ) ) . ' parole, ' . (int) ( $m['sections'] ?? 0 ) . ' argomenti con fonte' . ( ! empty( $m['dropped'] ) ? ', ' . (int) $m['dropped'] . ' scartati perché non verificabili' : '' ) . ( ! empty( $m['target'] ) ? '. Aggiorna la pagina <a href="' . esc_url( (string) get_permalink( (int) $m['target'] ) ) . '">già pubblicata</a>' : '' ) . '.</p>';
-			echo '<details><summary>Leggi</summary><div style="max-width:720px;padding:8px 0">' . wp_kses_post( $p->post_content ) . '</div></details>';
+			echo '<article data-article="' . (int) $p->ID . '" style="border-top:1px solid #dcdcde;padding:12px 0"><h3 style="margin:0 0 4px">' . esc_html( $p->post_title ) . '</h3><p class="description">' . (int) str_word_count( wp_strip_all_tags( $p->post_content ) ) . ' parole, ' . (int) ( $m['sections'] ?? 0 ) . ' argomenti con fonte, ' . (int) ( $m['photos'] ?? 0 ) . ' foto' . ( ! empty( $m['dropped'] ) ? ', ' . (int) $m['dropped'] . ' scartati perché non verificabili' : '' ) . ( ! empty( $m['target'] ) ? '. Aggiorna la pagina <a href="' . esc_url( (string) get_permalink( (int) $m['target'] ) ) . '">già pubblicata</a>' : '' ) . '.</p>';
+			echo '<details><summary>Leggi</summary><div style="max-width:720px;padding:8px 0">' . get_the_post_thumbnail( $p, 'medium' ) . wp_kses_post( $p->post_content ) . '</div></details>';
 			echo '<p><button type="button" class="button button-primary" data-art="publish">Pubblica</button> <a class="button" href="' . esc_url( (string) get_edit_post_link( $p->ID ) ) . '">Modifica</a> <button type="button" class="button-link" data-art="discard" data-ask="Spostare la bozza nel cestino?">Scarta</button></p></article>';
 		}
 		echo '</section>';
@@ -69,7 +69,7 @@ final class ArticlesPage {
 			$row( 'Da solo', '<label><input type="checkbox" data-f="active"' . checked( $t['active'], true, false ) . '> Prepara la bozza ogni</label> <input type="number" class="small-text" min="0" max="365" data-f="every" aria-label="Giorni" value="' . (int) $t['every'] . '"> giorni', 'Il fine settimana si prepara tra mercoledì e venerdì, il mese dal 24 del mese prima.' );
 			$row( 'Pagina', '<label><input type="checkbox" data-f="same"' . checked( $t['same'], true, false ) . '> Aggiorna sempre la stessa pagina</label>', 'Meglio per Google: una pagina che cresce invece di tante quasi uguali.' );
 			$row( 'Categoria', (string) wp_dropdown_categories( array( 'echo' => 0, 'hide_empty' => 0, 'show_option_none' => 'Nessuna', 'option_none_value' => 0, 'selected' => $t['category'], 'name' => '', 'id' => 'cvm-art-cat-' . ( $id ?: 'new' ), 'class' => 'cvm-art-cat' ) ) );
-			$row( 'Foto in alto', '<input type="hidden" data-f="image" value="' . (int) $t['image'] . '"><span data-pic>' . ( $t['image'] ? wp_get_attachment_image( $t['image'], array( 120, 80 ) ) : '' ) . '</span> <button type="button" class="button" data-art-pic>Scegli</button>', 'Una foto tua, dalla libreria. Non si prendono foto da altri siti.' );
+			$row( 'Foto in alto', '<input type="hidden" data-f="image" value="' . (int) $t['image'] . '"><span data-pic>' . ( $t['image'] ? wp_get_attachment_image( $t['image'], array( 120, 80 ) ) : '' ) . '</span> <button type="button" class="button" data-art-pic>Scegli</button>', 'Una foto tua, dalla libreria. Se non la scegli, usa la prima importata.' );
 			echo '</tbody></table><p><button type="button" class="button button-primary" data-art="save">Salva</button>' . ( '' === $id ? '' : ' <button type="button" class="button" data-art="write"' . disabled( $busy, true, false ) . '>Scrivi adesso</button> <button type="button" class="button-link" data-art="remove" data-ask="Togliere questo argomento?">Togli</button>' ) . '</p></details>';
 		}
 		echo '</section>';

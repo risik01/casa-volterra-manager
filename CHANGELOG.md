@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.0 — foto e notizie negli articoli
+
+- Foto importate da sole nella libreria: da Wikimedia Commons con licenza libera, con autore e licenza sotto; dalla pagina dell'evento solo per i siti che ti hanno dato il permesso.
+- Rubrica Novità da Volterra, spenta.
+
 ## 0.23.0 — articoli ed eventi
 
 - Nuovo modulo Articoli: l'IA cerca sul web e prepara una bozza, tu la leggi e la pubblichi. Entra solo ciò che ha una fonte vista davvero e, per gli eventi, una data nel periodo. Se c'è troppo poco non scrive nulla.

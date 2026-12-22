@@ -31,7 +31,7 @@ foreach ( array( Service::TOPICS, Service::USAGE, 'cvm_ai_credit' ) as $o ) {
 }
 $key = Secrets::get( 'anthropic_api_key' );
 Secrets::set( 'anthropic_api_key', 'finta' );
-Settings::update( array( 'modules' => array( 'articles' => true ), 'articles' => array( 'max_month' => 4, 'noindex_days' => 30, 'cta_text' => 'Dove dormire?' ) ) );
+Settings::update( array( 'modules' => array( 'articles' => true ), 'articles' => array( 'max_month' => 4, 'photos' => 4, 'photo_sites' => '', 'noindex_days' => 30, 'cta_text' => 'Dove dormire?' ) ) );
 $answer = array();
 $seen   = array();
 $sent   = array();
@@ -45,7 +45,7 @@ add_filter( 'pre_wp_mail', '__return_true' );
 check( array( '2027-01-09', '2027-01-10' ) === array_slice( Service::period( 'weekend', '2027-01-06' ), 0, 2 ) && '2027-01-16' === Service::period( 'weekend', '2027-01-10' )[0] && '2027-01-09' === Service::period( 'weekend', '2027-01-09' )[0], 'fine settimana giusto anche di sabato e domenica' );
 check( array( '2027-02-01', '2027-02-28' ) === array_slice( Service::period( 'month', '2027-01-25' ), 0, 2 ) && '2027-01-05' === Service::period( 'month', '2027-01-05' )[0], 'mese: a fine mese si passa al prossimo' );
 $t = Service::topics();
-check( 2 === count( $t ) && ! $t['weekend']['active'] && ! $t['mese']['active'], 'le rubriche nascono spente' );
+check( 3 === count( $t ) && ! $t['notizie']['active'] && ! $t['weekend']['active'] && ! $t['mese']['active'], 'le rubriche nascono spente' );
 Service::daily();
 check( ! $sent && ! wp_next_scheduled( Service::HOOK, array( 'weekend' ) ), 'spente: non parte nulla' );
 
@@ -101,6 +101,48 @@ check( 'Volterra con i bambini, aggiornata' === get_post( $a->ID )->post_title &
 $plain = wp_insert_post( array( 'post_title' => 'Mio', 'post_status' => 'draft' ) );
 check( 404 === rest( array( 'do' => 'discard', 'id' => (string) $plain ) )->get_status() && 404 === rest( array( 'do' => 'publish', 'id' => (string) $plain ) )->get_status(), 'le bozze scritte da te non si toccano' );
 wp_delete_post( $plain, true );
+
+// Foto.
+$im = imagecreatetruecolor( 1200, 800 );
+imagefill( $im, 0, 0, imagecolorallocate( $im, 90, 120, 60 ) );
+ob_start();
+imagejpeg( $im );
+$jpg  = (string) ob_get_clean();
+$urls = array();
+$file = static fn( int $n, string $t, string $l, int $w = 4000 ): array => array( 'index' => $n, 'title' => "File:$t.jpg", 'imageinfo' => array( array( 'mime' => 'image/jpeg', 'width' => $w, 'height' => 800, 'thumburl' => 'https://thumb.wikimedia.org/' . rawurlencode( $t ) . '.jpg', 'descriptionurl' => 'https://commons.wikimedia.org/wiki/' . rawurlencode( $t ), 'extmetadata' => array( 'LicenseShortName' => array( 'value' => $l ), 'LicenseUrl' => array( 'value' => 'https://creativecommons.org/x' ), 'Artist' => array( 'value' => '<a href="x">Diego</a><script>1</script>' ) ) ) ) );
+$net  = static function ( $pre, $args, $u ) use ( &$urls, $jpg, $file ) {
+	$urls[] = $u;
+	$b      = '';
+	if ( str_contains( $u, 'api.php' ) ) {
+		$b = wp_json_encode( array( 'query' => array( 'pages' => array( '9' => $file( 3, 'Teatro romano Volterra buona', 'CC BY-SA 4.0' ), '1' => $file( 1, 'Teatro romano Volterra vietata', 'CC BY-NC 4.0' ), '2' => $file( 2, 'Teatro romano Verona', 'CC BY 4.0' ), '4' => $file( 4, 'Teatro romano Volterra piccola', 'CC0', 500 ) ) ) ) );
+	} elseif ( str_contains( $u, 'permesso.it/evento' ) || str_contains( $u, 'altri.it' ) ) {
+		$b = '<html><head><meta content="https://cdn.permesso.it/foto.jpg" property="og:image"></head></html>';
+	} elseif ( str_contains( $u, '.jpg' ) ) {
+		$b = $jpg;
+	}
+	return array( 'response' => array( 'code' => 200 ), 'headers' => array(), 'body' => $b, 'cookies' => array() );
+};
+add_filter( 'pre_http_request', $net, 10, 3 );
+foreach ( get_posts( array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'meta_key' => '_cvm_photo', 'numberposts' => -1 ) ) as $x ) {
+	wp_delete_attachment( $x->ID, true );
+}
+$one = static fn( string $u, string $ph ): array => array( 'url' => $u, 'photo' => $ph );
+$ph  = CVM\Articles\Photos::find( array( $one( 'https://altri.it/evento', 'Teatro romano Volterra' ), $one( 'https://altri.it/2', 'Teatro romano Volterra' ), $one( 'https://altri.it/3', '' ) ) );
+check( array( 0 ) === array_keys( $ph ) && str_contains( $ph[0]['credit'], 'Diego' ) && str_contains( $ph[0]['credit'], 'CC BY-SA 4.0' ) && ! str_contains( $ph[0]['credit'], '<script' ) && str_contains( get_the_title( $ph[0]['id'] ), 'buona' ), 'foto libera giusta, con autore e licenza; mai due volte la stessa', $ph );
+check( ! array_filter( $urls, static fn( $u ) => str_contains( $u, 'altri.it' ) || str_contains( $u, 'vietata' ) || str_contains( $u, 'Verona' ) ), 'niente da siti senza permesso, licenze non libere o altri luoghi', $urls );
+$n0 = count( $urls );
+CVM\Articles\Photos::find( array( $one( 'https://altri.it/evento', 'Teatro romano Volterra' ) ) );
+check( 1 === count( $urls ) - $n0, 'già importata: non si riscarica' );
+Settings::update( array( 'articles' => array( 'photo_sites' => "https://www.permesso.it/\nnon valido" ) ) );
+$pp = CVM\Articles\Photos::find( array( $one( 'https://permesso.it/evento/1', '' ) ) );
+check( $pp && str_contains( $pp[0]['credit'], 'permesso.it' ), 'sito con permesso: foto della pagina', $pp );
+$answer = array( 'title' => 'Novità', 'description' => 'd', 'intro' => 'i', 'sections' => array( $sec( 'A', Util::today(), '', 'https://a.it/1' ) + array( 'photo' => 'Teatro romano Volterra' ), $sec( 'B', Util::add_days( Util::today(), -3 ), '', 'https://permesso.it/evento/1' ), $sec( 'Vecchia', Util::add_days( Util::today(), -30 ), '', 'https://a.it/2' ) ) );
+$seen[] = 'https://permesso.it/evento/1';
+$nw     = Service::write( 'notizie' );
+$np     = get_post( $nw['post'] ?? 0 );
+check( $np && has_post_thumbnail( $np ) && 1 === substr_count( $np->post_content, '<figure' ) && 2 === substr_count( $np->post_content, 'Foto:' ) && ! str_contains( $np->post_content, 'Vecchia' ) && str_contains( $np->post_content, 'Leggi la notizia' ), 'notizie recenti, foto in alto e nel testo, tutte con il credito', $np->post_content ?? $nw );
+wp_delete_post( $nw['post'], true );
+remove_filter( 'pre_http_request', $net, 10 );
 
 $html = Module::events( array() );
 check( str_contains( $html, 'Mercato di prova' ) && str_contains( $html, 'application/ld+json' ), 'elenco eventi con dati per Google' );
