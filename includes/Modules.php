@@ -64,6 +64,11 @@ final class Modules {
 				'description' => 'Guida personale per ogni prenotazione, a sezioni da accendere e spegnere, tradotta con l\'IA, con il codice della cassetta visibile solo a ridosso dell\'arrivo.',
 				'default'     => true,
 			),
+			'app'           => array(
+				'name'        => 'App per il telefono',
+				'description' => 'Oggi, messaggi, ospiti e calendario in un\'app da mettere sulla schermata Home, con notifiche.',
+				'default'     => true,
+			),
 			'pricing'       => array(
 				'name'        => 'Prezzi: dinamici, per portale, radar eventi',
 				'description' => 'Motore prezzi con stagioni, giorni, eventi, ritmo, anticipo e buchi; un prezzo diverso per ogni portale; radar eventi con IA che impara dopo ogni evento.',

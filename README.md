@@ -102,6 +102,10 @@ Quando cambi le regole dei portali, il plugin rimanda da solo i giorni interessa
 
 *Casa Volterra → Messaggi*: conversazioni, coda "Da inviare", messaggi automatici. La lettura avviene ogni 5 minuti (o quando gira il cron). Gli automatismi si accendono da *Messaggi automatici → Prepara i messaggi automatici*, dopo aver spento quelli di Smoobu e MyVikey. "Esito incerto" vuol dire che la connessione è caduta durante l'invio: controlla sul portale prima di rimandare. Test: `php tests/messages.php /percorso/di/wp-load.php`, 37 controlli con un Beds24 finto.
 
+## App per il telefono
+
+Casa Volterra → App per il telefono: si inquadra il codice QR, si aggiunge alla schermata Home e si accettano le notifiche. Nessun servizio intermedio: il plugin firma (VAPID) e cifra ogni notifica. Su iPhone serve iOS 16.4.
+
 ## Prenotazione diretta
 
 Il sito vende le date direttamente, senza commissioni: calendario con prezzi, ospiti, extra, codice sconto, riepilogo, dati dell'ospite e pagamento su Stripe.

@@ -191,7 +191,8 @@ final class Service {
 		$lines[] = '';
 		$lines[] = 'Guarda i documenti e accetta: le informazioni partono da sole.';
 		$lines[] = admin_url( 'admin.php?page=cvm-checkin&booking=' . $id );
-		Mailer::notice( 'Documenti da accettare: ' . trim( $b['first_name'] . ' ' . $b['last_name'] ), $lines );
+		Mailer::notice( 'Documenti da accettare: ' . trim( $b['first_name'] . ' ' . $b['last_name'] ), $lines, 'review' );
+		do_action( 'cvm_checkin_review', $b );
 		if ( \CVM\Modules::enabled( 'homeassistant' ) ) {
 			\CVM\HomeAssistant::notify( 'checkin_ready', $b );
 		}

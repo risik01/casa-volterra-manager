@@ -29,6 +29,7 @@ final class SmoobuImporter {
 			'updated' => 0,
 			'skipped' => 0,
 		);
+		$news   = array();
 		foreach ( $items as $r ) {
 			$b = self::map( $r );
 			if ( null === $b || ( ! $include_future && $b['arrival'] >= $today ) ) {
@@ -36,6 +37,9 @@ final class SmoobuImporter {
 				continue;
 			}
 			$res = Bookings::upsert( $b );
+			if ( 'unchanged' !== $res['change'] ) {
+				$news[] = $res;
+			}
 			if ( 'created' === $res['change'] ) {
 				++$stats['created'];
 			} elseif ( 'unchanged' !== $res['change'] ) {
@@ -43,6 +47,9 @@ final class SmoobuImporter {
 			}
 		}
 		Log::info( 'smoobu', 'Import storico Smoobu completato', $stats + array( 'from' => $from, 'to' => $to ) );
+		if ( $include_future && $news && count( $news ) <= 5 ) { // Di più è un import iniziale: niente raffica di avvisi.
+			do_action( 'cvm_imported', $news );
+		}
 		return $stats;
 	}
 

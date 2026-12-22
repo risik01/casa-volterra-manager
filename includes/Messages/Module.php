@@ -11,6 +11,7 @@ final class Module {
 	public static function init(): void {
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
 		add_action( 'cvm_sync_tick', array( self::class, 'tick' ), 20 );
+		add_action( 'cvm_sync_now', array( self::class, 'tick' ), 20 ); // Avviso di Beds24: i messaggi si leggono subito.
 		Assistant::init();
 		add_action( 'cvm_daily_tasks', array( self::class, 'daily' ), 30 );
 	}

@@ -141,7 +141,8 @@ final class Mailer {
 	 *
 	 * @param string[] $lines
 	 */
-	public static function notice( string $subject, array $lines ): bool {
+	public static function notice( string $subject, array $lines, string $kind = 'alert' ): bool {
+		do_action( 'cvm_notice', $subject, $lines, $kind );
 		$to   = (string) Settings::get( 'direct.email_admin', '' );
 		$to   = is_email( $to ) ? $to : (string) get_option( 'admin_email' );
 		$text = implode( "\n", $lines ) . "\n\n— Casa Volterra Manager";

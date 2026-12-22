@@ -37,12 +37,22 @@
 			e.preventDefault();
 			var b = f.querySelector('button'), box = f.querySelector('.cvm-result'), out = f.querySelector('.cvm-ai-out');
 			b.disabled = true; out.hidden = true; box.className = 'cvm-result'; box.textContent = 'Ci penso…';
-			post('messages/ai-test', { body: f.querySelector('textarea').value }).then(function (d) {
+			post('messages/ai-test', { body: f.querySelector('textarea').value, phase: f.querySelector('select').value }).then(function (d) {
 				box.textContent = ''; out.hidden = false;
-				out.querySelector('strong').textContent = d.label + '.';
-				out.querySelector('span').textContent = d.reason;
+				out.querySelector('strong').textContent = d.label + (d.urgent ? ', urgente' : '') + '.';
+				out.querySelector('span').textContent = d.reason + (d.missing ? ' Non sapeva: ' + d.missing + '.' : '');
 				out.querySelector('blockquote').textContent = d.reply; out.querySelector('blockquote').hidden = !d.reply;
 			}).catch(function (x) { box.textContent = x.message; box.className = 'cvm-result cvm-result-error'; }).then(function () { b.disabled = false; });
+			return;
+		}
+		if (f.hasAttribute('data-ai-cards')) {
+			e.preventDefault();
+			var cards = [].map.call(f.querySelectorAll('[data-group] [data-card]'), function (c) {
+				var v = function (k) { return c.querySelector('[data-f="' + k + '"]'); };
+				return { id: c.getAttribute('data-card'), group: c.parentNode.getAttribute('data-group'), title: v('title').value, body: v('body').value, active: v('active').checked };
+			});
+			unsaved = false;
+			run(f.querySelector('button.button-primary'), post('messages/ai-cards', { cards: cards }), f.querySelector('.submit .cvm-result'));
 			return;
 		}
 		var reply = f.getAttribute('data-msg-reply');
@@ -53,7 +63,24 @@
 		run(f.querySelector('button.button-primary'), post(reply ? 'messages/booking/' + reply : 'messages/' + send + '/send', { body: f.querySelector('textarea').value }), f.querySelector('.cvm-result'));
 	});
 
+	var unsaved = false;
+	window.addEventListener('beforeunload', function (e) { if (unsaved) { e.preventDefault(); } });
+	document.addEventListener('input', function (e) {
+		var c = e.target.closest('[data-card]');
+		if (!c) { return; }
+		unsaved = true;
+		if (e.target.getAttribute('data-f') === 'title') { c.querySelector('summary strong').textContent = e.target.value || 'Nuova scheda'; }
+	});
+
 	document.addEventListener('click', function (e) {
+		var add = e.target.closest('[data-card-add]'), del = e.target.closest('[data-card-del]'), gaps = e.target.closest('[data-gaps-clear]');
+		if (add) {
+			var tpl = document.querySelector('[data-ai-cards] template').content.firstElementChild.cloneNode(true);
+			document.querySelector('[data-group="' + add.getAttribute('data-card-add') + '"]').appendChild(tpl);
+			tpl.querySelector('input').focus(); unsaved = true;
+		}
+		if (del && window.confirm('Eliminare questa scheda? Sparisce quando salvi.')) { del.closest('[data-card]').remove(); unsaved = true; }
+		if (gaps) { run(gaps, post('messages/ai-cards', { clear_gaps: true }), gaps.parentNode.querySelector('.cvm-result')); }
 		var pull = e.target.closest('[data-msg-pull]');
 		var skip = e.target.closest('[data-msg-skip]');
 		var sug = e.target.closest('[data-msg-suggest]');

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0 — app per il telefono, assistente a schede
+
+- App da mettere sulla schermata Home, con notifiche cifrate per messaggi, prenotazioni, documenti e problemi. Pagina "App per il telefono" con codice QR.
+- Assistente: quello che il sito sa già si legge da impostazioni e guida; il resto sta in schede da accendere, spegnere e modificare. Elenco di ciò che non sapeva, ricerca web facoltativa, urgenze riconosciute anche senza IA.
+
 ## 0.10.0 — pagina unica Ospiti
 
 - **Ospiti** riunisce check-in online, documenti, Polizia, Comune, ricevute e registro della tassa. Il vecchio menu Adempimenti porta qui.

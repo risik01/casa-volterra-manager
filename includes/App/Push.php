@@ -1,0 +1,229 @@
+<?php
+namespace CVM\App;
+
+use CVM\Installer;
+use CVM\Log;
+use CVM\Secrets;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Notifiche Web Push senza servizi intermedi: firma VAPID (RFC 8292) e contenuto cifrato (RFC 8291),
+ * così Apple, Google e Mozilla recapitano il messaggio ma non possono leggerlo.
+ */
+final class Push {
+
+	private const OPTION = 'cvm_push';
+	private const RETRY  = 'cvm_push_retry';
+	private const MAX    = 10;
+	/** Solo i servizi di notifica dei browser: l'indirizzo arriva dal telefono, il server non deve chiamarne altri. */
+	private const HOSTS  = '/^(fcm\.googleapis\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com)$/';
+
+	/** @var array<string,array<string,mixed>> In attesa di partire a fine richiesta, una per argomento. */
+	private static array $queue = array();
+	private static bool $hooked = false;
+
+	public static function b64( string $s ): string {
+		return rtrim( strtr( base64_encode( $s ), '+/', '-_' ), '=' );
+	}
+
+	public static function unb64( string $s ): string {
+		return (string) base64_decode( strtr( $s, '-_', '+/' ), true );
+	}
+
+	/** Chiave pubblica del sito; la coppia si crea la prima volta. */
+	public static function public_key(): string {
+		if ( '' === Secrets::get( 'vapid_private' ) ) {
+			$k = openssl_pkey_new( array( 'curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC ) );
+			if ( ! $k || ! openssl_pkey_export( $k, $pem ) ) {
+				throw new \RuntimeException( 'Il server non riesce a creare la chiave per le notifiche.' );
+			}
+			Secrets::set( 'vapid_private', $pem );
+			update_option( self::OPTION, array(), false ); // Chiave nuova: le vecchie iscrizioni non valgono più.
+		}
+		return self::b64( self::point( openssl_pkey_get_private( Secrets::get( 'vapid_private' ) ) ) );
+	}
+
+	/** Punto pubblico non compresso, 65 byte. @param \OpenSSLAsymmetricKey|false $key */
+	private static function point( $key ): string {
+		$d = $key ? openssl_pkey_get_details( $key ) : false;
+		if ( ! $d || empty( $d['ec']['x'] ) ) {
+			throw new \RuntimeException( 'Chiave delle notifiche non leggibile.' );
+		}
+		return "\x04" . str_pad( $d['ec']['x'], 32, "\0", STR_PAD_LEFT ) . str_pad( $d['ec']['y'], 32, "\0", STR_PAD_LEFT );
+	}
+
+	/** Contenuto cifrato per un solo dispositivo (aes128gcm). */
+	public static function encrypt( string $plain, string $p256dh, string $auth ): string {
+		$ua = self::unb64( $p256dh );
+		$au = self::unb64( $auth );
+		if ( 65 !== strlen( $ua ) || "\x04" !== $ua[0] || 16 !== strlen( $au ) ) {
+			throw new \InvalidArgumentException( 'Iscrizione non valida.' );
+		}
+		$pem   = "-----BEGIN PUBLIC KEY-----\n" . chunk_split( base64_encode( hex2bin( '3059301306072a8648ce3d020106082a8648ce3d030107034200' ) . $ua ), 64, "\n" ) . "-----END PUBLIC KEY-----\n";
+		$mine  = openssl_pkey_new( array( 'curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC ) );
+		$as    = self::point( $mine );
+		$other = openssl_pkey_get_public( $pem );
+		$ecdh  = $other ? openssl_pkey_derive( $other, $mine, 32 ) : false;
+		if ( false === $ecdh ) {
+			throw new \InvalidArgumentException( 'Iscrizione non valida.' );
+		}
+		$ikm  = hash_hkdf( 'sha256', str_pad( $ecdh, 32, "\0", STR_PAD_LEFT ), 32, "WebPush: info\0" . $ua . $as, $au );
+		$salt = random_bytes( 16 );
+		$cek  = hash_hkdf( 'sha256', $ikm, 16, "Content-Encoding: aes128gcm\0", $salt );
+		$non  = hash_hkdf( 'sha256', $ikm, 12, "Content-Encoding: nonce\0", $salt );
+		$tag  = '';
+		$c    = openssl_encrypt( $plain . "\x02", 'aes-128-gcm', $cek, OPENSSL_RAW_DATA, $non, $tag );
+		return $salt . pack( 'N', 4096 ) . chr( 65 ) . $as . $c . $tag;
+	}
+
+	private static function jwt( string $endpoint ): string {
+		$h   = self::b64( (string) wp_json_encode( array( 'typ' => 'JWT', 'alg' => 'ES256' ) ) );
+		$c   = self::b64( (string) wp_json_encode( array( 'aud' => 'https://' . wp_parse_url( $endpoint, PHP_URL_HOST ), 'exp' => time() + 12 * HOUR_IN_SECONDS, 'sub' => home_url( '/' ) ), JSON_UNESCAPED_SLASHES ) );
+		$der = '';
+		openssl_sign( "$h.$c", $der, openssl_pkey_get_private( Secrets::get( 'vapid_private' ) ), OPENSSL_ALGO_SHA256 );
+		$o   = 2; // SEQUENCE: due INTEGER di lunghezza variabile, da portare a 32 byte ciascuno.
+		$raw = '';
+		for ( $i = 0; $i < 2; $i++ ) {
+			$n    = ord( $der[ $o + 1 ] );
+			$raw .= str_pad( ltrim( substr( $der, $o + 2, $n ), "\0" ), 32, "\0", STR_PAD_LEFT );
+			$o   += 2 + $n;
+		}
+		return "$h.$c." . self::b64( $raw );
+	}
+
+	/* ---------- Dispositivi ---------- */
+
+	/** @return array<string,array<string,mixed>> */
+	public static function devices(): array {
+		$d = get_option( self::OPTION, array() );
+		return is_array( $d ) ? $d : array();
+	}
+
+	/** @param array<string,mixed> $s Iscrizione così come la dà il browser. */
+	public static function subscribe( array $s, string $label ): string {
+		$url = is_string( $s['endpoint'] ?? null ) ? $s['endpoint'] : '';
+		$k   = (array) ( $s['keys'] ?? array() );
+		$p   = wp_parse_url( $url );
+		if ( strlen( $url ) > 1000 || 'https' !== ( $p['scheme'] ?? '' ) || isset( $p['port'] ) || isset( $p['user'] ) || ! preg_match( self::HOSTS, strtolower( $p['host'] ?? '' ) ) ) {
+			throw new \InvalidArgumentException( 'Questo browser usa un servizio di notifiche che non conosco.' );
+		}
+		self::encrypt( 'x', (string) ( $k['p256dh'] ?? '' ), (string) ( $k['auth'] ?? '' ) );
+		$all = self::devices();
+		$id  = substr( hash( 'sha256', $url ), 0, 16 );
+		if ( ! isset( $all[ $id ] ) && count( $all ) >= self::MAX ) {
+			throw new \InvalidArgumentException( 'Ci sono già ' . self::MAX . ' dispositivi: togline uno.' );
+		}
+		$all[ $id ] = array( 'endpoint' => $url, 'p256dh' => (string) $k['p256dh'], 'auth' => (string) $k['auth'], 'user' => get_current_user_id(), 'label' => mb_substr( sanitize_text_field( $label ), 0, 60 ), 'since' => $all[ $id ]['since'] ?? time() );
+		update_option( self::OPTION, $all, false );
+		return $id;
+	}
+
+	public static function remove( string $id ): void {
+		$all = self::devices();
+		unset( $all[ $id ] );
+		update_option( self::OPTION, $all, false );
+	}
+
+	/* ---------- Invio ---------- */
+
+	/**
+	 * Mette in coda: parte a fine richiesta, senza far aspettare l'ospite. Con lo stesso argomento vale l'ultima.
+	 *
+	 * @param array{title:string,body:string,url:string,tag:string,urgent?:bool} $n
+	 */
+	public static function queue( array $n ): void {
+		if ( ! self::devices() ) {
+			return;
+		}
+		$n['urgent'] = ! empty( $n['urgent'] ) || ! empty( self::$queue[ $n['tag'] ]['urgent'] );
+		self::$queue[ $n['tag'] ] = $n;
+		if ( ! self::$hooked ) {
+			self::$hooked = true;
+			add_action( 'shutdown', array( self::class, 'flush' ), 100 );
+		}
+	}
+
+	public static function flush(): void {
+		$q           = self::$queue;
+		self::$queue = array();
+		if ( $q && function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
+		}
+		foreach ( $q as $n ) {
+			self::send( $n );
+		}
+	}
+
+	/** Quello che non è partito per un guasto di rete si riprova per un'ora. */
+	public static function retry(): void {
+		$r = (array) get_option( self::RETRY, array() );
+		if ( ! $r ) {
+			return;
+		}
+		delete_option( self::RETRY );
+		foreach ( $r as $x ) {
+			if ( ( $x['at'] ?? 0 ) > time() - HOUR_IN_SECONDS ) {
+				self::send( $x['n'], array( $x['id'] ), (int) $x['at'] );
+			}
+		}
+	}
+
+	/**
+	 * @param array<string,mixed> $n
+	 * @param string[]            $only
+	 * @return array{ok:int,failed:int,error:string}
+	 */
+	public static function send( array $n, array $only = array(), int $at = 0 ): array {
+		$out = array( 'ok' => 0, 'failed' => 0, 'error' => '' );
+		$msg = (string) wp_json_encode( array( 'title' => mb_substr( $n['title'], 0, 120 ), 'body' => mb_substr( $n['body'], 0, 500 ), 'url' => $n['url'], 'tag' => $n['tag'], 'urgent' => ! empty( $n['urgent'] ), 'count' => Module::count() ), JSON_UNESCAPED_UNICODE );
+		foreach ( self::devices() as $id => $d ) {
+			if ( $only && ! in_array( $id, $only, true ) ) {
+				continue;
+			}
+			if ( ! user_can( (int) $d['user'], Installer::CAP_MANAGE ) ) {
+				self::remove( $id ); // Chi non gestisce più il sito non deve ricevere altro.
+				continue;
+			}
+			try {
+				$r = wp_safe_remote_post(
+					$d['endpoint'],
+					array(
+						'timeout'     => 8,
+						'redirection' => 0,
+						'headers'     => array(
+							'Content-Type'     => 'application/octet-stream',
+							'Content-Encoding' => 'aes128gcm',
+							'TTL'              => (string) DAY_IN_SECONDS,
+							'Urgency'          => 'high',
+							'Topic'            => substr( hash( 'sha256', (string) $n['tag'] ), 0, 32 ),
+							'Authorization'    => 'vapid t=' . self::jwt( $d['endpoint'] ) . ', k=' . self::public_key(),
+						),
+						'body'        => self::encrypt( $msg, $d['p256dh'], $d['auth'] ),
+					)
+				);
+			} catch ( \Throwable $e ) {
+				$r = new \WP_Error( 'cvm', $e->getMessage() );
+			}
+			$code = is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
+			if ( $code >= 200 && $code < 300 ) {
+				++$out['ok'];
+				continue;
+			}
+			++$out['failed'];
+			if ( in_array( $code, array( 404, 410 ), true ) ) {
+				self::remove( $id ); // App tolta o permesso revocato dal telefono.
+				$out['error'] = 'Questo telefono ha tolto il permesso.';
+				continue;
+			}
+			$out['error'] = is_wp_error( $r ) ? $r->get_error_message() : "HTTP {$code} " . mb_substr( wp_strip_all_tags( wp_remote_retrieve_body( $r ) ), 0, 120 );
+			Log::warning( 'app', 'Notifica non consegnata: ' . $out['error'], array( 'dispositivo' => $d['label'] ) );
+			if ( 0 === $code || 429 === $code || $code >= 500 ) {
+				$q   = (array) get_option( self::RETRY, array() );
+				$q[] = array( 'id' => $id, 'n' => $n, 'at' => $at ?: time() );
+				update_option( self::RETRY, array_slice( $q, -20 ), false );
+			}
+		}
+		return $out;
+	}
+}

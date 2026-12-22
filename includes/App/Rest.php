@@ -1,0 +1,282 @@
+<?php
+namespace CVM\App;
+
+use CVM\Admin\Admin;
+use CVM\Admin\CheckinPage;
+use CVM\Channels;
+use CVM\Checkin\Documents;
+use CVM\Checkin\Service as Checkin;
+use CVM\Checkin\Store;
+use CVM\GoLive;
+use CVM\Installer;
+use CVM\Messages\Assistant;
+use CVM\Messages\Service;
+use CVM\Messages\Templates;
+use CVM\Modules;
+use CVM\Pricing\Claude;
+use CVM\Repo\Bookings;
+use CVM\Repo\Messages;
+use CVM\Settings;
+use CVM\Util;
+use CVM\Vault;
+
+defined( 'ABSPATH' ) || exit;
+
+/** Dati per le schermate dell'app. Le azioni (inviare, accettare, bloccare…) sono quelle già usate dall'area admin. */
+final class Rest {
+
+	public static function register(): void {
+		foreach ( array( 'home' => 'GET', 'threads' => 'GET', 'thread/(?P<id>\d+)' => 'GET', 'guests' => 'GET', 'guest/(?P<id>\d+)' => 'GET', 'device' => 'POST', 'prefs' => 'POST' ) as $path => $m ) {
+			register_rest_route( 'cvm/v1', '/admin/app/' . $path, array( 'methods' => $m, 'callback' => array( self::class, (string) strtok( $path, '/' ) ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) ) );
+		}
+	}
+
+	/** @param array<string,mixed> $d */
+	private static function ok( array $d ): \WP_REST_Response {
+		$r = new \WP_REST_Response( $d + array( 'ok' => true ) );
+		$r->header( 'Cache-Control', 'no-store, private' );
+		return $r;
+	}
+
+	private static function error( string $m, int $s = 400 ): \WP_Error {
+		return new \WP_Error( 'cvm_error', $m, array( 'status' => $s ) );
+	}
+
+	/** Prenotazioni confermate da ieri in poi, più vicine per prime. @return array<int,array<string,mixed>> */
+	private static function upcoming( int $days ): array {
+		$t = Util::today();
+		return array_values( array_filter( Bookings::dedupe( Bookings::in_range( Util::add_days( $t, -1 ), Util::add_days( $t, $days ) ) ), static fn( $b ) => 'confirmed' === $b['status'] && $b['departure'] >= $t ) );
+	}
+
+	/** Chi aspetta che tu accetti i documenti. @return array<int,array<string,mixed>> */
+	public static function to_review(): array {
+		if ( ! Modules::enabled( 'checkin' ) || ! Settings::get( 'checkin.require_id', true ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( Store::where( "status = 'submitted' AND identified_at IS NULL ORDER BY submitted_at DESC LIMIT 40" ) as $r ) {
+			$b = Bookings::find( (int) $r['booking_id'] );
+			if ( $b && 'confirmed' === $b['status'] && $b['departure'] >= Util::today() && Checkin::state( $b )['review'] ) {
+				$out[] = $b;
+			}
+		}
+		return $out;
+	}
+
+	/** @param array<string,mixed> $b @return array<string,mixed> */
+	private static function card( array $b ): array {
+		$t = Util::today();
+		$d = Util::nights( $t, (string) $b['arrival'] );
+		$n = (int) $b['adults'] + (int) $b['children'];
+		$c = array(
+			'id'      => (int) $b['id'],
+			'name'    => Module::name( $b ),
+			'channel' => Channels::label( (string) $b['channel'] ),
+			'color'   => (string) Settings::get( "channels.{$b['channel']}.color", '#7A6F8F' ),
+			'dates'   => Module::dates( $b ),
+			'nights'  => (int) $b['nights'],
+			'people'  => $n,
+			'when'    => $b['arrival'] > $t ? ( 1 === $d ? 'Arriva domani' : "Arriva tra {$d} giorni" ) : ( $b['arrival'] === $t ? 'Arriva oggi' : ( $b['departure'] > $t ? 'In casa' : ( $b['departure'] === $t ? 'Parte oggi' : 'Partito' ) ) ),
+			'step'    => '',
+			'step_label' => '',
+		);
+		if ( Modules::enabled( 'checkin' ) && 'confirmed' === $b['status'] ) {
+			$c['step']       = CheckinPage::step( $b, Checkin::state( $b ) );
+			$c['step_label'] = CheckinPage::STEPS[ $c['step'] ];
+		}
+		return $c;
+	}
+
+	public static function home(): \WP_REST_Response {
+		$t    = Util::today();
+		$rows = self::upcoming( 120 );
+		$c    = Modules::enabled( 'messages' ) ? Messages::counts() : array( 'unread' => 0, 'draft' => 0, 'failed' => 0 );
+		$todo = array();
+		foreach ( self::to_review() as $b ) {
+			$todo[] = array( 'text' => 'Accetta i documenti di ' . Module::name( $b ), 'sub' => Module::dates( $b ), 'to' => '#/ospiti/' . (int) $b['id'] );
+		}
+		if ( $c['draft'] ) {
+			$todo[] = array( 'text' => 1 === $c['draft'] ? 'Una risposta da approvare' : $c['draft'] . ' risposte da approvare', 'sub' => '', 'to' => '#/messaggi' );
+		}
+		if ( $c['unread'] ) {
+			$todo[] = array( 'text' => 1 === $c['unread'] ? 'Un messaggio da leggere' : $c['unread'] . ' messaggi da leggere', 'sub' => '', 'to' => '#/messaggi' );
+		}
+		if ( $c['failed'] ) {
+			$todo[] = array( 'text' => 1 === $c['failed'] ? 'Un messaggio non è partito' : $c['failed'] . ' messaggi non sono partiti', 'sub' => 'Controllali sul sito', 'link' => admin_url( 'admin.php?page=cvm-messages&tab=coda' ) );
+		}
+		foreach ( Admin::health() as $h ) {
+			if ( in_array( $h['type'], array( 'error', 'warning' ), true ) && ! preg_match( '/^(Messaggi|Check-in: \d+ ospiti)/', $h['text'] ) ) {
+				$todo[] = array( 'text' => $h['text'], 'sub' => '', 'link' => $h['link'] ?? admin_url( 'admin.php?page=cvm-dashboard' ) );
+			}
+		}
+		$next = array_values( array_filter( $rows, static fn( $b ) => $b['arrival'] > $t ) );
+		return self::ok(
+			array(
+				'date'  => ucfirst( wp_date( 'l j F' ) ),
+				'live'  => GoLive::live(),
+				'today' => array_map( array( self::class, 'card' ), array_values( array_filter( $rows, static fn( $b ) => $b['arrival'] <= $t ) ) ),
+				'next'  => array_map( array( self::class, 'card' ), array_slice( $next, 0, 4 ) ),
+				'todo'  => $todo,
+				'count' => Module::count(),
+				'push'  => count( Push::devices() ),
+			)
+		);
+	}
+
+	public static function threads(): \WP_REST_Response {
+		if ( ! Modules::enabled( 'messages' ) ) {
+			return self::ok( array( 'threads' => array(), 'off' => true ) );
+		}
+		$draft = array();
+		foreach ( Messages::by_status( array( 'draft' ) ) as $m ) {
+			$draft[ (int) $m['booking_id'] ] = true;
+		}
+		$seen = array();
+		$out  = array();
+		$add  = static function ( array $b, string $last, string $at, int $unread ) use ( &$out, &$seen, $draft ): void {
+			$seen[ (int) $b['id'] ] = true;
+			$out[]                  = array( 'id' => (int) $b['id'], 'name' => Module::name( $b ), 'channel' => Channels::label( (string) $b['channel'] ), 'color' => (string) Settings::get( "channels.{$b['channel']}.color", '#7A6F8F' ), 'dates' => Module::dates( $b ), 'last' => wp_html_excerpt( $last, 110, '…' ), 'at' => $at, 'unread' => $unread, 'draft' => isset( $draft[ (int) $b['id'] ] ) );
+		};
+		foreach ( Messages::threads() as $t ) {
+			$add( $t, (string) $t['last_body'], Admin::format_dt( (string) $t['last_at'] ), (int) $t['unread'] );
+		}
+		// Un messaggio programmato può aspettare l'approvazione anche se con l'ospite non si è ancora parlato.
+		foreach ( array_keys( array_diff_key( $draft, $seen ) ) as $id ) {
+			$b = Bookings::find( $id );
+			if ( $b ) {
+				$add( $b, 'Messaggio da approvare', '', 0 );
+			}
+		}
+		return self::ok( array( 'threads' => $out ) );
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public static function thread( \WP_REST_Request $req ) {
+		$b = Bookings::find( (int) $req['id'] );
+		if ( ! $b || ! Modules::enabled( 'messages' ) ) {
+			return self::error( 'Conversazione non trovata.', 404 );
+		}
+		$id     = (int) $b['id'];
+		$flow   = array();
+		$drafts = array();
+		$tpl    = Templates::defaults();
+		foreach ( Messages::for_booking( $id ) as $m ) {
+			$label = $tpl[ $m['template'] ]['label'] ?? ( Assistant::TEMPLATE === $m['template'] ? 'Bozza dell\'assistente' : '' );
+			if ( 'skipped' === $m['status'] ) {
+				continue;
+			}
+			if ( 'draft' === $m['status'] ) {
+				if ( Assistant::TEMPLATE !== $m['template'] || ! Assistant::stale( $m ) ) {
+					$drafts[] = array( 'id' => (int) $m['id'], 'label' => $label ?: 'Da approvare', 'body' => (string) $m['body'], 'note' => (string) $m['error'] );
+				}
+				continue;
+			}
+			$flow[] = array( 'from' => (string) $m['direction'], 'body' => (string) $m['body'], 'at' => Admin::format_dt( (string) $m['message_at'] ), 'label' => 'guest' === $m['direction'] ? '' : ( Assistant::TEMPLATE === $m['template'] ? '' : $label ), 'bad' => in_array( $m['status'], array( 'failed', 'unknown', 'sending' ), true ) ? Messages::STATUS_LABELS[ $m['status'] ] : '' );
+		}
+		Service::mark_read( $id );
+		$route = Service::route( $b );
+		return self::ok( array( 'booking' => self::card( $b ), 'flow' => $flow, 'drafts' => $drafts, 'route' => 'email' === $route ? 'email' : ( $route ? Channels::label( (string) $b['channel'] ) : '' ), 'ai' => Claude::configured(), 'templates' => array_map( static fn( $t ) => $t['label'], $tpl ), 'count' => Module::count() ) );
+	}
+
+	public static function guests(): \WP_REST_Response {
+		$rows = self::upcoming( 540 );
+		$test = Modules::enabled( 'checkin' ) ? Checkin::test_booking() : null;
+		if ( $test && 'submitted' === Store::get( (int) $test['id'] )['status'] && ! in_array( (int) $test['id'], array_map( static fn( $b ) => (int) $b['id'], $rows ), true ) ) {
+			$rows[] = $test;
+		}
+		return self::ok( array( 'guests' => array_map( array( self::class, 'card' ), $rows ), 'live' => GoLive::live() ) );
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public static function guest( \WP_REST_Request $req ) {
+		$b = Bookings::find( (int) $req['id'] );
+		if ( ! $b || 'block' === $b['status'] ) {
+			return self::error( 'Prenotazione non trovata.', 404 );
+		}
+		$id  = (int) $b['id'];
+		$out = array(
+			'booking' => self::card( $b ) + array( 'phone' => (string) $b['phone'], 'email' => (string) $b['email'], 'total' => (float) $b['total'] > 0 ? Util::money( (float) $b['total'] ) : '', 'status' => (string) $b['status'], 'notes' => (string) ( $b['guest_notes'] ?? '' ), 'mine' => (string) ( $b['internal_notes'] ?? '' ), 'arrival_time' => (string) $b['arrival_time'] ),
+			'write'   => Modules::enabled( 'messages' ) && null !== Service::route( $b ),
+			'web'     => admin_url( 'admin.php?page=cvm-bookings&booking=' . $id ),
+			'live'    => GoLive::allows( $b ),
+			'checkin' => null,
+		);
+		if ( ! Modules::enabled( 'checkin' ) || 'confirmed' !== $b['status'] ) {
+			return self::ok( $out );
+		}
+		$s    = Checkin::state( $b );
+		$open = Vault::open();
+		$i    = Documents::info( $s['row'] );
+		$c    = array(
+			'submitted'  => $s['submitted'],
+			'docs'       => $s['docs'],
+			'review'     => $s['review'],
+			'identified' => $s['identified'],
+			'ready'      => $s['ready'],
+			'needs_me'   => (bool) Settings::get( 'checkin.require_id', true ),
+			'left'       => $s['left'] >= 0.01 ? Util::money( $s['left'] ) : '',
+			'paid'       => $s['paid'] > 0 ? Util::money( $s['paid'] ) : '',
+			'info_at'    => $s['row']['info_at'] ? Admin::format_dt( (string) $s['row']['info_at'] ) : '',
+			'open'       => $open,
+			'vault'      => Vault::configured(),
+			'link'       => Checkin::url( $b ),
+			'web'        => admin_url( 'admin.php?page=cvm-checkin&booking=' . $id ),
+			'flags'      => array_values( array_intersect_key( array( 'grey' => 'Le foto sono quasi senza colore: potrebbe essere una fotocopia.', 'name' => 'Il nome letto da Stripe è diverso da quello scritto dall\'ospite.' ), array_flip( $i['flags'] ) ) ),
+			'has_photos' => (bool) Documents::stored( $id ),
+			'photos'     => array(),
+			'people'     => array(),
+		);
+		if ( $open ) {
+			foreach ( Documents::stored( $id ) as $side ) {
+				$c['photos'][] = array( 'label' => 'back' === $side ? 'Retro' : 'Fronte', 'src' => html_entity_decode( wp_nonce_url( add_query_arg( array( 'action' => 'cvm_doc', 'booking' => $id, 'side' => $side ), admin_url( 'admin-post.php' ) ), 'cvm_doc' ) ) );
+			}
+			foreach ( Store::guests( $s['row'] ) as $g ) {
+				$c['people'][] = array( 'name' => $g['last'] . ' ' . $g['first'], 'birth' => Util::format_date_it( (string) $g['birth'], false ), 'citizen' => (string) $g['citizenship'], 'doc' => isset( $g['doc'] ) ? ( CheckinPage::DOCS[ $g['doc'] ] ?? '' ) . ' ' . $g['num'] : '', 'exempt' => '' !== (string) $g['exempt'] ? \CVM\Checkin\Tax::label( (string) $g['exempt'] ) : '' );
+			}
+		}
+		$out['checkin'] = $c;
+		return self::ok( $out );
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public static function device( \WP_REST_Request $req ) {
+		$do = (string) $req->get_param( 'do' );
+		try {
+			if ( 'key' === $do ) {
+				return self::ok( array( 'key' => Push::public_key() ) + self::settings() );
+			}
+			if ( 'add' === $do ) {
+				$id = Push::subscribe( (array) $req->get_param( 'sub' ), (string) $req->get_param( 'label' ) );
+				return self::ok( array( 'id' => $id ) + self::settings() );
+			}
+			if ( 'remove' === $do ) {
+				Push::remove( sanitize_key( (string) $req->get_param( 'id' ) ) );
+				return self::ok( self::settings() );
+			}
+			if ( 'test' === $do ) {
+				$only = sanitize_key( (string) $req->get_param( 'id' ) );
+				$r    = Push::send( array( 'title' => 'Le notifiche funzionano', 'body' => 'Da ora ti avviso qui.', 'url' => Module::url( '#/oggi' ), 'tag' => 'test' ), '' !== $only ? array( $only ) : array() );
+				return $r['ok'] ? self::ok( array( 'message' => 'Inviata: dovrebbe comparire tra poco.' ) ) : self::error( '' !== $r['error'] ? 'Non inviata: ' . $r['error'] : 'Nessun telefono collegato.', 502 );
+			}
+		} catch ( \Throwable $e ) {
+			return self::error( $e->getMessage(), 422 );
+		}
+		return self::error( 'Azione sconosciuta.' );
+	}
+
+	public static function prefs( \WP_REST_Request $req ): \WP_REST_Response {
+		Settings::update( array( 'app' => array( 'events' => array_values( array_intersect( array_keys( Module::EVENTS ), (array) $req->get_param( 'events' ) ) ), 'private' => (bool) $req->get_param( 'private' ) ) ) );
+		return self::ok( self::settings() );
+	}
+
+	/** @return array<string,mixed> */
+	public static function settings(): array {
+		$on   = (array) Settings::get( 'app.events', array_keys( Module::EVENTS ) );
+		$devs = array();
+		foreach ( Push::devices() as $id => $d ) {
+			$u      = get_userdata( (int) $d['user'] );
+			$devs[] = array( 'id' => $id, 'label' => $d['label'], 'since' => wp_date( 'j M Y', (int) $d['since'] ), 'user' => $u ? $u->user_login : '' );
+		}
+		return array( 'events' => array_map( static fn( $k, $l ) => array( 'id' => $k, 'label' => $l, 'on' => in_array( $k, $on, true ) ), array_keys( Module::EVENTS ), Module::EVENTS ), 'private' => (bool) Settings::get( 'app.private', false ), 'devices' => $devs );
+	}
+}

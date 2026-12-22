@@ -1,0 +1,174 @@
+<?php
+namespace CVM\App;
+
+use CVM\Channels;
+use CVM\Messages\Assistant;
+use CVM\Modules;
+use CVM\Repo\Bookings;
+use CVM\Repo\Messages;
+use CVM\Settings;
+use CVM\Util;
+
+defined( 'ABSPATH' ) || exit;
+
+/** App per il telefono: pagina a tutto schermo installabile, con notifiche. Usa le stesse regole dell'area admin. */
+final class Module {
+
+	public const EVENTS = array(
+		'message'   => 'Nuovi messaggi degli ospiti',
+		'created'   => 'Nuove prenotazioni',
+		'updated'   => 'Prenotazioni modificate',
+		'cancelled' => 'Prenotazioni cancellate',
+		'review'    => 'Documenti da accettare',
+		'alert'     => 'Problemi con Polizia, Comune o sicurezza',
+		'today'     => 'Riepilogo del mattino, se arriva o parte qualcuno',
+	);
+
+	/** @return array<string,array<string,mixed>> */
+	public static function schema(): array {
+		return array(
+			'app.events'  => array( 'type' => 'multi', 'default' => array_keys( self::EVENTS ), 'options' => self::EVENTS, 'label' => 'Avvisami per' ),
+			'app.private' => array( 'type' => 'bool', 'default' => false, 'label' => 'Nascondi nomi e testi nelle notifiche', 'help' => 'Sulla schermata bloccata si legge solo che c\'è una novità.' ),
+		);
+	}
+
+	public static function init(): void {
+		add_action( 'template_redirect', array( Page::class, 'maybe_render' ), 0 );
+		add_action( 'login_footer', array( Page::class, 'remember' ) );
+		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
+		add_action( 'cvm_tick', array( Push::class, 'retry' ) );
+		add_action( 'cvm_daily', array( self::class, 'morning' ), 20 );
+		add_action( 'cvm_message_received', array( self::class, 'message' ), 20, 2 );
+		add_action( 'cvm_assistant_ready', array( self::class, 'draft' ), 10, 2 );
+		add_action( 'cvm_checkin_review', array( self::class, 'review' ) );
+		add_action( 'cvm_notice', array( self::class, 'notice' ), 10, 3 );
+		foreach ( array( 'created', 'updated', 'cancelled' ) as $k ) {
+			add_action( "cvm_booking_{$k}", static fn( $b, $before = null ) => self::booking( $k, (array) $b, is_array( $before ) ? $before : null ), 20, 2 );
+		}
+		add_action(
+			'cvm_imported',
+			static function ( array $news ): void {
+				foreach ( $news as $r ) {
+					self::booking( $r['change'], (array) $r['after'], $r['before'] );
+				}
+			}
+		);
+	}
+
+	public static function url( string $hash = '' ): string {
+		return home_url( '/?cvm_app=1' ) . $hash;
+	}
+
+	/** Cose che aspettano te: è il numero sull'icona. */
+	public static function count(): int {
+		$c = Modules::enabled( 'messages' ) ? Messages::counts() : array( 'unread' => 0, 'draft' => 0, 'failed' => 0 );
+		return $c['unread'] + $c['draft'] + $c['failed'] + count( Rest::to_review() );
+	}
+
+	private static function push( string $event, string $title, string $body, string $hash, string $tag, bool $urgent = false ): void {
+		if ( ! $urgent && ! in_array( $event, (array) Settings::get( 'app.events', array_keys( self::EVENTS ) ), true ) ) {
+			return;
+		}
+		if ( Settings::get( 'app.private', false ) ) {
+			$title = $urgent ? 'Serve subito la tua attenzione' : 'Casa Volterra';
+			$body  = array( 'message' => 'Nuovo messaggio da un ospite', 'created' => 'Nuova prenotazione', 'updated' => 'Prenotazione modificata', 'cancelled' => 'Prenotazione cancellata', 'review' => 'Documenti da accettare', 'today' => 'Il programma di oggi' )[ $event ] ?? 'C\'è qualcosa da controllare';
+		}
+		Push::queue( array( 'title' => $title, 'body' => $body, 'url' => self::url( $hash ), 'tag' => $tag, 'urgent' => $urgent ) );
+	}
+
+	/** @param array<string,mixed> $b */
+	public static function name( array $b ): string {
+		return trim( $b['first_name'] . ' ' . $b['last_name'] ) ?: 'Ospite';
+	}
+
+	/** @param array<string,mixed> $b */
+	public static function dates( array $b ): string {
+		// Sul telefono lo spazio è poco: l'anno solo quando non è questo.
+		$f = static fn( string $d ): string => wp_date( substr( $d, 0, 4 ) === substr( Util::today(), 0, 4 ) ? 'j M' : 'j M Y', (int) strtotime( $d . ' 12:00 UTC' ) );
+		$a = (string) $b['arrival'];
+		$z = (string) $b['departure'];
+		return ( substr( $a, 0, 7 ) === substr( $z, 0, 7 ) ? (int) substr( $a, 8 ) : $f( $a ) ) . ' → ' . $f( $z );
+	}
+
+	/** @param array<string,mixed> $b */
+	public static function message( array $b, string $body = '' ): void {
+		$u = Assistant::urgent( $body );
+		self::push( 'message', ( $u ? '⚠️ ' : '' ) . self::name( $b ) . ' · ' . Channels::label( (string) $b['channel'] ), mb_substr( $body, 0, 300 ), '#/messaggi/' . (int) $b['id'], 'msg-' . (int) $b['id'], $u );
+	}
+
+	/** Stesso argomento del messaggio: al telefono ne arriva una sola. @param array<string,mixed> $b @param array<string,mixed> $r */
+	public static function draft( array $b, array $r ): void {
+		$last = '';
+		foreach ( Messages::for_booking( (int) $b['id'] ) as $m ) {
+			$last = 'guest' === $m['direction'] ? (string) $m['body'] : $last;
+		}
+		$say = array( 'reply' => 'Bozza pronta da approvare.', 'owner' => 'Decidi tu: ' . $r['reason'], 'none' => 'Non serve rispondere.' )[ $r['action'] ];
+		self::push( 'message', ( $r['urgent'] ? '⚠️ ' : '' ) . self::name( $b ) . ' · ' . Channels::label( (string) $b['channel'] ), mb_substr( $last, 0, 220 ) . "\n" . $say, '#/messaggi/' . (int) $b['id'], 'msg-' . (int) $b['id'], (bool) $r['urgent'] );
+	}
+
+	/** @param array<string,mixed> $b */
+	public static function review( array $b ): void {
+		self::push( 'review', 'Documenti da accettare', self::name( $b ) . ', ' . self::dates( $b ), '#/ospiti/' . (int) $b['id'], 'doc-' . (int) $b['id'] );
+	}
+
+	/** @param array<string,mixed> $b @param array<string,mixed>|null $before */
+	public static function booking( string $change, array $b, ?array $before = null ): void {
+		if ( 'block' === ( $b['status'] ?? '' ) || 'block' === ( $b['channel'] ?? '' ) || str_starts_with( (string) ( $b['uid'] ?? '' ), 'test:' ) || (string) ( $b['departure'] ?? '' ) < Util::today() ) {
+			return;
+		}
+		// La stessa prenotazione può arrivare da due collegamenti, per esempio Smoobu e Beds24 durante il passaggio.
+		$key = 'cvm_seen_' . md5( $change . $b['arrival'] . $b['departure'] . $b['channel'] . ( 'updated' === $change ? $b['updated_at'] ?? '' : '' ) );
+		if ( get_transient( $key ) ) {
+			return;
+		}
+		set_transient( $key, 1, 'created' === $change ? 7 * DAY_IN_SECONDS : 6 * HOUR_IN_SECONDS );
+		$title = array( 'created' => 'confirmed' === $b['status'] ? 'Nuova prenotazione' : 'Nuova richiesta', 'updated' => 'Prenotazione modificata', 'cancelled' => 'Prenotazione cancellata' )[ $change ] ?? '';
+		if ( '' === $title ) {
+			return;
+		}
+		$people = (int) $b['adults'] + (int) $b['children'];
+		$body   = self::name( $b ) . ', ' . self::dates( $b );
+		if ( 'updated' === $change && $before ) {
+			$diff = array();
+			if ( $before['arrival'] !== $b['arrival'] || $before['departure'] !== $b['departure'] ) {
+				$diff[] = 'date prima: ' . self::dates( $before );
+			}
+			if ( (int) $before['adults'] + (int) $before['children'] !== $people ) {
+				$diff[] = 'ora ' . $people . ' persone';
+			}
+			if ( abs( (float) $before['total'] - (float) $b['total'] ) >= 0.01 ) {
+				$diff[] = 'totale ' . Util::money( (float) $b['total'] );
+			}
+			if ( ! $diff ) {
+				return; // Telefono, note e simili: non vale una notifica.
+			}
+			$body .= "\n" . ucfirst( implode( ', ', $diff ) );
+		} elseif ( 'created' === $change ) {
+			$body .= "\n" . $people . ( 1 === $people ? ' persona' : ' persone' ) . ( (float) $b['total'] > 0 ? ', ' . Util::money( (float) $b['total'] ) : '' );
+		}
+		self::push( $change, $title . ' · ' . Channels::label( (string) $b['channel'] ), $body, '#/prenotazione/' . (int) $b['id'], 'book-' . (int) $b['id'] );
+	}
+
+	/** Gli avvisi che oggi arrivano per email. @param string[] $lines */
+	public static function notice( string $subject, array $lines, string $kind = 'alert' ): void {
+		if ( 'alert' !== $kind ) {
+			return;
+		}
+		$text = trim( implode( ' ', array_filter( $lines, static fn( $l ) => '' !== $l && ! str_contains( $l, 'http' ) ) ) );
+		self::push( 'alert', $subject, mb_substr( $text, 0, 240 ), '#/oggi', 'alert-' . md5( $subject ) );
+	}
+
+	public static function morning(): void {
+		$t    = Util::today();
+		$ok   = static fn( $b ) => 'confirmed' === $b['status'];
+		$say  = array();
+		foreach ( array( 'Arriva' => Bookings::arrivals( $t ), 'Parte' => Bookings::departures( $t ) ) as $l => $rows ) {
+			foreach ( array_filter( Bookings::dedupe( $rows ), $ok ) as $b ) {
+				$say[] = $l . ' ' . self::name( $b );
+			}
+		}
+		if ( $say ) {
+			self::push( 'today', 'Oggi', implode( "\n", $say ), '#/oggi', 'today' );
+		}
+	}
+}

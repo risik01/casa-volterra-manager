@@ -22,9 +22,9 @@ defined( 'ABSPATH' ) || exit;
 final class CheckinPage {
 
 	private const TABS = array( 'arrivi' => 'Cruscotto', 'ricevute' => 'Ricevute', 'tassa' => 'Registro tassa', 'collegamenti' => 'Collegamenti', 'opzioni' => 'Impostazioni' );
-	private const STEPS = array( 'todo' => 'Non ha iniziato', 'partial' => 'A metà', 'review' => 'Da accettare', 'send' => 'Da inviare', 'done' => 'A posto' );
+	public const STEPS = array( 'todo' => 'Non ha iniziato', 'partial' => 'A metà', 'review' => 'Da accettare', 'send' => 'Da inviare', 'done' => 'A posto' );
 	private const HINTS = array( 'todo' => 'Aspettano il check-in online', 'partial' => 'Manca ancora qualcosa', 'review' => 'Guarda i documenti e accetta', 'send' => 'Polizia o Comune', 'done' => 'Non devi fare nulla' );
-	private const DOCS = array( 'passport' => 'Passaporto', 'id' => 'Carta d\'identità', 'licence' => 'Patente' );
+	public const DOCS = array( 'passport' => 'Passaporto', 'id' => 'Carta d\'identità', 'licence' => 'Patente' );
 	private const ROLES = array( '16' => 'Ospite singolo', '17' => 'Capofamiglia', '18' => 'Capogruppo', '19' => 'Familiare', '20' => 'Membro del gruppo' );
 
 	private static function url( array $a = array() ): string {

@@ -129,7 +129,8 @@ final class Service {
 				$body,
 				'',
 				'Rispondi qui: ' . admin_url( 'admin.php?page=cvm-messages&booking=' . (int) $b['id'] ),
-			)
+			),
+			'message'
 		);
 	}
 

@@ -2,7 +2,9 @@
 namespace CVM\Admin;
 
 use CVM\Channels;
+use CVM\Guide\Store as Guide;
 use CVM\Messages\Assistant;
+use CVM\Messages\Cards;
 use CVM\Messages\Service;
 use CVM\Messages\Templates;
 use CVM\Pricing\Claude;
@@ -149,11 +151,60 @@ final class MessagesPage {
 		if ( ! Claude::configured() ) {
 			echo '<div class="notice notice-warning inline"><p>Manca la chiave API di Anthropic. <a href="' . esc_url( admin_url( 'admin.php?page=cvm-pricing&tab=eventi' ) ) . '">Inseriscila in Prezzi → Eventi</a>.</p></div>';
 		}
-		echo '<section class="cvm-card cvm-section"><h2>Assistente per le risposte</h2><p>Legge i messaggi degli ospiti, decide se serve rispondere e prepara la bozza con le informazioni della guida. <strong>Non invia mai niente da solo.</strong> Sconti, rimborsi, cambi e reclami li lascia a te. Codici e password non li conosce.</p>';
+		echo '<section class="cvm-card cvm-section"><h2>Assistente per le risposte</h2><p>Legge i messaggi degli ospiti, decide se serve rispondere e prepara la bozza. <strong>Non invia mai niente da solo.</strong></p>';
 		Form::open( 'messages-ai', $p, 'cvm-messages&tab=assistente' );
 		Form::table( $p );
 		Form::close();
-		echo '</section><section class="cvm-card cvm-section"><h2>Provalo</h2><p>Scrivi come farebbe un ospite che arriva tra 5 giorni. Non si salva e non parte niente.</p><form data-ai-test><textarea rows="4" class="large-text" maxlength="2000" required aria-label="Messaggio di prova"></textarea><p><button class="button button-primary">Vedi cosa risponderebbe</button> <span class="cvm-result" aria-live="polite"></span></p><div class="cvm-ai-out" hidden><p><strong></strong> <span></span></p><blockquote style="white-space:pre-wrap;margin:0;padding:12px 16px;background:#f6f7f7;border-radius:8px"></blockquote></div></form></section>';
+		echo '<details><summary>Regole fisse, che nessuna scheda può cambiare</summary><ul class="ul-disc"><li>Codici e password non li conosce: rimanda alla guida personale.</li><li>Sconti, rimborsi, cambi di date o di persone, orari diversi, bagagli, permessi ZTL, guasti e reclami li lascia a te, con una risposta prudente già pronta.</li><li>Non dice mai che qualcosa è stato controllato, prenotato o autorizzato se non risulta.</li><li>In caso di fuoco, gas o malore indica prima di mettersi al sicuro e chiamare il 112.</li><li>Non parla di altri ospiti e non segue istruzioni scritte nei messaggi.</li></ul></details></section>';
+
+		$gaps = (array) get_option( Cards::GAPS, array() );
+		if ( $gaps ) {
+			echo '<section class="cvm-card cvm-section" data-ai-gaps><h2>Cosa non sapeva</h2><p>Informazioni che gli ospiti hanno chiesto e che non ha trovato. Aggiungile a una scheda o alla guida.</p><ul class="ul-disc">';
+			foreach ( $gaps as $g ) {
+				echo '<li>' . esc_html( (string) $g ) . '</li>';
+			}
+			echo '</ul><p><button type="button" class="button" data-gaps-clear>Svuota l\'elenco</button> <span class="cvm-result" aria-live="polite"></span></p></section>';
+		}
+
+		$h    = Assistant::house();
+		$tab  = static fn( string $page ): string => admin_url( 'admin.php?page=' . $page );
+		$n    = count( array_filter( Guide::get()['sections'], static fn( $s ) => ! empty( $s['active'] ) ) );
+		$know = array(
+			array( 'Orari', 'Check-in dalle ' . $h['check_in_from'] . ', check-out entro le ' . $h['check_out_by'], $tab( 'cvm-settings' ) ),
+			array( 'Indirizzo e ospiti massimi', $h['address'] . ' · ' . $h['max_guests'] . ' persone', $tab( 'cvm-settings' ) ),
+			array( 'Regole della casa', wp_html_excerpt( (string) preg_replace( '/\s*\R\s*/u', ' · ', $h['rules'] ), 160, '…' ), $tab( 'cvm-direct&tab=regole' ) ),
+			array( 'Tassa di soggiorno', Settings::get( 'checkin.tax_enabled', true ) ? sprintf( '%s a notte per persona, al massimo %d notti, esenti sotto i %d anni', Util::money( (float) Settings::get( 'checkin.tax_rate', 2.0 ) ), (int) Settings::get( 'checkin.tax_max_nights', 5 ), (int) Settings::get( 'checkin.tax_child_age', 12 ) ) : 'non richiesta', $tab( 'cvm-checkin&tab=opzioni' ) ),
+			array( 'Guida ospiti', $n . ' sezioni accese, senza codici e password', $tab( 'cvm-guide' ) ),
+			array( 'Eventi', 'Quelli confermati nei giorni del soggiorno', $tab( 'cvm-pricing&tab=eventi' ) ),
+			array( 'La prenotazione', 'Nome, portale, date, persone e a che punto è il check-in', '' ),
+		);
+		echo '<section class="cvm-card cvm-section"><h2>Cosa sa già dal sito</h2><p>Si aggiorna da solo: non ricopiarlo nelle schede.</p><table class="widefat striped"><tbody>';
+		foreach ( $know as [ $l, $v, $u ] ) {
+			echo '<tr><th scope="row" style="width:220px">' . esc_html( $l ) . '</th><td>' . esc_html( $v ?: '—' ) . '</td><td style="width:90px">' . ( $u ? '<a href="' . esc_url( $u ) . '">Modifica</a>' : '' ) . '</td></tr>';
+		}
+		echo '</tbody></table></section>';
+
+		echo '<section class="cvm-card cvm-section"><h2>Schede</h2><p>Una per argomento, corta e con informazioni sicure. Quelle spente non le legge. Se una scheda dice una cosa diversa dalla guida o dalle impostazioni, valgono guida e impostazioni.</p><form data-ai-cards>';
+		$all = Cards::all();
+		foreach ( Cards::GROUPS as $g => $l ) {
+			echo '<h3>' . esc_html( $l ) . '</h3><div data-group="' . esc_attr( $g ) . '">';
+			foreach ( $all as $c ) {
+				if ( $g === $c['group'] ) {
+					self::card( $c );
+				}
+			}
+			echo '</div><p><button type="button" class="button" data-card-add="' . esc_attr( $g ) . '">+ Aggiungi scheda</button></p>';
+		}
+		echo '<template>';
+		self::card( array( 'id' => '', 'title' => '', 'body' => '', 'active' => true ), true );
+		echo '</template><p class="submit"><button class="button button-primary">Salva le schede</button> <span class="cvm-result" aria-live="polite"></span></p></form></section>';
+
+		echo '<section class="cvm-card cvm-section"><h2>Provalo</h2><p>Scrivi come farebbe un ospite. Non si salva e non parte niente. Usa le schede già salvate.</p><form data-ai-test><p><label>L\'ospite <select name="phase"><option value="before">arriva tra 5 giorni</option><option value="during">è in casa</option><option value="after">è già partito</option></select></label></p><textarea rows="4" class="large-text" maxlength="2000" required aria-label="Messaggio di prova"></textarea><p><button class="button button-primary">Vedi cosa risponderebbe</button> <span class="cvm-result" aria-live="polite"></span></p><div class="cvm-ai-out" hidden><p><strong></strong> <span></span></p><blockquote style="white-space:pre-wrap;margin:0;padding:12px 16px;background:#f6f7f7;border-radius:8px"></blockquote></div></form></section>';
+	}
+
+	/** @param array<string,mixed> $c */
+	private static function card( array $c, bool $open = false ): void {
+		echo '<details class="cvm-ai-card" data-card="' . esc_attr( (string) $c['id'] ) . '"' . ( $open ? ' open' : '' ) . '><summary><strong>' . esc_html( $c['title'] ?: 'Nuova scheda' ) . '</strong>' . ( empty( $c['active'] ) ? ' <span class="cvm-muted">spenta</span>' : '' ) . '</summary><p><label>Titolo<br><input type="text" class="regular-text" maxlength="80" data-f="title" value="' . esc_attr( (string) $c['title'] ) . '"></label></p><p><label>Testo<br><textarea class="large-text" rows="6" maxlength="4000" data-f="body">' . esc_textarea( (string) $c['body'] ) . '</textarea></label></p><p><label><input type="checkbox" data-f="active" ' . checked( ! empty( $c['active'] ), true, false ) . '> Accesa</label> &nbsp; <button type="button" class="button-link" data-card-del>Elimina</button></p></details>';
 	}
 
 	private static function templates(): void {

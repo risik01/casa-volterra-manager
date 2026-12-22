@@ -16,6 +16,7 @@ final class Rest {
 			array( '/admin/messages/booking/(?P<id>\d+)', 'reply' ),
 			array( '/admin/messages/booking/(?P<id>\d+)/suggest', 'suggest' ),
 			array( '/admin/messages/ai-test', 'ai_test' ),
+			array( '/admin/messages/ai-cards', 'ai_cards' ),
 			array( '/admin/messages/(?P<id>\d+)/send', 'send' ),
 			array( '/admin/messages/(?P<id>\d+)/skip', 'skip' ),
 		);
@@ -73,11 +74,28 @@ final class Rest {
 			return self::error( 'Scrivi una frase di prova.' );
 		}
 		try {
-			$r = Assistant::rehearse( $t );
+			$r = Assistant::rehearse( $t, (string) $req->get_param( 'phase' ) );
 		} catch ( \Throwable $e ) {
 			return self::error( 'Assistente: ' . $e->getMessage(), 502 );
 		}
 		return new \WP_REST_Response( array( 'ok' => true, 'label' => Assistant::ACTIONS[ $r['action'] ] ) + $r );
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public static function ai_cards( \WP_REST_Request $req ) {
+		if ( $req->get_param( 'clear_gaps' ) ) {
+			delete_option( Cards::GAPS );
+			return new \WP_REST_Response( array( 'ok' => true, 'message' => 'Elenco svuotato.' ) );
+		}
+		if ( ! is_array( $req->get_param( 'cards' ) ) ) {
+			return self::error( 'Schede non ricevute.' );
+		}
+		try {
+			$c = Cards::save( $req->get_param( 'cards' ) );
+		} catch ( \InvalidArgumentException $e ) {
+			return self::error( $e->getMessage(), 422 );
+		}
+		return new \WP_REST_Response( array( 'ok' => true, 'message' => 'Schede salvate.', 'cards' => $c ) );
 	}
 
 	private static function body( \WP_REST_Request $req ): string {

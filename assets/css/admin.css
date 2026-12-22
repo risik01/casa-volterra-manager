@@ -546,3 +546,7 @@ fieldset .cvm-check { display: flex; margin: 0 0 6px; }
 .cvm-step-ic { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #fbeedd; color: #7a4a00; font-weight: 700; line-height: 24px; text-align: center; }
 .cvm-steps .is-ok .cvm-step-ic { background: #e3f3e8; color: #17603a; }
 .cvm-steps .is-opt .cvm-step-ic { background: #f0f0f1; color: #50575e; }
+
+/* Schede dell'assistente */
+.cvm-ai-card { border: 1px solid var(--cvm-border); border-radius: var(--cvm-radius); padding: 0 14px; margin: 0 0 8px; }
+.cvm-ai-card > summary { padding: 11px 0; cursor: pointer; }
