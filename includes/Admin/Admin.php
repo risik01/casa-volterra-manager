@@ -4,6 +4,7 @@ namespace CVM\Admin;
 use CVM\Channels\Beds24Client;
 use CVM\Channels\Beds24Simulator;
 use CVM\HomeAssistant;
+use CVM\GoLive;
 use CVM\Installer;
 use CVM\Log;
 use CVM\Modules;
@@ -21,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Admin {
 
-	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
+	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-golive', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
 
 	public static function init(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
@@ -64,6 +65,7 @@ final class Admin {
 		if ( Modules::enabled( 'checkin' ) ) {
 			add_submenu_page( 'cvm-calendar', 'Ospiti', 'Ospiti', Installer::CAP_MANAGE, 'cvm-checkin', array( CheckinPage::class, 'render' ) );
 		}
+		add_submenu_page( 'cvm-calendar', 'Messa in servizio', GoLive::live() ? 'Messa in servizio' : 'Messa in servizio ●', Installer::CAP_MANAGE, 'cvm-golive', array( GoLivePage::class, 'render' ) );
 		if ( Modules::enabled( 'guide' ) ) {
 			add_submenu_page( 'cvm-calendar', 'Guida ospiti', 'Guida ospiti', Installer::CAP_MANAGE, 'cvm-guide', array( GuidePage::class, 'render' ) );
 		}
@@ -145,6 +147,9 @@ final class Admin {
 			}
 			if ( 'cvm-checkin' === $page ) {
 				wp_enqueue_script( 'cvm-police-admin', CVM_URL . 'assets/js/police-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
+			}
+			if ( 'cvm-golive' === $page ) {
+				wp_enqueue_script( 'cvm-golive', CVM_URL . 'assets/js/golive.js', array( 'cvm-admin' ), CVM_VERSION, true );
 			}
 			if ( 'cvm-guide' === $page && Modules::enabled( 'guide' ) ) {
 				wp_enqueue_editor();

@@ -101,7 +101,13 @@ final class Templates {
 				$s[ "messages.{$k}_time" ] = array( 'type' => 'time', 'default' => $t['time'], 'label' => 'Ora' );
 			}
 			$s[ "messages.{$k}_it" ] = array( 'type' => 'textarea', 'default' => $t['it'], 'label' => 'Testo italiano' );
-			$s[ "messages.{$k}_en" ] = array( 'type' => 'textarea', 'default' => $t['en'], 'label' => 'Testo inglese (tutte le altre lingue)' );
+			$s[ "messages.{$k}_en" ] = array( 'type' => 'textarea', 'default' => $t['en'], 'label' => 'Testo inglese (e lingue non previste)' );
+			foreach ( Translations::LANGS as $l => $name ) {
+				$s[ "messages.{$k}_{$l}" ] = array( 'type' => 'textarea', 'default' => Translations::get( $k, $l ), 'label' => 'Testo ' . $name );
+			}
+		}
+		foreach ( Translations::LANGS as $l => $name ) {
+			$s[ "messages.directions_{$l}" ] = array( 'type' => 'textarea', 'default' => '', 'label' => 'Come arrivare (' . $name . ')' );
 		}
 		return $s;
 	}
@@ -110,14 +116,21 @@ final class Templates {
 	 * @param array<string,mixed> $b
 	 */
 	public static function lang( array $b ): string {
+		$have = array( 'it', 'en', 'de', 'fr', 'es', 'nl' );
 		$lang = strtolower( substr( (string) ( $b['lang'] ?? '' ), 0, 2 ) );
 		if ( '' !== $lang ) {
-			return 'it' === $lang ? 'it' : 'en';
+			return in_array( $lang, $have, true ) ? $lang : 'en';
 		}
 		if ( '' !== (string) ( $b['country'] ?? '' ) ) {
-			return 'IT' === strtoupper( (string) $b['country'] ) ? 'it' : 'en';
+			return array( 'IT' => 'it', 'SM' => 'it', 'DE' => 'de', 'AT' => 'de', 'FR' => 'fr', 'ES' => 'es', 'MX' => 'es', 'AR' => 'es', 'NL' => 'nl' )[ strtoupper( (string) $b['country'] ) ] ?? 'en';
 		}
-		return str_starts_with( preg_replace( '/[^\d+]/', '', (string) ( $b['phone'] ?? '' ) ), '+39' ) ? 'it' : 'en';
+		$phone = (string) preg_replace( '/^00/', '+', (string) preg_replace( '/[^\d+]/', '', (string) ( $b['phone'] ?? '' ) ) );
+		foreach ( array( '+39' => 'it', '+49' => 'de', '+43' => 'de', '+33' => 'fr', '+34' => 'es', '+31' => 'nl' ) as $pre => $l ) {
+			if ( str_starts_with( $phone, $pre ) ) {
+				return $l;
+			}
+		}
+		return 'en';
 	}
 
 	/**
@@ -131,7 +144,7 @@ final class Templates {
 				$m = array( 'gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre' );
 				return (int) gmdate( 'j', $ts ) . ' ' . $m[ (int) gmdate( 'n', $ts ) - 1 ] . ' ' . gmdate( 'Y', $ts );
 			}
-			return gmdate( 'j F Y', $ts );
+			return 'en' === $lang ? gmdate( 'j F Y', $ts ) : \CVM\Guide\Page::date( $d, $lang );
 		};
 		$first = trim( (string) ( $b['first_name'] ?? '' ) );
 		return array(
@@ -146,7 +159,7 @@ final class Templates {
 			'code_from'     => (string) apply_filters( 'cvm_code_from', '', $b, $date ),
 			'address'       => (string) Settings::get( 'property.address', '' ),
 			'phone'         => (string) Settings::get( 'property.phone', '' ),
-			'directions'    => (string) Settings::get( "messages.directions_{$lang}", '' ),
+			'directions'    => (string) Settings::get( "messages.directions_{$lang}", '' ) ?: (string) Settings::get( 'messages.directions_en', '' ),
 			'guide_link'    => (string) apply_filters( 'cvm_guide_link', (string) Settings::get( 'messages.guide_url', '' ), $b ),
 			'checkin_link'  => (string) apply_filters( 'cvm_checkin_link', (string) Settings::get( 'messages.checkin_url', '' ), $b ),
 		);
@@ -158,7 +171,11 @@ final class Templates {
 	 */
 	public static function render( string $key, array $b, ?string $lang = null ): array {
 		$lang    = $lang ?? self::lang( $b );
-		$text    = (string) Settings::get( "messages.{$key}_{$lang}", self::defaults()[ $key ][ $lang ] ?? '' );
+		$text    = (string) Settings::get( "messages.{$key}_{$lang}", self::defaults()[ $key ][ $lang ] ?? Translations::get( $key, $lang ) );
+		if ( '' === trim( $text ) ) {
+			$lang = 'en';
+			$text = (string) Settings::get( "messages.{$key}_en", self::defaults()[ $key ]['en'] );
+		}
 		$vars    = self::vars( $b, $lang );
 		$missing = array();
 		$body    = (string) preg_replace_callback(

@@ -89,7 +89,7 @@ final class Module {
 			$id   += $s['review'] && ! $s['identified'] && Settings::get( 'checkin.require_id', true ) ? 1 : 0;
 		}
 		$url = admin_url( 'admin.php?page=cvm-checkin' );
-		if ( $soon ) {
+		if ( $soon && \CVM\GoLive::live() ) {
 			$out[] = array( 'type' => 'warning', 'text' => sprintf( 'Check-in: %d arrivi vicini senza dati completi o tassa pagata.', $soon ), 'link' => $url );
 		}
 		if ( $id ) {

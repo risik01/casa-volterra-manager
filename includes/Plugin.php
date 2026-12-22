@@ -57,6 +57,7 @@ final class Plugin {
 			add_action( 'cvm_tick', array( Import\SmoobuImporter::class, 'live' ), 5 );
 		}
 		Vault::init();
+		GoLive::init();
 		Updater::init();
 
 		if ( is_admin() ) {

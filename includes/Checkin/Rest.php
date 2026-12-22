@@ -153,7 +153,7 @@ final class Rest {
 				}
 				$r = \CVM\Modules::enabled( 'messages' ) ? \CVM\Messages\Service::send_template( 'documents', $b, \CVM\Messages\Templates::lang( $b ) ) : array( 'ok' => false, 'error' => 'il modulo Messaggi è spento' );
 				if ( ! $r['ok'] ) {
-					return new \WP_Error( 'cvm_error', 'Promemoria non inviato: ' . rtrim( $r['error'], '.' ) . '. Usa "Copia link" e mandalo tu.', array( 'status' => 422 ) );
+					return new \WP_Error( 'cvm_error', 'Promemoria non inviato: ' . rtrim( $r['error'], '.' ) . '.', array( 'status' => 422 ) );
 				}
 				$msg = 'Promemoria inviato.';
 				break;

@@ -136,13 +136,18 @@ final class MessagesPage {
 		Form::open( 'messages', $paths, 'cvm-messages&tab=modelli' );
 		echo '<section class="cvm-card cvm-section"><h2>Generale</h2>';
 		Form::table( $gen );
-		echo '</section>';
+		echo '<details><summary>Come arrivare nelle altre lingue</summary><p class="description">Vuoto = si usa il testo inglese.</p>';
+		Form::table( array_values( array_filter( $paths, static fn( $x ) => preg_match( '/directions_(de|fr|es|nl)$/', $x ) ) ) );
+		echo '</details></section>';
 		$when = array( 'booked' => 'Appena arriva la prenotazione', 'arrival' => 'Rispetto all\'arrivo', 'departure' => 'Rispetto alla partenza', 'accepted' => 'Appena accetti i documenti' );
 		foreach ( Templates::defaults() as $k => $t ) {
 			$p = array_values( array_filter( $paths, static fn( $x ) => str_starts_with( $x, "messages.{$k}_" ) ) );
 			echo '<details class="cvm-card cvm-section cvm-msg-tpl"><summary><strong>' . esc_html( $t['label'] ) . '</strong> <span class="cvm-muted">' . esc_html( $when[ $t['anchor'] ] ) . '</span></summary>';
-			Form::table( $p );
-			echo '</details>';
+			$more = array_values( array_filter( $p, static fn( $x ) => preg_match( '/_(de|fr|es|nl)$/', $x ) ) );
+			Form::table( array_values( array_diff( $p, $more ) ) );
+			echo '<details><summary>Tedesco, francese, spagnolo, olandese</summary>';
+			Form::table( $more );
+			echo '</details></details>';
 		}
 		echo '<p class="description">Segnaposto: {name} {property} {arrival} {departure} {nights} {guests} {checkin_time} {checkout_time} {address} {phone} {directions} {guide_link} {checkin_link} {code_from}. Se un segnaposto non ha valore il messaggio non parte da solo: resta in "Da inviare".</p>';
 		Form::close( 'Salva i messaggi automatici' );

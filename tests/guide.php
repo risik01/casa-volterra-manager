@@ -6,6 +6,9 @@ if ( PHP_SAPI !== 'cli' || empty( $argv[1] ) ) {
 $_SERVER['HTTP_HOST']   = 'localhost:8088';
 $_SERVER['REQUEST_URI'] = '/';
 require $argv[1];
+$cvm_go = get_option( 'cvm_golive' );
+CVM\GoLive::set( true );
+register_shutdown_function( static fn() => update_option( 'cvm_golive', $GLOBALS['cvm_go'] ) );
 use CVM\Guide\{Module, Page, Service, Store, Translator};
 use CVM\Messages\{Service as Msg, Templates};
 use CVM\Repo\{Bookings, Messages};

@@ -4,6 +4,7 @@ namespace CVM\Police;
 use CVM\Checkin\Service as Checkin;
 use CVM\Checkin\Store;
 use CVM\Direct\Mailer;
+use CVM\GoLive;
 use CVM\Log;
 use CVM\Repo\Bookings;
 use CVM\Settings;
@@ -37,6 +38,9 @@ final class Service {
 		$st = self::status( $s['row'] );
 		if ( self::is_test( $b ) ) {
 			return 'È una prova: non si invia alla Polizia.';
+		}
+		if ( ! GoLive::live() ) {
+			return GoLive::WHY;
 		}
 		if ( ! in_array( $st, array( '', 'error' ), true ) ) {
 			return 'Stato: ' . self::LABELS[ $st ] . '.';
@@ -122,7 +126,7 @@ final class Service {
 
 	public static function tick(): void {
 		$after = (string) Settings::get( 'property.checkin_time', '15:00' );
-		foreach ( self::arrivals( 1, 1 ) as $b ) {
+		foreach ( GoLive::live() ? self::arrivals( 1, 1 ) : array() as $b ) {
 			if ( $b['arrival'] > Util::today() || self::is_test( $b ) ) {
 				continue;
 			}

@@ -78,7 +78,7 @@ final class Module {
 			$out[] = array( 'type' => 'info', 'text' => 'Alloggiati Web da collegare: finché manca, continua a inviare le schedine come fai ora.', 'link' => $url . '&tab=collegamenti' );
 			return $out;
 		}
-		foreach ( Service::arrivals( 2, 1 ) as $b ) {
+		foreach ( \CVM\GoLive::live() ? Service::arrivals( 2, 1 ) : array() as $b ) {
 			$s = Checkin::state( $b );
 			$t = Service::status( $s['row'] );
 			if ( 'smoobu' === $b['source'] && ! $s['submitted'] ) {

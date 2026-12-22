@@ -7,6 +7,9 @@ $_SERVER['HTTP_HOST']   = 'localhost:8088';
 $_SERVER['REQUEST_URI'] = '/';
 $_SERVER['REMOTE_ADDR'] = '10.3.0.1';
 require $argv[1];
+$cvm_go = get_option( 'cvm_golive' );
+CVM\GoLive::set( true );
+register_shutdown_function( static fn() => update_option( 'cvm_golive', $GLOBALS['cvm_go'] ) );
 use CVM\Checkin\{Service as Checkin, Store};
 use CVM\Police\{Client, Receipts, Record, Service, Tables};
 use CVM\Repo\Bookings;
@@ -194,6 +197,26 @@ $tb = Checkin::test_booking();
 check( $tb && str_contains( Service::blocker( $tb, Checkin::state( $tb ) ), 'prova' ), 'la prenotazione di prova non va alla Polizia' );
 Checkin::test_remove();
 check( null === Checkin::test_booking(), 'prova tolta' );
+
+/* In preparazione */
+CVM\GoLive::set( false );
+$bg = $mk( 't:8', 0, array( $main ) );
+$n  = count( $GLOBALS['log'] );
+$ml = count( $GLOBALS['mails'] );
+Settings::update( array( 'police' => array( 'mode' => 'auto' ), 'messages' => array( 'auto_enabled' => true ) ) );
+Service::tick();
+CVM\Messages\Service::automate();
+$r = rest( 'police', array( 'do' => 'send', 'booking' => $bg['id'] ) );
+$bx = array( 'email' => 'x@example.com', 'uid' => 'x' ) + $bg;
+check( 422 === $r->get_status() && $n === count( $GLOBALS['log'] ) && $ml === count( $GLOBALS['mails'] ) && ! CVM\Messages\Service::send_template( 'info', $bx, 'it' )['ok'], 'in preparazione: nulla parte verso ospiti e Polizia' );
+check( 409 === rest( 'golive', array( 'do' => 'on' ) )->get_status() && ! CVM\GoLive::live(), 'non si mette in servizio con passi aperti' );
+rest( 'golive', array( 'do' => 'tick', 'id' => 'licence', 'on' => true ) );
+check( ! in_array( 'Abbonamento Beds24 attivo', CVM\GoLive::open_steps(), true ) && in_array( 'Stripe in modalità reale', CVM\GoLive::open_steps(), true ), 'passi confermati a mano e controllati da soli' );
+ob_start();
+CVM\Admin\GoLivePage::render();
+check( str_contains( (string) ob_get_clean(), 'In preparazione' ), 'pagina Messa in servizio' );
+Settings::update( array( 'police' => array( 'mode' => 'manual' ), 'messages' => array( 'auto_enabled' => false ) ) );
+CVM\GoLive::set( true );
 
 /* Ricevute */
 $y = Util::add_days( Util::today(), -1 );

@@ -5,6 +5,7 @@ use CVM\Checkin\Service as Checkin;
 use CVM\Checkin\Store;
 use CVM\Checkin\Tax;
 use CVM\Crypto;
+use CVM\GoLive;
 use CVM\Log;
 use CVM\Police\Service as Police;
 use CVM\Police\Tables;
@@ -141,6 +142,9 @@ final class Service {
 		if ( Police::is_test( $b ) ) {
 			return 'È una prova: non si invia al Comune.';
 		}
+		if ( ! GoLive::live() ) {
+			return GoLive::WHY;
+		}
 		if ( ! Client::configured() ) {
 			return 'Motourist da collegare.';
 		}
@@ -236,7 +240,7 @@ final class Service {
 
 	/** Invio automatico: arrivi degli ultimi 30 giorni, un tentativo ogni 3 ore. */
 	public static function tick(): void {
-		if ( 'auto' !== Settings::get( 'police.mode', 'manual' ) || ! Client::configured() ) {
+		if ( ! GoLive::live() || 'auto' !== Settings::get( 'police.mode', 'manual' ) || ! Client::configured() ) {
 			return;
 		}
 		$n = 0;

@@ -3,6 +3,7 @@ namespace CVM\Messages;
 
 use CVM\Channels\Beds24Adapter;
 use CVM\Direct\Mailer;
+use CVM\GoLive;
 use CVM\Log;
 use CVM\Modules;
 use CVM\Repo\Bookings;
@@ -180,6 +181,9 @@ final class Service {
 		if ( null === $route ) {
 			return $fail( 'Nessun modo per scrivere a questo ospite: manca il portale o un indirizzo email.' );
 		}
+		if ( 'manual' !== $m['template'] && ! GoLive::allows( $b ) ) {
+			return $fail( GoLive::WHY );
+		}
 		if ( 'manual' !== $m['template'] && 'confirmed' !== $b['status'] ) {
 			Messages::update( $id, array( 'status' => 'skipped', 'error' => 'La prenotazione non è più confermata.' ) );
 			return $fail( 'La prenotazione non è più confermata: messaggio annullato.' );
@@ -222,10 +226,13 @@ final class Service {
 	 * @return array{ok:bool,error:string}
 	 */
 	public static function send_template( string $key, array $b, string $lang ): array {
+		if ( ! GoLive::allows( $b ) ) {
+			return array( 'ok' => false, 'error' => GoLive::WHY );
+		}
 		if ( null === self::route( $b ) ) {
 			return array( 'ok' => false, 'error' => 'manca il portale o un indirizzo email' );
 		}
-		$r = Templates::render( $key, $b, 'it' === $lang ? 'it' : 'en' );
+		$r = Templates::render( $key, $b, $lang );
 		if ( $r['missing'] ) {
 			return array( 'ok' => false, 'error' => 'nel modello manca il valore di ' . implode( ', ', $r['missing'] ) );
 		}
@@ -279,7 +286,7 @@ final class Service {
 	 */
 	public static function automate( ?int $now = null ): array {
 		$out = array( 'drafted' => 0, 'sent' => 0, 'failed' => 0 );
-		if ( ! Settings::get( 'messages.auto_enabled', false ) ) {
+		if ( ! GoLive::live() || ! Settings::get( 'messages.auto_enabled', false ) ) {
 			return $out;
 		}
 		$now   = $now ?? time();

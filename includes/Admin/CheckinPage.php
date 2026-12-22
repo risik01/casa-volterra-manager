@@ -7,6 +7,7 @@ use CVM\Checkin\Module;
 use CVM\Checkin\Service;
 use CVM\Checkin\Store;
 use CVM\Checkin\Tax;
+use CVM\GoLive;
 use CVM\Modules;
 use CVM\Motourist\Service as Motourist;
 use CVM\Police\Service as Police;
@@ -187,6 +188,9 @@ final class CheckinPage {
 			$list = array_reverse( $list );
 		}
 		$args = array_filter( array( 'cerca' => $q, 'portale' => $portal, 'periodo' => 'prossimi' === $period ? '' : $period ) );
+		if ( ! GoLive::live() ) {
+			echo '<div class="notice notice-info inline"><p><strong>In preparazione.</strong> Da qui non parte nulla verso ospiti, Polizia e Comune. <a href="' . esc_url( admin_url( 'admin.php?page=cvm-golive' ) ) . '">Cosa manca per partire</a></p></div>';
+		}
 		echo '<div class="cvm-tiles">';
 		foreach ( self::STEPS as $k => $l ) {
 			echo '<a class="cvm-tile is-' . esc_attr( $k ) . ( $k === $step ? ' is-on' : '' ) . '" href="' . esc_url( self::url( ( $k === $step ? array() : array( 'stato' => $k ) ) + $args ) ) . '"' . ( $k === $step ? ' aria-current="true"' : '' ) . '><strong>' . (int) $count[ $k ] . '</strong><span>' . esc_html( $l ) . '</span><small>' . esc_html( self::HINTS[ $k ] ) . '</small></a>';
@@ -217,7 +221,7 @@ final class CheckinPage {
 		echo '</section>';
 		if ( Settings::get( 'smoobu.live', true ) && array_filter( $list, static fn( $x ) => 'smoobu' === $x[0]['source'] ) ) {
 			$err = (string) get_option( 'cvm_smoobu_error', '' );
-			echo '' !== $err ? '<div class="notice notice-warning inline"><p>Prenotazioni da Smoobu non aggiornate: ' . esc_html( $err ) . '</p></div>' : '<p class="description">Le prenotazioni arrivano da Smoobu, in sola lettura. Qui vedi solo i check-in fatti con questo plugin, non quelli su MyVikey.</p>';
+			echo '' !== $err ? '<div class="notice notice-warning inline"><p>Prenotazioni da Smoobu non aggiornate: ' . esc_html( $err ) . '</p></div>' : '<p class="description">Le prenotazioni arrivano da Smoobu, in sola lettura. I check-in fatti su MyVikey qui non si vedono.</p>';
 		}
 		echo '<details class="cvm-card cvm-section" data-ci-booking="' . ( $test ? (int) $test['id'] : 0 ) . '"><summary><strong>Prova il percorso dell\'ospite</strong></summary><p>' . ( $test ? 'La prenotazione di prova è pronta: apri la pagina come la vede l\'ospite.' : 'Crea una prenotazione finta, lontana nel tempo, e fai il check-in come un ospite.' ) . '</p><p>' . ( $test ? '<a class="button button-primary" target="_blank" rel="noopener" href="' . esc_url( Service::url( $test ) ) . '">Apri il check-in di prova</a> <a class="button" href="' . esc_url( self::url( array( 'booking' => (int) $test['id'] ) ) ) . '">Apri la scheda</a> <button type="button" class="button" data-ci-do="test-off" data-ask="Togliere la prenotazione di prova e i suoi dati?">Togli la prova</button>' : '<button type="button" class="button" data-ci-do="test-on" data-ask="">Crea la prova</button>' ) . '</p><p class="cvm-result" aria-live="polite"></p></details>';
 	}
@@ -251,7 +255,7 @@ final class CheckinPage {
 			'done'    => '<a class="button" href="' . esc_url( $url ) . '">Apri</a> ',
 		)[ $k ];
 		if ( in_array( $k, array( 'todo', 'partial' ), true ) ) {
-			$act = ( $b['departure'] >= Util::today() ? $act . '<button type="button" class="button" data-ci-copy="' . esc_url( Service::url( $b ) ) . '">Copia link</button> ' : '' ) . ( 'partial' === $k ? '<a class="button" href="' . esc_url( $url ) . '">Apri</a>' : '' );
+			$act = ( $b['departure'] >= Util::today() && GoLive::allows( $b ) ? $act . '<button type="button" class="button" data-ci-copy="' . esc_url( Service::url( $b ) ) . '">Copia link</button> ' : '' ) . ( 'partial' === $k ? '<a class="button" href="' . esc_url( $url ) . '">Apri</a>' : '' );
 		}
 		echo '<tr data-ci-booking="' . (int) $b['id'] . '"><td><a href="' . esc_url( $url ) . '"><strong>' . esc_html( self::name( $b ) ) . '</strong></a><br><small>' . esc_html( $sub ) . '</small></td><td>' . esc_html( Util::format_date_it( (string) $b['arrival'], false ) . ' → ' . Util::format_date_it( (string) $b['departure'], false ) ) . '<br><small>' . esc_html( self::when( (string) $b['arrival'], (string) $b['departure'] ) ) . '</small></td><td data-l="Check-in">' . $chk . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		if ( $adm ) {

@@ -9,6 +9,9 @@ if ( PHP_SAPI !== 'cli' || empty( $argv[1] ) ) {
 $_SERVER['HTTP_HOST']   = 'localhost:8088';
 $_SERVER['REQUEST_URI'] = '/';
 require $argv[1];
+$cvm_go = get_option( 'cvm_golive' );
+CVM\GoLive::set( true );
+register_shutdown_function( static fn() => update_option( 'cvm_golive', $GLOBALS['cvm_go'] ) );
 require_once ABSPATH . 'wp-admin/includes/admin.php';
 
 use CVM\Messages\Module;
@@ -217,5 +220,17 @@ Settings::update( array( 'beds24' => array( 'simulation' => true, 'room_id' => $
 \CVM\Sync::run( 'test', true );
 Module::tick();
 check( 2 === Messages::counts()['unread'], 'simulazione: due messaggi di prova', array( Messages::counts(), get_option( Service::STATE ) ) );
+foreach ( array_keys( CVM\Messages\Templates::defaults() ) as $k ) {
+	foreach ( array( 'de', 'fr', 'es', 'nl' ) as $l ) {
+		preg_match_all( '/\{\w+\}/', CVM\Messages\Templates::defaults()[ $k ]['en'], $m1 );
+		preg_match_all( '/\{\w+\}/', CVM\Messages\Translations::get( $k, $l ), $m2 );
+		sort( $m1[0] );
+		sort( $m2[0] );
+		if ( $m1[0] !== $m2[0] ) {
+			check( false, "traduzione {$k} {$l}: segnaposto diversi" );
+		}
+	}
+}
+check( 'de' === CVM\Messages\Templates::lang( array( 'phone' => '0049 170' ) ) && 'fr' === CVM\Messages\Templates::lang( array( 'country' => 'FR' ) ) && 'en' === CVM\Messages\Templates::lang( array( 'lang' => 'pl' ) ), 'messaggi nella lingua dell\'ospite' );
 echo "\n{$GLOBALS['p']} superati, {$GLOBALS['f']} falliti\n";
 exit( $GLOBALS['f'] ? 1 : 0 );
