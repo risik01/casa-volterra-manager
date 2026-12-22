@@ -62,7 +62,17 @@ final class Claude {
 		$code = (int) ( $r['status'] ?? 0 );
 		if ( $code >= 400 || ! is_array( $json ) ) {
 			$msg = is_array( $json ) ? (string) ( $json['error']['message'] ?? '' ) : '';
+			if ( str_contains( $msg, 'credit balance' ) ) {
+				if ( ! get_option( 'cvm_ai_credit' ) ) {
+					update_option( 'cvm_ai_credit', time(), false );
+					\CVM\Direct\Mailer::notice( 'Credito Anthropic finito', array( 'Assistente, chat della guida, traduzioni e radar eventi sono fermi. Ricaricalo su platform.claude.com, alla voce Billing.' ) );
+				}
+				throw new \RuntimeException( 'il credito Anthropic è finito: ricaricalo su platform.claude.com, alla voce Billing.' );
+			}
 			throw new \RuntimeException( 'Anthropic ha risposto HTTP ' . $code . ( '' !== $msg ? ': ' . $msg : '' ) );
+		}
+		if ( get_option( 'cvm_ai_credit' ) ) {
+			delete_option( 'cvm_ai_credit' );
 		}
 		return $json;
 	}

@@ -19,13 +19,13 @@ foreach ( array( 'checkins', 'receipts' ) as $cvm_table ) {
 		$cvm_keep = array( 'bookings', 'checkins', 'receipts', 'cvm_secrets', 'cvm_vault' );
 	}
 }
-foreach ( array( 'bookings', 'rates', 'events', 'log', 'payments', 'messages', 'checkins', 'receipts', 'docs', 'chat' ) as $cvm_table ) {
+foreach ( array( 'bookings', 'rates', 'events', 'log', 'payments', 'messages', 'checkins', 'receipts', 'docs', 'chat', 'cleanings' ) as $cvm_table ) {
 	if ( in_array( $cvm_table, $cvm_keep, true ) ) {
 		continue;
 	}
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}cvm_{$cvm_table}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 }
-foreach ( array( 'cvm_settings', 'cvm_secrets', 'cvm_db_version', 'cvm_sync_state', 'cvm_beds24_state', 'cvm_sim_anchor', 'cvm_sim_extra', 'cvm_sim_rates', 'cvm_sim_purged', 'cvm_beds24_verify', 'cvm_direct_lock', 'cvm_direct_push_queue', 'cvm_direct_cancel_queue', 'cvm_stripe_webhook_seen', 'cvm_messages_state', 'cvm_guide', 'cvm_police_tables', 'cvm_police_map', 'cvm_vault', 'cvm_golive', 'cvm_ai_queue', 'cvm_ai_cards', 'cvm_ai_gaps', 'cvm_push', 'cvm_push_retry', 'cvm_motourist_cert', 'cvm_motourist_rules', 'cvm_smoobu_error' ) as $cvm_option ) {
+foreach ( array( 'cvm_settings', 'cvm_secrets', 'cvm_db_version', 'cvm_sync_state', 'cvm_beds24_state', 'cvm_sim_anchor', 'cvm_sim_extra', 'cvm_sim_rates', 'cvm_sim_purged', 'cvm_beds24_verify', 'cvm_direct_lock', 'cvm_direct_push_queue', 'cvm_direct_cancel_queue', 'cvm_stripe_webhook_seen', 'cvm_messages_state', 'cvm_guide', 'cvm_police_tables', 'cvm_police_map', 'cvm_vault', 'cvm_golive', 'cvm_ai_queue', 'cvm_ai_cards', 'cvm_ai_gaps', 'cvm_push', 'cvm_push_retry', 'cvm_clean_rates', 'cvm_clean_invoices', 'cvm_ai_credit', 'cvm_motourist_cert', 'cvm_motourist_rules', 'cvm_smoobu_error' ) as $cvm_option ) {
 	if ( in_array( $cvm_option, $cvm_keep, true ) ) {
 		continue;
 	}
@@ -37,4 +37,5 @@ $cvm_admin = get_role( 'administrator' );
 if ( $cvm_admin ) {
 	$cvm_admin->remove_cap( 'cvm_manage' );
 	$cvm_admin->remove_cap( 'cvm_view_calendar' );
+	$cvm_admin->remove_cap( 'cvm_clean' );
 }

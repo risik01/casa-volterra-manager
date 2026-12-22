@@ -2,6 +2,8 @@
 namespace CVM\App;
 
 use CVM\Installer;
+use CVM\Cleaning\Module as Cleaning;
+use CVM\Modules;
 use CVM\Settings;
 
 defined( 'ABSPATH' ) || exit;
@@ -45,8 +47,8 @@ final class Page {
 			wp_safe_redirect( wp_login_url( Module::url() ) );
 			exit;
 		}
-		if ( ! current_user_can( Installer::CAP_MANAGE ) ) {
-			wp_die( 'Questa app è riservata a chi gestisce la casa.', 403 );
+		if ( ! current_user_can( Installer::CAP_MANAGE ) && ! ( Modules::enabled( 'cleaning' ) && Cleaning::can() ) ) {
+			wp_die( 'Il tuo utente non può usare questa app.', 403 );
 		}
 		header( 'Content-Type: text/html; charset=utf-8' );
 		header( 'Referrer-Policy: same-origin' );
@@ -95,6 +97,8 @@ final class Page {
 			'scope'  => home_url( '/?cvm_app' ),
 			'admin'  => admin_url( 'admin.php?page=' ),
 			'logout' => html_entity_decode( wp_logout_url( Module::url() ) ),
+			'role'   => current_user_can( Installer::CAP_MANAGE ) ? 'manage' : 'clean',
+			'cleaning' => Modules::enabled( 'cleaning' ),
 			'name'   => $name,
 			'version' => CVM_VERSION,
 		);

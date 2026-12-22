@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Admin {
 
-	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-golive', 'cvm-app', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
+	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-golive', 'cvm-app', 'cvm-cleaning', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
 
 	public static function init(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
@@ -66,6 +66,9 @@ final class Admin {
 			add_submenu_page( 'cvm-calendar', 'Ospiti', 'Ospiti', Installer::CAP_MANAGE, 'cvm-checkin', array( CheckinPage::class, 'render' ) );
 		}
 		add_submenu_page( 'cvm-calendar', 'Messa in servizio', GoLive::live() ? 'Messa in servizio' : 'Messa in servizio ●', Installer::CAP_MANAGE, 'cvm-golive', array( GoLivePage::class, 'render' ) );
+		if ( Modules::enabled( 'cleaning' ) ) {
+			add_submenu_page( 'cvm-calendar', 'Pulizie', 'Pulizie', Installer::CAP_MANAGE, 'cvm-cleaning', array( CleaningPage::class, 'render' ) );
+		}
 		if ( Modules::enabled( 'app' ) ) {
 			add_submenu_page( 'cvm-calendar', 'App per il telefono', 'App per il telefono', Installer::CAP_MANAGE, 'cvm-app', array( AppPage::class, 'render' ) );
 		}
@@ -150,6 +153,10 @@ final class Admin {
 			}
 			if ( 'cvm-checkin' === $page ) {
 				wp_enqueue_script( 'cvm-police-admin', CVM_URL . 'assets/js/police-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
+			}
+			if ( 'cvm-cleaning' === $page ) {
+				wp_enqueue_script( 'cvm-qrcode', CVM_URL . 'assets/js/vendor/qrcode.js', array(), CVM_VERSION, true );
+				wp_enqueue_script( 'cvm-cleaning-admin', CVM_URL . 'assets/js/cleaning-admin.js', array( 'cvm-admin', 'cvm-qrcode' ), CVM_VERSION, true );
 			}
 			if ( 'cvm-app' === $page ) {
 				wp_enqueue_script( 'cvm-qrcode', CVM_URL . 'assets/js/vendor/qrcode.js', array(), CVM_VERSION, true );
@@ -501,6 +508,9 @@ final class Admin {
 		}
 		if ( Modules::enabled( 'pricing' ) ) {
 			$out = array_merge( $out, \CVM\Pricing\Module::health() );
+		}
+		if ( get_option( 'cvm_ai_credit' ) ) {
+			$out[] = array( 'type' => 'warning', 'text' => 'Credito Anthropic finito: assistente, chat, traduzioni e radar eventi sono fermi. Si ricarica su platform.claude.com, alla voce Billing.' );
 		}
 		if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON && ! get_transient( 'cvm_cron_seen' ) ) {
 			// Con il cron di sistema tutto bene; l'avviso sparisce dopo il primo giro.

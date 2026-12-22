@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0 — pulizie
+
+- Nuovo modulo Pulizie: programma dalle prenotazioni, note, pulizie in più, conti del mese con confronto della fattura, tariffe con data, voti. Copia i voti e il costo dal vecchio Calendario Pulizie senza toccarlo.
+- App anche per chi pulisce, con il suo account: vede solo le pulizie, segna "Fatta", segnala problemi, riceve notifiche se qualcosa cambia.
+- Avviso quando finisce il credito Anthropic.
+
 ## 0.19.0 — chat nella guida personale
 
 - L'ospite con la guida aperta può fare domande: l'assistente risponde da solo, nella sua lingua, con le stesse schede dei messaggi e senza conoscere codici o password.

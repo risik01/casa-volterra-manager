@@ -59,6 +59,10 @@ main{max-width:680px;margin:0 auto;padding:14px 16px 24px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:0 0 14px}
 .box.draft{border:2px solid var(--accent)}
 .box h3{font-size:15px;font-weight:680;margin-bottom:8px}
+.box .why2{color:var(--soft);font-size:15px;margin:4px 0 10px}
+.box p.tag{display:inline-block;margin:0}
+.cal .job{background:var(--mine)}
+.cal .job em{color:var(--ink);font-weight:650;font-size:11px}
 .box .why{color:var(--soft);font-size:14px;margin:-4px 0 8px}
 textarea,input[type=text],input[type=date],input[type=number],select{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:11px 12px;min-height:46px;font-size:16px}
 textarea{min-height:120px;resize:vertical;line-height:1.45}

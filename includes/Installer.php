@@ -10,6 +10,7 @@ final class Installer {
 
 	public const CAP_MANAGE   = 'cvm_manage';
 	public const CAP_CALENDAR = 'cvm_view_calendar';
+	public const CAP_CLEAN    = 'cvm_clean';
 	public const ROLE_STAFF   = 'cvm_staff';
 
 	public static function activate(): void {
@@ -243,6 +244,29 @@ final class Installer {
 ) {$charset};"
 		);
 
+		$clean = self::table( 'cleanings' );
+		dbDelta(
+			"CREATE TABLE {$clean} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  ref varchar(60) NOT NULL,
+  day date NOT NULL,
+  kind varchar(8) NOT NULL DEFAULT 'stay',
+  status varchar(10) NOT NULL DEFAULT '',
+  cost decimal(10,2) NULL,
+  note text NULL,
+  issue text NULL,
+  done_at datetime NULL,
+  done_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  score tinyint(3) unsigned NOT NULL DEFAULT 0,
+  score_src varchar(30) NOT NULL DEFAULT '',
+  score_note text NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY ref (ref),
+  KEY day (day)
+) {$charset};"
+		);
+
 		$chat = self::table( 'chat' );
 		dbDelta(
 			"CREATE TABLE {$chat} (
@@ -317,6 +341,7 @@ final class Installer {
 		if ( $admin ) {
 			$admin->add_cap( self::CAP_MANAGE );
 			$admin->add_cap( self::CAP_CALENDAR );
+			$admin->add_cap( self::CAP_CLEAN );
 		}
 		if ( ! get_role( self::ROLE_STAFF ) ) {
 			add_role(
@@ -327,6 +352,13 @@ final class Installer {
 					self::CAP_CALENDAR => true,
 				)
 			);
+		}
+		// "pulizie" è il ruolo del vecchio Calendario Pulizie: gli account che esistono già continuano a funzionare.
+		foreach ( array( self::ROLE_STAFF, 'pulizie' ) as $r ) {
+			$role = get_role( $r );
+			if ( $role ) {
+				$role->add_cap( self::CAP_CLEAN );
+			}
 		}
 	}
 

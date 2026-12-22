@@ -52,7 +52,7 @@ L'ordine consigliato, in bassa stagione:
 5. **Simulazione off**: disattiva la modalità simulazione. I dati di prova vengono cancellati e al primo giro arrivano le prenotazioni vere (senza notifiche a raffica).
 6. **Webhook**: chiedi al supporto Beds24 di attivare i *booking webhooks* dell'API v2 verso l'indirizzo mostrato in *Collegamenti → Beds24*. Senza webhook le prenotazioni arrivano comunque, al controllo periodico (ogni 10 minuti, modificabile).
 7. **Verifica**: in *Collegamenti → Beds24 → Verifica il collegamento* premi *Avvia la verifica* (con le prove di scrittura). Controlla permessi, camera, prenotazioni, dati degli ospiti, importi, portali riconosciuti, prezzi, scrittura dei prezzi, blocco date, messaggi, webhook, limite di chiamate e sincronizzazione. Disdici Smoobu solo con tutti i controlli verdi (o gialli che hai capito).
-8. **Altri plugin**: TV Launcher, Calendario Pulizie e l'integrazione HACS di Smoobu vanno ricollegati all'API di questo plugin (vedi sotto) prima di disdire Smoobu.
+8. **Altri plugin**: le pulizie sono già in questo plugin (modulo Pulizie). TV Launcher e l'integrazione HACS di Smoobu vanno ricollegati all'API di questo plugin (vedi sotto) prima di disdire Smoobu.
 
 ## Calendario
 

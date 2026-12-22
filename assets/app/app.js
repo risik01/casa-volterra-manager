@@ -8,7 +8,7 @@
 	/* ---------- Mattoni ---------- */
 	var ICONS = {
 		oggi: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', messaggi: 'M4 5h16v11H9l-5 4z', ospiti: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
-		calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5'
+		calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', pulizie: 'M12 3v8M8 11h8l1 10H7zM10.5 21v-5M13.5 21v-5', mese: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', impostazioni: 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5'
 	};
 	function icon(n, cls) {
 		var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -64,12 +64,13 @@
 	var get = function (p) { return call('GET', p); }, post = function (p, b) { return call('POST', p, b || {}); };
 	function act(b, promise, done) {
 		b.disabled = true;
-		return promise.then(function (d) { dirty = false; if (d.message || d.warning) { toast(d.warning || d.message, !!d.warning); } (done || draw)(d); })
+		return promise.then(function (d) { dirty = false; if (sheet.open && sheet.contains(b)) { sheet.close(); } if (d.message || d.warning) { toast(d.warning || d.message, !!d.warning); } (done || draw)(d); })
 			.catch(function (e) { b.disabled = false; toast(e.message, true); });
 	}
 
 	/* ---------- Cornice ---------- */
-	var TABS = [['oggi', 'Oggi'], ['messaggi', 'Messaggi'], ['ospiti', 'Ospiti'], ['calendario', 'Calendario']];
+	var CLEANER = C.role === 'clean';
+	var TABS = CLEANER ? [['pulizie', 'Pulizie'], ['mese', 'Calendario'], ['impostazioni', 'Notifiche']] : [['oggi', 'Oggi'], ['messaggi', 'Messaggi'], ['ospiti', 'Ospiti'], ['calendario', 'Calendario']];
 	function badge(n) {
 		if (typeof n === 'number') { count = n; }
 		if (navigator.setAppBadge) { (count ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(function () {}); }
@@ -79,14 +80,14 @@
 		bar.textContent = '';
 		if (back) { bar.appendChild(h('button', { type: 'button', 'aria-label': 'Indietro', on: { click: function () { location.hash = back; } } }, icon('back'))); }
 		bar.appendChild(h('h1', { text: title }));
-		if (!back) { bar.appendChild(h('button', { type: 'button', 'aria-label': 'Notifiche e impostazioni', on: { click: function () { location.hash = '#/impostazioni'; } } }, icon('gear'))); }
+		if (!back && !CLEANER) { bar.appendChild(h('button', { type: 'button', 'aria-label': 'Notifiche e impostazioni', on: { click: function () { location.hash = '#/impostazioni'; } } }, icon('gear'))); }
 		tabs.textContent = '';
 		TABS.forEach(function (t) {
 			tabs.appendChild(h('a', { href: '#/' + t[0], 'aria-current': t[0] === tab ? 'page' : null }, icon(t[0]), h('span', { text: t[1] }), t[0] === 'oggi' && count ? h('span', { cls: 'dot', 'aria-label': count + ' cose da fare', text: count > 99 ? '99' : String(count) }) : null));
 		});
 	}
 	function fill() { view.textContent = ''; [].concat.apply([], arguments).forEach(function (x) { if (x) { view.appendChild(x); } }); }
-	function openSheet() {
+	function openSheet() { // Se è già aperto (scheda dal calendario) si sostituisce il contenuto.
 		sheet.textContent = '';
 		[].slice.call(arguments).forEach(function (x) { if (x) { sheet.appendChild(x); } });
 		sheet.appendChild(btn('Annulla', function () { sheet.close(); }, 'plain wide'));
@@ -113,6 +114,8 @@
 				perm !== 'granted' || !reg || !reg.on ? h('div', { cls: 'note warn' }, h('p', { text: 'Le notifiche su questo telefono sono spente.' }), h('a', { cls: 'btn', href: '#/impostazioni', text: 'Attivale' })) : null,
 				d.todo.length ? h('h2', { text: 'Da fare' }) : null,
 				d.todo.length ? list(d.todo.map(function (t) { return h('a', { cls: 'row', href: t.to || t.link, target: t.to ? null : '_blank', rel: t.to ? null : 'noopener' }, h('div', {}, h('strong', { text: t.text }), t.sub ? h('small', { text: t.sub }) : null), icon('next', 'go')); })) : null,
+				(d.clean || []).length ? h('h2', { text: 'Pulizie' }) : null,
+				(d.clean || []).length ? list(d.clean.map(function (j) { return h('a', { cls: 'row', href: '#/pulizie' }, h('div', {}, h('strong', { text: j.label }), h('small', { text: cleanWhen(j) })), j.status === 'done' ? h('span', { cls: 'tag ok', text: 'Fatta' }) : (j.issue ? h('span', { cls: 'tag warn', text: 'Problema' }) : icon('next', 'go'))); })) : null,
 				h('h2', { text: 'In casa e di passaggio' }),
 				d.today.length ? list(d.today.map(function (b) { return person(b); })) : h('p', { cls: 'empty', text: 'Oggi la casa è libera.' }),
 				d.next.length ? h('h2', { text: 'Prossimi arrivi' }) : null,
@@ -286,6 +289,70 @@
 			}, 'wide'));
 	}
 
+	/* ---------- Pulizie ---------- */
+	function cleanWhen(j) {
+		if (j.same) { return 'Dalle ' + j.from + ' alle ' + j.by + ', poi arrivano ' + (j.next.people || 'nuovi ospiti'); }
+		return (j.from ? 'Dalle ' + j.from + '. ' : '') + (j.next ? 'Prossimo arrivo ' + j.next.label + (j.next.people ? ': ' + j.next.people : '') : 'Nessun arrivo in programma');
+	}
+	function cleanCard(j, d) {
+		var today = j.day === d.today, late = j.day < d.today && !j.status, box = h('div', { cls: 'box' + (today && !j.status ? ' draft' : '') });
+		box.appendChild(h('h3', { text: (today ? 'Oggi, ' : '') + j.label }));
+		box.appendChild(h('p', { text: cleanWhen(j) }));
+		box.appendChild(h('p', { cls: 'why2', text: j.extra ? 'Pulizia in più' : 'Parte ' + j.leaves.name + (j.leaves.people ? ', ' + j.leaves.people : '') + (j.same ? ' · Arriva ' + j.next.name : '') }));
+		if (j.note) { box.appendChild(h('p', { cls: 'note', text: j.note })); }
+		if (j.issue) { box.appendChild(h('p', { cls: 'note warn', text: 'Problema segnalato: ' + j.issue })); }
+		var a = [];
+		if (j.status === 'done') { box.appendChild(h('p', { cls: 'tag ok', text: '✓ Fatta il ' + j.done })); a.push(btn('Annulla', function (b) { act(b, post('clean/mark', { ref: j.ref, 'do': 'undo' })); }, 'plain')); }
+		else if (j.status === 'skipped') { box.appendChild(h('p', { cls: 'tag', text: 'Non serve' })); }
+		else if (j.day <= d.today) { a.push(btn('Fatta', function (b) { act(b, post('clean/mark', { ref: j.ref, 'do': 'done' })); }, today || late ? 'main' : '')); }
+		if (j.status !== 'skipped' && j.day <= d.today) { a.push(btn(j.issue ? 'Cambia segnalazione' : 'Segnala un problema', function () { cleanText(j, 'issue', 'Che cosa non va?', j.issue, 'Per esempio: lampadina bruciata, manca il detersivo'); })); }
+		if (d.manage) {
+			a.push(btn('Nota', function () { cleanText(j, 'note', 'Nota per chi pulisce', j.note, 'Per esempio: preparare la culla'); }));
+			if (j.extra) { a.push(btn('Togli', function (b) { ask('Togliere questa pulizia?', 'Togli', function () { act(b, post('clean/edit', { ref: j.ref, 'do': 'remove' })); }); })); }
+			else if (j.status !== 'done') { a.push(btn(j.status === 'skipped' ? 'Rimetti' : 'Non serve', function (b) { act(b, post('clean/edit', { ref: j.ref, 'do': 'skip' })); })); }
+		}
+		if (a.length) { box.appendChild(h('div', { cls: 'acts' }, a)); }
+		return box;
+	}
+	function cleanText(j, what, title, old, hint) {
+		var t = h('textarea', { 'aria-label': title, maxlength: 400, placeholder: hint, value: old || '' }), o = { ref: j.ref, 'do': what };
+		openSheet(h('h2', { text: title }), h('label', { cls: 'f' }, t), btn('Salva', function (b) { o[what] = t.value; act(b, post(what === 'note' ? 'clean/edit' : 'clean/mark', o), function (r) { sheet.close(); toast(r.message); draw(); }); }, 'main wide'));
+	}
+	function cleaning() {
+		return get('clean/list').then(function (d) {
+			frame('Pulizie', 'pulizie', CLEANER ? '' : '#/oggi');
+			var past = d.jobs.filter(function (j) { return j.day < d.today; }), open = past.filter(function (j) { return !j.status; }), next = d.jobs.filter(function (j) { return j.day >= d.today; }), out = [];
+			if (CLEANER && 'Notification' in window && (Notification.permission !== 'granted' || !reg || !reg.on)) { out.push(h('div', { cls: 'note warn' }, h('p', { text: 'Accendi le notifiche: saprai subito se una pulizia cambia.' }), h('a', { cls: 'btn', href: '#/impostazioni', text: 'Accendile' }))); }
+			next.slice(0, 12).forEach(function (j) { out.push(cleanCard(j, d)); });
+			if (!next.length) { out.push(h('p', { cls: 'empty', text: 'Nessuna pulizia in programma.' })); }
+			if (past.length) { out.push(h('h2', { text: open.length ? 'Ultimi 7 giorni, da segnare' : 'Ultimi 7 giorni' })); past.reverse().forEach(function (j) { out.push(cleanCard(j, d)); }); }
+			if (d.manage) {
+				out.push(h('div', { cls: 'acts' }, btn('Aggiungi una pulizia', function () {
+					var day = h('input', { type: 'date', min: d.today, value: d.today }), note = h('input', { type: 'text', maxlength: 400, placeholder: 'Per esempio: pulizia a fondo' });
+					openSheet(h('h2', { text: 'Pulizia in più' }), h('label', { cls: 'f' }, 'Giorno', day), h('label', { cls: 'f' }, 'Nota', note), btn('Aggiungi', function (b) { act(b, post('clean/edit', { 'do': 'extra', day: day.value, note: note.value }), function (r) { sheet.close(); toast(r.message); draw(); }); }, 'main wide'));
+				}), h('a', { cls: 'btn', href: C.admin + 'cvm-cleaning', target: '_blank', rel: 'noopener', text: 'Conti e voti sul sito' })));
+			}
+			return out;
+		});
+	}
+	function cleanMonth() {
+		if (!month) { var n = new Date(); month = [n.getFullYear(), n.getMonth()]; }
+		var from = iso(month[0], month[1], 1), to = iso(month[0], month[1] + 1, 1);
+		return get('clean/list?month=' + from.slice(0, 7)).then(function (d) {
+			frame('Calendario', 'mese');
+			var by = {}, grid = h('div', { cls: 'cal' }), x = from, lead = (new Date(from + 'T00:00:00Z').getUTCDay() + 6) % 7, i;
+			d.jobs.forEach(function (j) { if (j.status !== 'skipped') { by[j.day] = j; } });
+			['L', 'M', 'M', 'G', 'V', 'S', 'D'].forEach(function (w) { grid.appendChild(h('span', { cls: 'd', text: w })); });
+			for (i = 0; i < lead; i++) { grid.appendChild(h('i')); }
+			for (; x < to; x = plus(x, 1)) { (function (day, j) {
+				grid.appendChild(h('button', { type: 'button', cls: (day === d.today ? 'now ' : '') + (day < d.today ? 'past ' : '') + (j ? 'job' : ''), 'aria-label': short(day) + (j ? ', pulizia' : ''), on: { click: function () { if (j) { openSheet(cleanCard(j, d)); } } } }, h('b', { text: String(Number(day.slice(8))) }), j ? h('em', { text: j.status === 'done' ? '✓' : (j.same ? 'entro ' + j.by : 'pulizia') }) : null));
+			}(x, by[x])); }
+			while (grid.childNodes.length % 7) { grid.appendChild(h('i')); }
+			var move = function (n) { return function () { var z = new Date(Date.UTC(month[0], month[1] + n, 1)); month = [z.getUTCFullYear(), z.getUTCMonth()]; draw(true); }; };
+			return [h('div', { cls: 'month' }, h('button', { type: 'button', 'aria-label': 'Mese prima', on: { click: move(-1) } }, icon('back')), h('strong', { text: MONTHS[month[1]] + ' ' + month[0] }), h('button', { type: 'button', 'aria-label': 'Mese dopo', on: { click: move(1) } }, icon('next'))), grid, h('p', { cls: 'empty', text: d.jobs.length === 1 ? 'Una pulizia in questo mese.' : d.jobs.length + ' pulizie in questo mese.' })];
+		});
+	}
+
 	/* ---------- Notifiche e impostazioni ---------- */
 	function bytes(s) { var b = atob(s.replace(/-/g, '+').replace(/_/g, '/')), o = new Uint8Array(b.length), i; for (i = 0; i < b.length; i++) { o[i] = b.charCodeAt(i); } return o; }
 	function model() {
@@ -329,7 +396,7 @@
 	function settings() {
 		return post('app/device', { 'do': 'key' }).then(function (d) {
 			return (reg && reg.sub ? hash(reg.sub.endpoint) : Promise.resolve('')).then(function (mine) {
-				frame('Notifiche', '', '#/oggi');
+				frame('Notifiche', CLEANER ? 'impostazioni' : '', CLEANER ? '' : '#/oggi');
 				var known = d.devices.some(function (x) { return x.id === mine; }), top, ios = /iPhone|iPad/.test(navigator.userAgent);
 				if (reg && reg.r.pushManager && 'Notification' in window) {
 					top = known && Notification.permission === 'granted' ? h('div', { cls: 'box' }, h('h3', { text: 'Questo telefono riceve le notifiche' }), h('div', { cls: 'acts' }, btn('Manda una prova', function (b) { act(b, post('app/device', { 'do': 'test', id: mine })); }), btn('Spegni qui', function (b) { reg.sub.unsubscribe().then(function () { reg.on = false; reg.sub = null; act(b, post('app/device', { 'do': 'remove', id: mine })); }); })))
@@ -342,6 +409,7 @@
 				};
 				priv.checked = d['private']; priv.addEventListener('change', save);
 				var evs = d.events.map(function (e) { var i = h('input', { type: 'checkbox', value: e.id }); i.checked = e.on; i.addEventListener('change', save); boxes.push(i); return h('label', { cls: 'check' }, i, h('span', { text: e.label })); });
+				if (CLEANER) { return [top, h('p', { cls: 'empty', text: 'Ti avviso di pulizie nuove, spostate o annullate, e la mattina di quelle di oggi e domani.' }), h('div', { cls: 'acts' }, h('a', { cls: 'btn plain', href: C.logout, text: 'Esci' }))]; }
 				return [top, h('h2', { text: 'Avvisami per' }), list(evs), h('p', { cls: 'empty', text: 'Le urgenze, come un ospite che non riesce a entrare, arrivano sempre.' }), h('h2', { text: 'Riservatezza' }), list([h('label', { cls: 'check' }, priv, h('span', { text: 'Nascondi nomi e testi sulla schermata bloccata' }))]),
 					d.devices.length ? h('h2', { text: 'Dispositivi collegati' }) : null,
 					d.devices.length ? list(d.devices.map(function (x) { return h('div', { cls: 'row' }, h('div', {}, h('strong', { text: x.label + (x.id === mine ? ' (questo)' : '') }), h('small', { text: 'Dal ' + x.since + ' · ' + x.user })), x.id === mine ? null : btn('Togli', function (b) { act(b, post('app/device', { 'do': 'remove', id: x.id })); })); })) : null,
@@ -353,8 +421,8 @@
 	/* ---------- Percorsi ---------- */
 	var shown = '';
 	function draw(keep) {
-		var p = (location.hash.replace(/^#\/?/, '') || 'oggi').split('/'), me = ++turn, id = /^\d+$/.test(p[1] || '') ? p[1] : '', key = p.join('/');
-		var page = { oggi: today, messaggi: id ? thread : threads, chat: id ? chat : threads, ospiti: id ? guest : guests, prenotazione: id ? guest : guests, calendario: calendar, impostazioni: settings }[p[0]] || today;
+		var p = (location.hash.replace(/^#\/?/, '') || (CLEANER ? 'pulizie' : 'oggi')).split('/'), me = ++turn, id = /^\d+$/.test(p[1] || '') ? p[1] : '', key = p.join('/');
+		var page = CLEANER ? ({ mese: cleanMonth, impostazioni: settings }[p[0]] || cleaning) : { pulizie: cleaning, oggi: today, messaggi: id ? thread : threads, chat: id ? chat : threads, ospiti: id ? guest : guests, prenotazione: id ? guest : guests, calendario: calendar, impostazioni: settings }[p[0]] || today;
 		if (key !== shown) { if (keep !== true) { fill(h('p', { cls: 'wait', text: 'Un attimo…' })); } scrollTo(0, 0); }
 		return page(id).then(function (nodes) {
 			if (me !== turn) { return; }
@@ -375,6 +443,6 @@
 	if ('serviceWorker' in navigator) {
 		navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.go) { location.hash = '#' + e.data.go; } else if (e.data && e.data.refresh) { refresh(); } });
 	}
-	frame(C.name, 'oggi');
+	frame(C.name, CLEANER ? 'pulizie' : 'oggi');
 	setup().then(draw);
 }());

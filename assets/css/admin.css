@@ -550,3 +550,5 @@ fieldset .cvm-check { display: flex; margin: 0 0 6px; }
 /* Schede dell'assistente */
 .cvm-ai-card { border: 1px solid var(--cvm-border); border-radius: var(--cvm-radius); padding: 0 14px; margin: 0 0 8px; }
 .cvm-ai-card > summary { padding: 11px 0; cursor: pointer; }
+
+.cvm-clean input.small-text { width: 84px; }

@@ -21,6 +21,7 @@ final class Module {
 		'cancelled' => 'Prenotazioni cancellate',
 		'review'    => 'Documenti da accettare',
 		'alert'     => 'Problemi con Polizia, Comune o sicurezza',
+		'clean'     => 'Pulizia finita',
 		'today'     => 'Riepilogo del mattino, se arriva o parte qualcuno',
 	);
 
@@ -42,6 +43,8 @@ final class Module {
 		add_action( 'cvm_assistant_ready', array( self::class, 'draft' ), 10, 2 );
 		add_action( 'cvm_chat_handoff', array( self::class, 'chat' ), 10, 4 );
 		add_action( 'cvm_checkin_review', array( self::class, 'review' ) );
+		add_action( 'cvm_cleaning_done', static fn( string $day, string $who ) => self::push( 'clean', 'Pulizia fatta', "{$day}, {$who}", '#/pulizie', 'clean-done' ), 10, 2 );
+		add_action( 'cvm_cleaning_issue', static fn( string $day, string $who, string $what ) => self::push( 'alert', 'Problema segnalato dalle pulizie', "{$day}, {$who}: {$what}", '#/pulizie', 'clean-issue' ), 10, 3 );
 		add_action( 'cvm_notice', array( self::class, 'notice' ), 10, 3 );
 		foreach ( array( 'created', 'updated', 'cancelled' ) as $k ) {
 			add_action( "cvm_booking_{$k}", static fn( $b, $before = null ) => self::booking( $k, (array) $b, is_array( $before ) ? $before : null ), 20, 2 );
@@ -72,7 +75,7 @@ final class Module {
 		}
 		if ( Settings::get( 'app.private', false ) ) {
 			$title = $urgent ? 'Serve subito la tua attenzione' : 'Casa Volterra';
-			$body  = array( 'message' => 'Nuovo messaggio da un ospite', 'created' => 'Nuova prenotazione', 'updated' => 'Prenotazione modificata', 'cancelled' => 'Prenotazione cancellata', 'review' => 'Documenti da accettare', 'today' => 'Il programma di oggi' )[ $event ] ?? 'C\'è qualcosa da controllare';
+			$body  = array( 'message' => 'Nuovo messaggio da un ospite', 'created' => 'Nuova prenotazione', 'updated' => 'Prenotazione modificata', 'cancelled' => 'Prenotazione cancellata', 'review' => 'Documenti da accettare', 'today' => 'Il programma di oggi', 'clean' => 'Pulizia fatta' )[ $event ] ?? 'C\'è qualcosa da controllare';
 		}
 		Push::queue( array( 'title' => $title, 'body' => $body, 'url' => self::url( $hash ), 'tag' => $tag, 'urgent' => $urgent ) );
 	}

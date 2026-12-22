@@ -28,7 +28,7 @@ final class Rest {
 
 	public static function register(): void {
 		foreach ( array( 'home' => 'GET', 'threads' => 'GET', 'thread/(?P<id>\d+)' => 'GET', 'chat/(?P<id>\d+)' => 'GET', 'guests' => 'GET', 'guest/(?P<id>\d+)' => 'GET', 'device' => 'POST', 'prefs' => 'POST' ) as $path => $m ) {
-			register_rest_route( 'cvm/v1', '/admin/app/' . $path, array( 'methods' => $m, 'callback' => array( self::class, (string) strtok( $path, '/' ) ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) ) );
+			register_rest_route( 'cvm/v1', '/admin/app/' . $path, array( 'methods' => $m, 'callback' => array( self::class, (string) strtok( $path, '/' ) ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) || ( 'device' === $path && current_user_can( Installer::CAP_CLEAN ) ) ) );
 		}
 	}
 
@@ -118,6 +118,7 @@ final class Rest {
 				'today' => array_map( array( self::class, 'card' ), array_values( array_filter( $rows, static fn( $b ) => $b['arrival'] <= $t ) ) ),
 				'next'  => array_map( array( self::class, 'card' ), array_slice( $next, 0, 4 ) ),
 				'todo'  => $todo,
+				'clean' => Modules::enabled( 'cleaning' ) ? array_map( static fn( $j ) => \CVM\Cleaning\Service::view( $j, true ), array_slice( array_values( array_filter( \CVM\Cleaning\Service::jobs( $t, Util::add_days( $t, 60 ) ), static fn( $j ) => 'skipped' !== $j['row']['status'] ) ), 0, 2 ) ) : array(),
 				'count' => Module::count(),
 				'push'  => count( Push::devices() ),
 			)
@@ -259,7 +260,12 @@ final class Rest {
 
 	/** @return \WP_REST_Response|\WP_Error */
 	public static function device( \WP_REST_Request $req ) {
-		$do = (string) $req->get_param( 'do' );
+		$do  = (string) $req->get_param( 'do' );
+		$id  = sanitize_key( (string) $req->get_param( 'id' ) );
+		$own = (int) ( Push::devices()[ $id ]['user'] ?? 0 ) === get_current_user_id();
+		if ( in_array( $do, array( 'remove', 'test' ), true ) && ! $own && ! current_user_can( Installer::CAP_MANAGE ) ) {
+			return self::error( 'Dispositivo non trovato.', 404 );
+		}
 		try {
 			if ( 'key' === $do ) {
 				return self::ok( array( 'key' => Push::public_key() ) + self::settings() );
@@ -269,12 +275,11 @@ final class Rest {
 				return self::ok( array( 'id' => $id ) + self::settings() );
 			}
 			if ( 'remove' === $do ) {
-				Push::remove( sanitize_key( (string) $req->get_param( 'id' ) ) );
+				Push::remove( $id );
 				return self::ok( self::settings() );
 			}
 			if ( 'test' === $do ) {
-				$only = sanitize_key( (string) $req->get_param( 'id' ) );
-				$r    = Push::send( array( 'title' => 'Le notifiche funzionano', 'body' => 'Da ora ti avviso qui.', 'url' => Module::url( '#/oggi' ), 'tag' => 'test' ), '' !== $only ? array( $only ) : array() );
+				$r    = Push::send( array( 'title' => 'Le notifiche funzionano', 'body' => 'Da ora ti avviso qui.', 'url' => Module::url(), 'tag' => 'test', 'for' => 'all' ), '' !== $id ? array( $id ) : array() );
 				return $r['ok'] ? self::ok( array( 'message' => 'Inviata: dovrebbe comparire tra poco.' ) ) : self::error( '' !== $r['error'] ? 'Non inviata: ' . $r['error'] : 'Nessun telefono collegato.', 502 );
 			}
 		} catch ( \Throwable $e ) {
@@ -290,11 +295,18 @@ final class Rest {
 
 	/** @return array<string,mixed> */
 	public static function settings(): array {
+		$all  = current_user_can( Installer::CAP_MANAGE );
 		$on   = (array) Settings::get( 'app.events', array_keys( Module::EVENTS ) );
 		$devs = array();
 		foreach ( Push::devices() as $id => $d ) {
+			if ( ! $all && (int) $d['user'] !== get_current_user_id() ) {
+				continue;
+			}
 			$u      = get_userdata( (int) $d['user'] );
 			$devs[] = array( 'id' => $id, 'label' => $d['label'], 'since' => wp_date( 'j M Y', (int) $d['since'] ), 'user' => $u ? $u->user_login : '' );
+		}
+		if ( ! $all ) {
+			return array( 'events' => array(), 'private' => false, 'devices' => $devs );
 		}
 		return array( 'events' => array_map( static fn( $k, $l ) => array( 'id' => $k, 'label' => $l, 'on' => in_array( $k, $on, true ) ), array_keys( Module::EVENTS ), Module::EVENTS ), 'private' => (bool) Settings::get( 'app.private', false ), 'devices' => $devs );
 	}

@@ -64,6 +64,11 @@ final class Modules {
 				'description' => 'Guida personale per ogni prenotazione, a sezioni da accendere e spegnere, tradotta con l\'IA, con il codice della cassetta visibile solo a ridosso dell\'arrivo.',
 				'default'     => true,
 			),
+			'cleaning'      => array(
+				'name'        => 'Pulizie',
+				'description' => 'Calendario delle pulizie dalle prenotazioni, con app per chi pulisce, conti del mese, fatture e voti. Prende il posto di Calendario Pulizie.',
+				'default'     => true,
+			),
 			'app'           => array(
 				'name'        => 'App per il telefono',
 				'description' => 'Oggi, messaggi, ospiti e calendario in un\'app da mettere sulla schermata Home, con notifiche.',

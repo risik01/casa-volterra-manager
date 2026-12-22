@@ -176,13 +176,22 @@ final class Push {
 	 */
 	public static function send( array $n, array $only = array(), int $at = 0 ): array {
 		$out = array( 'ok' => 0, 'failed' => 0, 'error' => '' );
-		$msg = (string) wp_json_encode( array( 'title' => mb_substr( $n['title'], 0, 120 ), 'body' => mb_substr( $n['body'], 0, 500 ), 'url' => $n['url'], 'tag' => $n['tag'], 'urgent' => ! empty( $n['urgent'] ), 'count' => Module::count() ), JSON_UNESCAPED_UNICODE );
+		$body = array( 'title' => mb_substr( $n['title'], 0, 120 ), 'body' => mb_substr( $n['body'], 0, 500 ), 'url' => $n['url'], 'tag' => $n['tag'], 'urgent' => ! empty( $n['urgent'] ), 'count' => Module::count() );
+		if ( 'clean' === ( $n['for'] ?? '' ) ) {
+			unset( $body['count'] );
+		}
+		$msg = (string) wp_json_encode( $body, JSON_UNESCAPED_UNICODE );
 		foreach ( self::devices() as $id => $d ) {
 			if ( $only && ! in_array( $id, $only, true ) ) {
 				continue;
 			}
-			if ( ! user_can( (int) $d['user'], Installer::CAP_MANAGE ) ) {
-				self::remove( $id ); // Chi non gestisce più il sito non deve ricevere altro.
+			$manage = user_can( (int) $d['user'], Installer::CAP_MANAGE );
+			if ( ! $manage && ! user_can( (int) $d['user'], Installer::CAP_CLEAN ) ) {
+				self::remove( $id ); // Chi non ha più accesso non deve ricevere altro.
+				continue;
+			}
+			// Le notizie di chi gestisce non arrivano a chi pulisce, e viceversa. Le prove arrivano a tutti.
+			if ( 'all' !== ( $n['for'] ?? 'manage' ) && $manage !== ( 'manage' === ( $n['for'] ?? 'manage' ) ) ) {
 				continue;
 			}
 			try {
