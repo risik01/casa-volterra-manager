@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.2
+
+- Accesso con authenticator: se il codice parte due volte (da solo alla sesta cifra e poi col pulsante) si entra lo stesso, invece di tornare a utente e password.
+- Chi è già dentro e apre la pagina di login va in bacheca.
+
 ## 0.26.1
 
 - Sito nuovo: niente barra di scorrimento nelle news, foto degli articoli a tutta larghezza, testi vecchi ripuliti.

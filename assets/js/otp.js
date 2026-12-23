@@ -40,6 +40,12 @@ window.cvmOtp = function (input) {
 		});
 		input.form.append(other);
 	}
+	if (/action=cvm_2fa/.test(input.form.getAttribute('action') || '')) {
+		(function (form, btn, label, sent) {
+			form.addEventListener('submit', function (e) { if (sent) { e.preventDefault(); return; } sent = true; btn.textContent = 'Accesso in corso…'; btn.setAttribute('aria-disabled', 'true'); });
+			window.addEventListener('pageshow', function (e) { if (e.persisted) { sent = false; btn.textContent = label; btn.removeAttribute('aria-disabled'); input.cvmReset(); } });
+		}(input.form, input.form.querySelector('button.button-primary'), input.form.querySelector('button.button-primary').textContent, false));
+	}
 	setTimeout(function () { boxes[0].focus(); }, 0);
 };
 document.querySelectorAll('input[data-otp]').forEach(window.cvmOtp);

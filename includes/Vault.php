@@ -24,6 +24,8 @@ final class Vault {
 
 	public static function init(): void {
 		add_filter( 'authenticate', array( self::class, 'gate' ), 9999, 1 );
+		add_action( 'login_form_login', array( self::class, 'already_in' ) );
+		add_filter( 'login_message', static fn( $m ) => isset( $_GET['cvm_scaduto'] ) ? $m . '<p class="message">Il tempo per il codice è scaduto: accedi di nuovo.</p>' : $m ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		add_action( 'login_form_cvm_2fa', array( self::class, 'second_step' ) );
 		add_action(
 			'rest_api_init',
@@ -158,6 +160,32 @@ final class Vault {
 
 	/* ---------- Accesso a WordPress ---------- */
 
+	/** Chi è già dentro e apre la pagina di login va dove voleva andare, invece di rivedere utente e password. */
+	public static function already_in(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+		if ( 'GET' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && empty( $_GET['reauth'] ) && ! isset( $_GET['interim-login'] ) && is_user_logged_in() ) {
+			$to = isset( $_GET['redirect_to'] ) && is_string( $_GET['redirect_to'] ) ? esc_url_raw( wp_unslash( $_GET['redirect_to'] ) ) : '';
+			wp_safe_redirect( '' !== $to ? $to : admin_url() );
+			exit;
+		}
+		// phpcs:enable
+	}
+
+	/** Due invii insieme si mettono in fila; il blocco cade da solo a fine richiesta. */
+	private static function queue( string $id ): void {
+		global $wpdb;
+		$quiet = $wpdb->suppress_errors( true );
+		$got   = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 5 )', substr( $id, 0, 60 ) ) );
+		$wpdb->suppress_errors( $quiet );
+		if ( '1' !== (string) $got ) {
+			static $file;
+			$file = @fopen( get_temp_dir() . 'cvm-accesso.lock', 'c' ); // phpcs:ignore
+			if ( $file ) {
+				flock( $file, LOCK_EX );
+			}
+		}
+	}
+
 	public static function login_on(): bool {
 		return self::configured() && ! empty( self::data()['login'] );
 	}
@@ -209,23 +237,40 @@ final class Vault {
 		$in  = isset( $_POST['cvm_code'] ) && is_string( $_POST['cvm_code'] ) ? sanitize_text_field( wp_unslash( $_POST['cvm_code'] ) ) : '';
 		// phpcs:enable
 		$id   = 'cvm_2fa_' . hash( 'sha256', (string) $key );
+		if ( '' !== $key ) {
+			self::queue( $id );
+		}
 		$p    = '' !== $key ? get_transient( $id ) : false;
 		$user = is_array( $p ) ? get_user_by( 'id', $p['user'] ) : false;
 		if ( ! $user || substr( $user->user_pass, -12 ) !== $p['pass'] || ! self::configured() ) {
-			wp_safe_redirect( wp_login_url() );
+			wp_safe_redirect( is_user_logged_in() ? admin_url() : add_query_arg( 'cvm_scaduto', 1, wp_login_url() ) );
 			exit;
 		}
 		self::$who = $user->user_login;
-		$bad       = self::attempt( $in );
-		if ( '' !== $bad ) {
-			self::form( (string) $key, $bad );
+		// Lo stesso invio arrivato due volte (sesta cifra e poi pulsante) deve entrare, non tornare al login.
+		$same  = hash_hmac( 'sha256', $in, (string) $key );
+		$again = static fn( $x ): bool => is_array( $x ) && isset( $x['done'] ) && hash_equals( $x['done'], $same );
+		if ( isset( $p['done'] ) && ! $again( $p ) ) {
+			wp_safe_redirect( wp_login_url() );
+			exit;
 		}
-		delete_transient( $id );
-		$token = \WP_Session_Tokens::get_instance( $user->ID )->create( time() + ( $p['remember'] ? 14 : 2 ) * DAY_IN_SECONDS );
+		if ( ! $again( $p ) ) {
+			$bad = self::attempt( $in );
+			if ( '' !== $bad ) {
+				self::form( (string) $key, $bad );
+			}
+		}
+		$repeat = $again( $p );
+		$token  = $repeat ? (string) $p['token'] : \WP_Session_Tokens::get_instance( $user->ID )->create( time() + ( $p['remember'] ? 14 : 2 ) * DAY_IN_SECONDS );
+		if ( ! $repeat ) {
+			set_transient( $id, array( 'done' => $same, 'token' => $token ) + $p, MINUTE_IN_SECONDS );
+		}
 		wp_set_auth_cookie( $user->ID, (bool) $p['remember'], '', $token );
 		wp_set_current_user( $user->ID );
 		self::grant( self::session( $token, $user->ID ) );
-		do_action( 'wp_login', $user->user_login, $user );
+		if ( ! $repeat ) {
+			do_action( 'wp_login', $user->user_login, $user );
+		}
 		if ( $p['interim'] ) {
 			$GLOBALS['interim_login'] = 'success'; // La finestrella "sessione scaduta" si chiude da sola.
 			login_header( '', '<p class="message">Accesso eseguito.</p>' );
