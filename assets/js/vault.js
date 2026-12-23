@@ -35,6 +35,7 @@
 		if (b.dataset.vault === 'start') { setup(); }
 		if (b.dataset.vault === 'login-on' && window.confirm('Dal prossimo accesso, a tutti gli amministratori elencati servirà anche il codice. Hai salvato i codici di recupero?')) { post({ 'do': 'login-on' }).then(function () { location.reload(); }).catch(fail); }
 		if (b.dataset.vault === 'login-off' && window.confirm('Tornare alla sola password?')) { post({ 'do': 'login-off' }).then(function () { location.reload(); }).catch(fail); }
+		if (b.dataset.vault === 'phones-forget' && window.confirm('Al prossimo accesso dai telefoni servirà di nuovo la password. Continuare?')) { post({ 'do': 'phones-forget' }).then(function () { location.reload(); }).catch(fail); }
 		if (b.dataset.vault === 'key') {
 			post({ 'do': 'key' }).then(function (d) {
 				var pre = el('pre', d.line, 'cvm-vault-codes'), copy = el('button', 'Copia', 'button'), done = el('button', 'L\'ho salvata', 'button button-primary');

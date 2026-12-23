@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.27.0
+
+- Accesso dal telefono con il solo codice, dopo il primo accesso completo su quel telefono. Vale 90 giorni dall'ultimo uso, si annulla cambiando password o da Sicurezza.
+
 ## 0.26.2
 
 - Accesso con authenticator: se il codice parte due volte (da solo alla sesta cifra e poi col pulsante) si entra lo stesso, invece di tornare a utente e password.

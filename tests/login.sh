@@ -16,4 +16,20 @@ ok "$(curl -s -b $J4 -o /dev/null -w '%{http_code}' $B/wp-admin/)" 302 "altro co
 ok "$(curl -s -b $J -o /dev/null -w '%{redirect_url}' $B/wp-login.php)" "$B/wp-admin/" "già dentro: la pagina di login porta in bacheca"
 ok "$(curl -s -o /dev/null -w '%{http_code}' $B/wp-login.php)" 200 "da fuori: modulo"
 K=ffff; ok "$(s $J4 123456)" "$B/wp-login.php?cvm_scaduto=1" "chiave inventata"
+# Telefono ricordato
+UA="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1"; T=$(mktemp)
+pw(){ curl -s -A "$UA" -c $T -b $T -d log=$2 --data-urlencode "pwd=$3" -d testcookie=1 "$B/wp-login.php" > $P; grep -o 'cvm_key" value="[^"]*' $P | sed 's/.*"//'; }
+two(){ curl -s -A "$UA" -c $1 -b $1 -o $P -w '%{redirect_url}' -d cvm_key=$2 -d cvm_code=$3 $4 "$B/wp-login.php?action=cvm_2fa"; }
+page(){ curl -s -A "$UA" -c $1 -b $1 "$B/wp-login.php$2"; }
+K=$(pw x "$2" "$3"); ok "$(grep -c 'name="cvm_phone"' $P)" 1 "telefono: propone di ricordarlo"
+two $T $K $(eval "$4") "-d cvm_phone=1" > /dev/null; ok "$(grep -c cvm_phone $T)" 1 "telefono: cookie salvato"
+grep -E "cvm_phone|^# " $T > $T.p; ok "$(grep -c logged_in $T.p)" 0 "telefono: sessione tolta"
+page $T.p > $P; ok "$(grep -c user_login $P)" 0 "telefono: non chiede la password"; K=$(grep -o 'cvm_key" value="[^"]*' $P | sed 's/.*"//')
+ok "$(curl -s -b $T.p -o /dev/null -w '%{http_code}' $B/wp-admin/)" 302 "telefono: senza codice non si entra"
+two $T.p $K 000000 > /dev/null; ok "$(curl -s -b $T.p -o /dev/null -w '%{http_code}' $B/wp-admin/)" 302 "telefono: codice sbagliato"
+E=$(mktemp); C=$(eval "$4"); ok "$(two $E $K $C)" "$B/wp-login.php?cvm_scaduto=1" "passaggio rubato senza il cookie del telefono"
+two $T.p $K $C > /dev/null; ok "$(curl -s -b $T.p -o /dev/null -w '%{http_code}' $B/wp-admin/)" 200 "telefono: solo codice, dentro"
+grep -E "cvm_phone|^# " $T.p > $T.q; ok "$(page $T.q '?cvm_password=1' | grep -c 'id="user_login"')" 1 "telefono: si può tornare alla password"
+sed 's/\(cvm_phone.*\)./\1z/' $T.q > $T.r; ok "$(page $T.r | grep -c 'id="user_login"')" 1 "cookie alterato: password"
+curl -s -c $E -b $E -d log=$2 --data-urlencode "pwd=$3" -d testcookie=1 "$B/wp-login.php" > $P; ok "$(grep -c 'name="cvm_phone"' $P)" 0 "computer: sempre password e codice"
 echo "login: $n superati"

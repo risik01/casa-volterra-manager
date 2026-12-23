@@ -20,6 +20,8 @@ final class Vault {
 	private const OPTION   = 'cvm_vault';
 	private const MINUTES  = 15;
 	private const FAILURES = 5;
+	private const PHONE    = 'cvm_phone';
+	private const DAYS     = 90;
 	private const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 	public static function init(): void {
@@ -68,7 +70,7 @@ final class Vault {
 	/** @return array<string,mixed> */
 	private static function data(): array {
 		$d = get_option( self::OPTION, array() );
-		return ( is_array( $d ) ? $d : array() ) + array( 'recovery' => array(), 'step' => 0, 'fails' => array(), 'login' => false, 'key_saved' => false );
+		return ( is_array( $d ) ? $d : array() ) + array( 'recovery' => array(), 'step' => 0, 'fails' => array(), 'login' => false, 'key_saved' => false, 'phones' => array() );
 	}
 
 	/** @param array<string,mixed> $d */
@@ -168,7 +170,54 @@ final class Vault {
 			wp_safe_redirect( '' !== $to ? $to : admin_url() );
 			exit;
 		}
+		// Telefono già riconosciuto: basta il codice. Con ?cvm_password=1 si torna alla password.
+		if ( 'GET' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && empty( $_GET['cvm_password'] ) && ! isset( $_GET['cvm_scaduto'] ) && ! isset( $_GET['loggedout'] ) ) {
+			$user = self::phone_user();
+			if ( $user ) {
+				self::form( self::ticket( $user, true ) );
+			}
+		}
 		// phpcs:enable
+	}
+
+	/* ---------- Telefoni ricordati: il cookie segreto fa da primo fattore, il codice da secondo ---------- */
+
+	private static function phone_user(): ?\WP_User {
+		$c = isset( $_COOKIE[ self::PHONE ] ) && is_string( $_COOKIE[ self::PHONE ] ) ? explode( '.', $_COOKIE[ self::PHONE ] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		if ( 2 !== count( $c ) || ! self::login_on() ) {
+			return null;
+		}
+		$t = self::data()['phones'][ $c[0] ] ?? null;
+		if ( ! is_array( $t ) || $t['until'] < time() || ! hash_equals( $t['hash'], hash( 'sha256', $c[1] ) ) ) {
+			return null;
+		}
+		$user = get_user_by( 'id', $t['user'] );
+		// Password cambiata: il telefono va riconosciuto di nuovo.
+		return $user && hash_equals( $t['pass'], substr( $user->user_pass, -12 ) ) ? $user : null;
+	}
+
+	/** Ricorda il telefono, o ne allunga la durata. Il segreto si ricava dalla chiave del passaggio, così un doppio invio dà lo stesso cookie. */
+	private static function remember_phone( \WP_User $user, string $key ): void {
+		$id  = substr( hash( 'sha256', 'id|' . $key ), 0, 16 );
+		$sec = hash_hmac( 'sha256', 'cvm-phone|' . $key, wp_salt( 'auth' ) );
+		$all = array_filter( (array) self::data()['phones'], static fn( $t ) => $t['until'] > time() );
+		$new = ! isset( $all[ $id ] );
+		$all[ $id ] = array( 'user' => $user->ID, 'hash' => hash( 'sha256', $sec ), 'pass' => substr( $user->user_pass, -12 ), 'until' => time() + self::DAYS * DAY_IN_SECONDS, 'made' => time() );
+		self::put( array( 'phones' => array_slice( $all, -5, null, true ) ) );
+		setcookie( self::PHONE, $id . '.' . $sec, array( 'expires' => time() + self::DAYS * DAY_IN_SECONDS, 'path' => '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
+		if ( $new ) {
+			self::tell( 'Un telefono ora entra con il solo codice', array( 'Vale ' . self::DAYS . ' giorni, solo su quel telefono. Per toglierlo: Ospiti → archivio → Sicurezza → Dimentica i telefoni.' ) );
+		}
+	}
+
+	private static function renew_phone(): void {
+		$id  = explode( '.', (string) ( $_COOKIE[ self::PHONE ] ?? '' ) )[0]; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$all = self::data()['phones'];
+		if ( isset( $all[ $id ] ) && self::phone_user() ) {
+			$all[ $id ]['until'] = time() + self::DAYS * DAY_IN_SECONDS;
+			self::put( array( 'phones' => $all ) );
+			setcookie( self::PHONE, (string) $_COOKIE[ self::PHONE ], array( 'expires' => $all[ $id ]['until'], 'path' => '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		}
 	}
 
 	/** Due invii insieme si mettono in fila; il blocco cade da solo a fine richiesta. */
@@ -203,21 +252,27 @@ final class Vault {
 		if ( 'wp-login.php' !== ( $GLOBALS['pagenow'] ?? '' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) ) {
 			return new \WP_Error( 'cvm_2fa', 'Per questo utente serve il codice dell\'authenticator: accedi da wp-login.php.' );
 		}
+		self::form( self::ticket( $user, false ) );
+	}
+
+	/** Passaggio aperto per 10 minuti in attesa del codice. */
+	private static function ticket( \WP_User $user, bool $phone ): string {
 		// phpcs:disable WordPress.Security.NonceVerification
 		$key = bin2hex( random_bytes( 20 ) );
 		set_transient(
 			'cvm_2fa_' . hash( 'sha256', $key ),
 			array(
 				'user'     => $user->ID,
-				'remember' => ! empty( $_POST['rememberme'] ),
+				'remember' => $phone || ! empty( $_POST['rememberme'] ),
 				'to'       => isset( $_REQUEST['redirect_to'] ) && is_string( $_REQUEST['redirect_to'] ) ? esc_url_raw( wp_unslash( $_REQUEST['redirect_to'] ) ) : '',
 				'interim'  => isset( $_REQUEST['interim-login'] ),
 				'pass'     => substr( $user->user_pass, -12 ),
+				'phone'    => $phone,
 			),
 			10 * MINUTE_IN_SECONDS
 		);
 		// phpcs:enable
-		self::form( $key );
+		return $key;
 	}
 
 	private static function form( string $key, string $error = '' ): void {
@@ -225,7 +280,15 @@ final class Vault {
 		wp_enqueue_style( 'cvm-otp', CVM_URL . 'assets/css/otp.css', array(), CVM_VERSION );
 		wp_register_script( 'cvm-otp', CVM_URL . 'assets/js/otp.js', array(), CVM_VERSION, true );
 		login_header( 'Codice di verifica', '' !== $error ? '' : '<p class="message">Scrivi il codice dell\'app authenticator, lo stesso dell\'archivio di Casa Volterra. </p>', '' !== $error ? new \WP_Error( 'cvm_2fa', $error ) : null );
-		echo '<form method="post" action="' . esc_url( site_url( 'wp-login.php?action=cvm_2fa', 'login_post' ) ) . '"><input type="hidden" name="cvm_key" value="' . esc_attr( $key ) . '"><p><label for="cvm_code">Codice a 6 cifre</label><input type="text" name="cvm_code" id="cvm_code" class="input" size="20" maxlength="20" autocomplete="one-time-code" data-otp="recovery" autofocus required></p><p class="submit"><button class="button button-primary button-large">Accedi</button></p></form>';
+		echo '<form method="post" action="' . esc_url( site_url( 'wp-login.php?action=cvm_2fa', 'login_post' ) ) . '"><input type="hidden" name="cvm_key" value="' . esc_attr( $key ) . '"><p><label for="cvm_code">Codice a 6 cifre</label><input type="text" name="cvm_code" id="cvm_code" class="input" size="20" maxlength="20" autocomplete="one-time-code" data-otp="recovery" autofocus required></p>';
+		$p = get_transient( 'cvm_2fa_' . hash( 'sha256', $key ) );
+		if ( is_array( $p ) && empty( $p['phone'] ) && wp_is_mobile() ) {
+			echo '<p class="forgetmenot" style="float:none;margin-bottom:16px"><label><input type="checkbox" name="cvm_phone" value="1" checked> Su questo telefono, la prossima volta chiedi solo il codice</label></p>';
+		}
+		echo '<p class="submit"><button class="button button-primary button-large">Accedi</button></p></form>';
+		if ( is_array( $p ) && ! empty( $p['phone'] ) ) {
+			echo '<p id="nav"><a href="' . esc_url( add_query_arg( 'cvm_password', 1, wp_login_url( $p['to'] ) ) ) . '">Entra con utente e password</a></p>';
+		}
 		wp_print_scripts( 'cvm-otp' );
 		login_footer();
 		exit;
@@ -242,7 +305,7 @@ final class Vault {
 		}
 		$p    = '' !== $key ? get_transient( $id ) : false;
 		$user = is_array( $p ) ? get_user_by( 'id', $p['user'] ) : false;
-		if ( ! $user || substr( $user->user_pass, -12 ) !== $p['pass'] || ! self::configured() ) {
+		if ( ! $user || substr( $user->user_pass, -12 ) !== $p['pass'] || ( ! empty( $p['phone'] ) && self::phone_user()?->ID !== $user->ID ) || ! self::configured() ) {
 			wp_safe_redirect( is_user_logged_in() ? admin_url() : add_query_arg( 'cvm_scaduto', 1, wp_login_url() ) );
 			exit;
 		}
@@ -266,6 +329,11 @@ final class Vault {
 			set_transient( $id, array( 'done' => $same, 'token' => $token ) + $p, MINUTE_IN_SECONDS );
 		}
 		wp_set_auth_cookie( $user->ID, (bool) $p['remember'], '', $token );
+		if ( ! empty( $p['phone'] ) ) {
+			self::renew_phone();
+		} elseif ( ! empty( $_POST['cvm_phone'] ) && wp_is_mobile() ) { // phpcs:ignore WordPress.Security.NonceVerification
+			self::remember_phone( $user, (string) $key );
+		}
 		wp_set_current_user( $user->ID );
 		self::grant( self::session( $token, $user->ID ) );
 		if ( ! $repeat ) {
@@ -317,7 +385,7 @@ final class Vault {
 			}
 			Secrets::set( 'vault_totp', $s );
 			delete_transient( $pending );
-			self::put( array( 'step' => $step, 'fails' => array() ) );
+			self::put( array( 'step' => $step, 'fails' => array(), 'phones' => array() ) );
 			self::grant();
 			self::tell( 'Authenticator attivato per l\'archivio protetto', array() );
 			return $ok( array( 'recovery' => self::new_recovery() ) );
@@ -325,6 +393,10 @@ final class Vault {
 		if ( self::open() && in_array( $do, array( 'login-on', 'login-off' ), true ) ) {
 			self::put( array( 'login' => 'login-on' === $do ) );
 			self::tell( 'login-on' === $do ? 'Doppia verifica all\'accesso attivata' : 'Doppia verifica all\'accesso disattivata', array() );
+			return $ok();
+		}
+		if ( 'phones-forget' === $do && self::open() ) {
+			self::put( array( 'phones' => array() ) );
 			return $ok();
 		}
 		if ( 'key' === $do && self::open() ) {
@@ -359,6 +431,10 @@ final class Vault {
 			$on  = self::login_on();
 			$who = array_map( static fn( $u ) => $u->user_login, get_users( array( 'capability' => 'manage_options' ) ) );
 			echo '<details' . ( $on && self::data()['key_saved'] ? '' : ' open' ) . '><summary><strong>Sicurezza</strong></summary><p><strong>Accesso a WordPress:</strong> ' . ( $on ? 'password più codice, attivo. <button type="button" class="button" data-vault="login-off">Disattiva</button>' : 'solo password. <button type="button" class="button button-primary" data-vault="login-on">Chiedi il codice anche all\'accesso</button>' ) . '</p><p class="description">Usa lo stesso codice di questo archivio, nessuna voce in più nell\'app. Vale per gli amministratori: ' . esc_html( implode( ', ', $who ) ) . '. Chi non ha il codice sul telefono non entra più.</p>';
+			$ph = array_filter( (array) self::data()['phones'], static fn( $t ) => $t['until'] > time() );
+			if ( $on ) {
+				echo '<p><strong>Telefoni che entrano con il solo codice:</strong> ' . ( $ph ? esc_html( implode( ', ', array_map( static fn( $t ) => ( get_userdata( $t['user'] )->user_login ?? '?' ) . ' dal ' . wp_date( 'j M Y', $t['made'] ), $ph ) ) ) . ' <button type="button" class="button" data-vault="phones-forget">Dimentica i telefoni</button>' : 'nessuno. Si aggiungono entrando una volta dal telefono con password e codice.' ) . '</p>';
+			}
 			echo '<p><strong>Chiave di cifratura:</strong> ' . ( self::data()['key_saved'] ? 'copia messa al sicuro ✓ ' : 'da copiare una volta. ' ) . '<button type="button" class="button" data-vault="key">Mostra e copia</button></p><p class="description">È la chiave che apre dati e ricevute. Se il sito si perde e va ripristinato altrove, senza questa riga restano illeggibili.</p></details>';
 		} elseif ( 'locked' === $state ) {
 			echo '<h2>🔒 Archivio protetto</h2><p>Scrivi il codice a 6 cifre dell\'app authenticator.</p><form class="cvm-vault-form"><label class="screen-reader-text" for="cvm-vault-code">Codice</label><input type="text" id="cvm-vault-code" class="regular-text" autocomplete="one-time-code" maxlength="20" data-otp="recovery" required> <button class="button button-primary">Apri</button></form>';
