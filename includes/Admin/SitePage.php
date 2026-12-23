@@ -2,12 +2,42 @@
 namespace CVM\Admin;
 
 use CVM\Site\Content;
+use CVM\Site\English;
 use CVM\Site\Module;
+use CVM\Site\Routes;
 
 defined( 'ABSPATH' ) || exit;
 
 /** Casa Volterra → Sito nuovo: anteprima, testi nelle due lingue, foto. */
 final class SitePage {
+
+	private static function addresses(): void {
+		$go = wp_nonce_url( admin_url( 'admin-post.php?action=cvm_site_try' ), 'cvm_site_try' );
+		echo '<section class="cvm-card cvm-section"><h2>Indirizzi</h2><p>Quando il sito nuovo andrà online, gli indirizzi di oggi restano gli stessi, inglese compreso. Le pagine che spariscono rimandano a quella nuova.</p><p>';
+		echo Routes::trying()
+			? '<strong>Prova attiva nel tuo browser.</strong> Gli altri vedono il sito di sempre. <a class="button button-primary" target="_blank" href="' . esc_url( Routes::url( 'it' ) ) . '">Apri il sito</a> <a class="button" href="' . esc_url( $go . '&stop=1' ) . '">Ferma la prova</a>'
+			: '<a class="button button-primary" href="' . esc_url( $go ) . '">Prova con gli indirizzi veri</a> <span class="description">Solo nel tuo browser, per 12 ore.</span>';
+		echo '</p><details><summary>Vedi gli indirizzi</summary><table class="widefat striped" style="margin-top:10px"><thead><tr><th>Pagina</th><th>Indirizzo</th></tr></thead><tbody>';
+		$names = array( 'home' => 'Home', 'casa' => 'La casa', 'servizi' => 'Servizi', 'dintorni' => 'Cosa vedere', 'eventi' => 'Eventi', 'news' => 'News', 'contatti' => 'Contatti' );
+		foreach ( Routes::PATHS as $k => $p ) {
+			echo '<tr><td>' . esc_html( $names[ $k ] ) . '</td><td><code>/' . esc_html( $p ) . '</code>' . ( in_array( $k, array( 'casa', 'dintorni', 'eventi' ), true ) ? ' nuovo' : ' come oggi' ) . '</td></tr>';
+		}
+		foreach ( Content::AREA as $k => $a ) {
+			echo '<tr><td>' . esc_html( Content::text( $k, 'it' ) ) . '</td><td><code>/' . esc_html( $a[0] ) . '</code> come oggi</td></tr>';
+		}
+		echo '<tr><td>Articoli</td><td>come oggi</td></tr>';
+		foreach ( Routes::MOVED as $old => [ $p, $x ] ) {
+			echo '<tr><td><code>/' . esc_html( $old ) . '</code></td><td>rimanda a <code>/' . esc_html( Routes::PATHS[ $p ] . $x ) . '</code></td></tr>';
+		}
+		echo '</tbody></table></details></section>';
+	}
+
+	private static function english(): void {
+		$c = English::count();
+		echo '<section class="cvm-card cvm-section"><h2>Articoli in inglese</h2><p><strong data-en-count>' . (int) $c['have'] . ' su ' . (int) $c['total'] . '</strong> pronti. Copio le traduzioni che TranslatePress ha già, così restano anche se un domani lo togli. Quando cambi un articolo la copia si aggiorna da sola.</p>';
+		echo English::available() ? '<p><button type="button" class="button" data-site-en>Copia adesso quelle che mancano</button> <span aria-live="polite" data-en-msg></span></p>' : '<p>TranslatePress non è attivo: le copie già fatte restano, le nuove non si possono fare.</p>';
+		echo '</section>';
+	}
 
 	public static function render(): void {
 		echo '<div class="wrap cvm-wrap cvm-site"><div class="cvm-head"><h1 class="cvm-title">Sito nuovo</h1><span class="cvm-subtitle">In preparazione: il sito pubblico non cambia</span></div><hr class="wp-header-end">';
@@ -15,6 +45,8 @@ final class SitePage {
 			echo '<div class="notice notice-success inline"><p>Salvato.</p></div>';
 		}
 		echo '<section class="cvm-card cvm-section"><h2>Anteprima</h2><p>La vedi solo tu, dopo l\'accesso.</p><p><a class="button button-primary" target="_blank" href="' . esc_url( Module::preview_url( 'it' ) ) . '">Apri in italiano</a> <a class="button" target="_blank" href="' . esc_url( Module::preview_url( 'en' ) ) . '">Apri in inglese</a></p><p class="description">Prezzi, date, regole, telefono, CIN ed eventi arrivano dal resto del plugin: non vanno riscritti qui.</p></section>';
+		self::addresses();
+		self::english();
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cvm_site_save">';
 		wp_nonce_field( 'cvm_site_save' );
 		echo '<section class="cvm-card cvm-section"><h2>Foto</h2><p>La prima di ogni stanza è quella grande.</p><table class="form-table cvm-form-table"><tbody>';

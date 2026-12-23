@@ -19,3 +19,21 @@ document.addEventListener('click', function (e) {
 	});
 	frame.open();
 });
+
+/* Copia delle traduzioni inglesi, poche per volta. */
+document.addEventListener('click', function (e) {
+	'use strict';
+	var b = e.target.closest('[data-site-en]'), C = window.CVM_ADMIN || {}, msg, last = -1;
+	if (!b) { return; }
+	msg = document.querySelector('[data-en-msg]'); b.disabled = true;
+	(function next() {
+		fetch(C.rest.replace(/\/$/, '') + '/site-english', { method: 'POST', credentials: 'same-origin', headers: { 'X-WP-Nonce': C.nonce } })
+			.then(function (r) { if (!r.ok) { throw new Error(); } return r.json(); })
+			.then(function (d) {
+				document.querySelector('[data-en-count]').textContent = d.have + ' su ' + d.total;
+				if (d.left > 0 && !(d.done === 0 && d.left === last)) { last = d.left; msg.textContent = 'Ne mancano ' + d.left + '…'; next(); return; }
+				msg.textContent = d.have === d.total ? 'Fatto.' : (d.total - d.have) + ' non ancora tradotti: riprovo domani.'; b.disabled = false;
+			})
+			.catch(function () { msg.textContent = 'Non riuscito, riprova.'; b.disabled = false; });
+	}());
+});

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.28.0
+
+- Sito nuovo: indirizzi veri, uguali a quelli di oggi, con rimandi per le pagine che spariscono, mappa per Google e prova riservata a chi gestisce. Il sito pubblico non cambia.
+- Articoli e pagine in inglese, copiati dalle traduzioni di TranslatePress.
+
 ## 0.27.0
 
 - Accesso dal telefono con il solo codice, dopo il primo accesso completo su quel telefono. Vale 90 giorni dall'ultimo uso, si annulla cambiando password o da Sicurezza.

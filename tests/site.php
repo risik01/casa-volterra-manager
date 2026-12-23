@@ -46,11 +46,81 @@ check( str_contains( $h, 'ZZ Festa' ) && str_contains( Page::html( 'it', $u, tru
 check( str_contains( Page::html( 'it', $u, true, 'news' ), 'ZZ dal generatore' ), 'pagina News' );
 $a = Page::html( 'it', $u, true, 'articolo', $ids[1] );
 check( str_contains( $a, 'ZZ guida sempre buona' ) && ! str_contains( $a, 'alert(1)</script>' ) && ! str_contains( $a, 'onclick' ), 'articolo con testo ripulito' );
-$dr = wp_insert_post( array( 'post_title' => 'ZZ segreta', 'post_status' => 'draft' ) );
+$dr = wp_insert_post( array( 'post_title' => 'ZZ segreta', 'post_name' => 'zz-segreta', 'post_status' => 'draft' ) );
 check( ! str_contains( Page::html( 'it', $u, true, 'articolo', $dr ), 'ZZ segreta' ), 'le bozze non si aprono' );
 foreach ( Page::PAGES as $pg ) {
 	$x = Page::html( 'en', $u, true, $pg );
 	check( 1 === substr_count( $x, '<h1' ) && str_ends_with( $x, '</html>' ), "pagina {$pg}: completa, con un solo titolo", substr_count( $x, '<h1' ) );
+}
+// Indirizzi veri.
+use CVM\Site\{Routes, English};
+$H    = untrailingslashit( get_option( 'home' ) );
+$slug = get_post_field( 'post_name', $ids[1] );
+$pg   = array();
+foreach ( array( 'musei-pinacoteche', 'terms-conditions', 'cookie-policy-ue', 'tv-games' ) as $x ) {
+	if ( ! get_page_by_path( $x ) ) {
+		$pg[] = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'ZZ ' . $x, 'post_name' => $x, 'post_content' => '<p>Vedi <a href="' . $H . '/' . $slug . '/">la guida</a>, <a href="https://www.google.it/x">fuori</a> e <a href="/casa-volterra-la-cucina/">cucina</a>.</p>' ) );
+	}
+}
+$all = array( array( 'home', 0 ), array( 'casa', 0 ), array( 'servizi', 0 ), array( 'dintorni', 0 ), array( 'eventi', 0 ), array( 'news', 0 ), array( 'news', 3 ), array( 'contatti', 0 ), array( 'zona', 1 ), array( 'articolo', $ids[1] ), array( 'testo', get_page_by_path( 'terms-conditions' )->ID ) );
+$bad = array();
+foreach ( array( 'it', 'en' ) as $l ) {
+	foreach ( $all as [ $a1, $n1 ] ) {
+		$m = Routes::match( Routes::url( $l, $a1, $n1 ) );
+		if ( array( 'lang' => $l, 'page' => $a1, 'id' => $n1 ) !== $m ) {
+			$bad[] = array( $l, $a1, $n1, $m );
+		}
+	}
+}
+check( ! $bad, 'ogni indirizzo torna alla sua pagina, in due lingue', $bad );
+check( $H . '/en/' . $slug . '/' === Routes::url( 'en', 'articolo', $ids[1] ) && $H . '/dotazioni/' === Routes::url( 'it', 'servizi' ) && $H . '/en/contact-us/' === Routes::url( 'en', 'contatti' ), 'indirizzi di oggi mantenuti' );
+check( $H . '/en/la-casa/#cucina' === ( Routes::match( '/en/casa-volterra-la-cucina/' )['to'] ?? '' ) && $H . '/la-casa/' === Routes::match( '/accommodation/casa-volterra/' )['to'] && $H . '/news/' === Routes::match( '/category/eventi/' )['to'], 'pagine sparite: rimando a quella giusta' );
+check( null === Routes::match( '/tv-games/' ) && null === Routes::match( '/tv/' ) && null === Routes::match( '/wp-login.php' ) && null === Routes::match( '/english-breakfast/' ) && null === Routes::match( '/category/eventi/feed/' ) && null === Routes::match( '/zz-segreta/' ), 'TV, pulizie e altre pagine non si toccano' );
+// Inglese: TranslatePress finto.
+$GLOBALS['tr'] = static fn( $x, $html ) => str_replace( array( 'ZZ guida sempre buona', 'Ciao', 'Vedi', 'la guida' ), array( 'ZZ evergreen guide', 'Hello', 'See', 'the guide' ), $html );
+add_filter( 'cvm_site_translate', $GLOBALS['tr'], 10, 2 );
+check( in_array( $ids[1], English::todo(), true ) && English::import( $ids[1] ) && 'ZZ evergreen guide' === English::get( $ids[1] )['title'] && ! in_array( $ids[1], English::todo(), true ), 'traduzione copiata nel sito' );
+$x = Page::html( 'en', array( Routes::class, 'url' ), false, 'articolo', $ids[1] );
+check( str_contains( $x, 'ZZ evergreen guide</h1>' ) && str_contains( $x, 'Hello' ) && ! str_contains( $x, 'Ciao' ) && ! str_contains( $x, '<script>alert' ) && str_contains( $x, 'hreflang="x-default"' ) && str_contains( $x, '<link rel="canonical" href="' . $H . '/en/' . $slug . '/">' ) && str_contains( $x, '"@type":"Article"' ), 'articolo inglese con i dati per Google', substr( $x, 0, 2500 ) . strstr( $x, '<article' ) );
+check( str_contains( Page::html( 'it', array( Routes::class, 'url' ), false, 'articolo', $ids[1] ), 'Ciao' ), 'quello italiano resta italiano' );
+$x = Page::html( 'en', array( Routes::class, 'url' ), false, 'articolo', $ids[2] );
+check( str_contains( $x, 'Italian only' ) && str_contains( $x, 'rel="canonical" href="' . Routes::url( 'it', 'articolo', $ids[2] ) ) && ! str_contains( $x, 'rel="alternate"' ), 'senza traduzione: testo italiano dichiarato, niente doppioni' );
+wp_update_post( array( 'ID' => $ids[1], 'post_content' => '<p>Ciao di nuovo</p>' ) );
+$q = get_post_meta( $ids[1], English::META, true );
+update_post_meta( $ids[1], English::META, array( 'tried' => 1 ) + $q );
+check( in_array( $ids[1], English::todo(), true ) && null !== English::get( $ids[1] ), 'articolo cambiato: si ritraduce, intanto resta la copia' );
+$long = str_repeat( 'Frase italiana lunga. ', 30 );
+wp_update_post( array( 'ID' => $ids[0], 'post_content' => $long ) );
+check( ! English::import( $ids[0] ) && null === English::get( $ids[0] ) && ! in_array( $ids[0], English::todo(), true ), 'traduzione non riuscita: non si salva l\'italiano al suo posto' );
+remove_filter( 'cvm_site_translate', $GLOBALS['tr'], 10 );
+wp_update_post( array( 'ID' => $ids[3], 'post_content' => '<p>Vedi <a href="' . $H . '/' . $slug . '/">la guida</a>, <a href="https://www.google.it/x">fuori</a> e <a href="/casa-volterra-la-cucina/">cucina</a>.</p>' ) );
+$x = Page::html( 'en', array( Routes::class, 'url' ), false, 'articolo', $ids[3] );
+check( str_contains( $x, 'href="' . $H . '/en/' . $slug . '/"' ) && str_contains( $x, 'https://www.google.it/x' ) && str_contains( $x, '/en/la-casa/#cucina' ), 'collegamenti nei testi: stessa lingua e pagina giusta' );
+$sm = Routes::sitemap();
+$xm = new DOMDocument();
+check( $xm->loadXML( $sm ) && str_contains( $sm, '/en/la-casa/' ) && str_contains( $sm, '/en/' . $slug . '/' ) && ! str_contains( $sm, '/en/' . get_post_field( 'post_name', $ids[2] ) . '/' ) && ! str_contains( $sm, 'tv-games' ), 'mappa per Google' );
+// Dal vero, via rete.
+$get = static function ( string $u, array $a = array() ) {
+	$r = wp_remote_get( $GLOBALS['H'] . $u, array( 'redirection' => 0, 'timeout' => 20 ) + $a );
+	return array( (int) wp_remote_retrieve_response_code( $r ), (string) wp_remote_retrieve_header( $r, 'location' ), (string) wp_remote_retrieve_body( $r ) );
+};
+$off = $get( '/la-casa/' );
+check( ! str_contains( $off[2], 'site.css' ) && ! str_contains( $get( '/news/', array( 'cookies' => array( 'cvm_site_try' => '1' ) ) )[2], 'site.css' ), 'spento: niente cambia, neanche con il cookie di prova senza accesso', $off[0] );
+update_option( 'cvm_site_on', 1 );
+$bad = array();
+foreach ( array( '/', '/en/', '/la-casa/', '/en/eventi/', '/news/page/2/', '/' . $slug . '/', '/en/' . $slug . '/', '/?utm_source=x', '/?cvm_from=2027-01-10&cvm_to=2027-01-12&cvm_adults=2' ) as $x ) {
+	$r = $get( $x );
+	if ( 200 !== $r[0] || ! str_contains( $r[2], 'site.css' ) || str_contains( $r[2], 'noindex,nofollow' ) ) {
+		$bad[] = array( $x, $r[0], $r[1] );
+	}
+}
+check( ! $bad, 'acceso: le pagine rispondono ai loro indirizzi', $bad );
+$r = array( $get( '/casa-volterra-la-cucina/' ), $get( '/la-casa' ), $get( '/en' ) );
+check( 301 === $r[0][0] && $H . '/la-casa/#cucina' === $r[0][1] && 301 === $r[1][0] && $H . '/en/' === $r[2][1], 'acceso: rimandi definitivi', array_map( static fn( $z ) => array_slice( $z, 0, 2 ), $r ) );
+check( ! str_contains( $get( '/?s=volterra' )[2], 'site.css' ) && ! str_contains( $get( '/tv-games/' )[2], 'site.css' ) && str_contains( $get( '/sitemap-casa.xml' )[2], '<urlset' ) && 404 === $get( '/zz-non-esiste/' )[0] && 302 === $get( '/?cvm_app=1' )[0], 'acceso: ricerca, TV, app e pagine inesistenti restano come prima' );
+delete_option( 'cvm_site_on' );
+foreach ( $pg as $x ) {
+	wp_delete_post( $x, true );
 }
 foreach ( array_merge( $ids, array( $dr ) ) as $x ) {
 	wp_delete_post( $x, true );

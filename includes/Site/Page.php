@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 /** Le pagine del sito nuovo, complete e senza tema. Niente caratteri, foto o script da altri siti. */
 final class Page {
 
-	public const PAGES = array( 'home', 'casa', 'servizi', 'dintorni', 'zona', 'eventi', 'news', 'articolo', 'contatti' );
+	public const PAGES = array( 'home', 'casa', 'servizi', 'dintorni', 'zona', 'eventi', 'news', 'articolo', 'contatti', 'testo' );
 	private const MENU = array( 'home', 'casa', 'servizi', 'dintorni', 'eventi', 'news', 'contatti' );
 
 	private const UI = array(
@@ -55,6 +55,8 @@ final class Page {
 		'older'    => array( 'Articoli precedenti', 'Older articles' ),
 		'newer'    => array( 'Articoli più recenti', 'Newer articles' ),
 		'others'   => array( 'Leggi anche', 'Read next' ),
+		'past'     => array( 'Questi eventi sono già passati.', 'These events are over.' ),
+		'only_it'  => array( '', 'This page is available in Italian only.' ),
 		'preview'  => array( 'Anteprima: la vedi solo tu. Il sito pubblico non è cambiato.', 'Preview: only you can see this. The public site has not changed.' ),
 	);
 
@@ -72,6 +74,17 @@ final class Page {
 
 	private static function link( string $p, int $id = 0 ): string {
 		return esc_url( ( self::$url )( self::$l, $p, $id ) );
+	}
+
+	/** Titolo, testo e riassunto nella lingua della pagina; in italiano se la traduzione manca. @return array{title:string,content:string,excerpt:string,lang:string} */
+	private static function words( \WP_Post $p ): array {
+		$en = 'en' === self::$l ? English::get( $p->ID ) : null;
+		return $en ? array( 'title' => $en['title'], 'content' => $en['content'], 'excerpt' => $en['excerpt'], 'lang' => 'en' ) : array( 'title' => wp_strip_all_tags( get_the_title( $p ) ), 'content' => $p->post_content, 'excerpt' => $p->post_excerpt, 'lang' => 'it' );
+	}
+
+	private static function summary( \WP_Post $p, int $n = 22 ): string {
+		$w = self::words( $p );
+		return '' !== $w['excerpt'] ? $w['excerpt'] : wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) preg_replace( '#(</(?:h\d|p|li|div)>|<br ?/?>)#i', '$1 ', $w['content'] ) ) ), $n );
 	}
 
 	private static function title( string $h ): string {
@@ -125,8 +138,15 @@ final class Page {
 			case 'articolo':
 				$p    = get_post( $id );
 				$ok   = $p && 'post' === $p->post_type && 'publish' === $p->post_status && ! post_password_required( $p );
-				$sub  = $ok ? wp_strip_all_tags( get_the_title( $p ) ) : '';
+				$sub  = $ok ? self::words( $p )['title'] : '';
 				$body = $ok ? self::article( $p ) : self::banner( self::t( 'news' ), 'hero' ) . self::news( 1 );
+				break;
+			case 'testo':
+				$p    = get_post( $id );
+				$ok   = $p && 'page' === $p->post_type && 'publish' === $p->post_status && ! post_password_required( $p );
+				$sub  = $ok ? self::words( $p )['title'] : '';
+				$body = $ok ? self::plain( $p ) : self::home();
+				$page = $ok ? $page : 'home';
 				break;
 			case 'contatti':
 				$body = self::banner( self::t( 'contatti' ), 'hero' ) . self::contact() . self::faq();
@@ -141,23 +161,32 @@ final class Page {
 
 	private static function head( string $title, string $page, int $id, bool $preview, string $name ): string {
 		$desc = Content::text( 'lead', self::$l );
+		$post = in_array( $page, array( 'articolo', 'testo' ), true ) ? get_post( $id ) : ( 'zona' === $page ? get_page_by_path( array_values( Content::AREA )[ $id ][0] ?? '' ) : null );
+		$post = $post && 'publish' === $post->post_status && ! post_password_required( $post ) ? $post : null;
+		if ( $post ) {
+			$rm   = 'it' === self::$l ? (string) get_post_meta( $post->ID, 'rank_math_description', true ) : '';
+			$desc = '' !== $rm && ! str_contains( $rm, '%' ) ? $rm : self::summary( $post, 26 );
+		}
 		$hero = Content::photos( 'hero' );
 		$h    = '<!doctype html><html lang="' . esc_attr( self::$l ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . esc_html( $title ) . '</title><meta name="description" content="' . esc_attr( $desc ) . '">';
 		if ( $preview ) {
 			$h .= '<meta name="robots" content="noindex,nofollow">';
 		} else {
-			$h .= '<link rel="canonical" href="' . self::link( $page, $id ) . '">';
-			foreach ( Content::LANGS as $k => $n ) {
+			// Senza traduzione, la versione inglese rimanda a quella italiana.
+			$both = Routes::has( 'en', $page, $id );
+			$h   .= '<link rel="canonical" href="' . esc_url( ( self::$url )( $both ? self::$l : 'it', $page, $id ) ) . '">' . ( 'articolo' === $page && Routes::stale( $id ) ? '<meta name="robots" content="noindex,follow">' : '' );
+			foreach ( $both ? Content::LANGS : array() as $k => $n ) {
 				$h .= '<link rel="alternate" hreflang="' . esc_attr( $k ) . '" href="' . esc_url( ( self::$url )( $k, $page, $id ) ) . '">';
 			}
+			$h .= $both ? '<link rel="alternate" hreflang="x-default" href="' . esc_url( ( self::$url )( 'it', $page, $id ) ) . '">' : '';
 		}
-		$h .= '<meta property="og:title" content="' . esc_attr( $title ) . '"><meta property="og:description" content="' . esc_attr( $desc ) . '">' . ( $hero ? '<meta property="og:image" content="' . esc_url( (string) wp_get_attachment_image_url( $hero[0], 'large' ) ) . '">' : '' );
+		$h .= '<meta property="og:title" content="' . esc_attr( $title ) . '"><meta property="og:description" content="' . esc_attr( $desc ) . '">' . ( ( $post && get_post_thumbnail_id( $post ) ) || $hero ? '<meta property="og:image" content="' . esc_url( (string) wp_get_attachment_image_url( $post && get_post_thumbnail_id( $post ) ? (int) get_post_thumbnail_id( $post ) : $hero[0], 'large' ) ) . '">' : '' );
 		$h .= '<link rel="preload" as="font" type="font/woff2" crossorigin href="' . esc_url( CVM_URL . 'assets/site/oswald.woff2' ) . '">';
 		if ( 'home' === $page ) {
 			$h .= '<link rel="stylesheet" href="' . esc_url( CVM_URL . 'assets/front/booking.css?ver=' . CVM_VERSION ) . '"><style>' . Frontend::inline_css() . '</style>';
 		}
 		$h .= '<link rel="stylesheet" href="' . esc_url( CVM_URL . 'assets/site/site.css?ver=' . CVM_VERSION ) . '">';
-		$h .= '<script type="application/ld+json">' . wp_json_encode( self::schema( self::$l, ( self::$url )( self::$l, 'home', 0 ), $name, $desc, (string) Settings::get( 'property.address', '' ), (string) Settings::get( 'property.phone', '' ), (string) Settings::get( 'property.email', '' ), max( 1, (int) Settings::get( 'property.max_guests', 4 ) ), $hero ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . '</script></head><body class="p-' . esc_attr( $page ) . '">';
+		$h .= '<script type="application/ld+json">' . wp_json_encode( self::schema( self::$l, ( self::$url )( self::$l, 'home', 0 ), $name, Content::text( 'lead', self::$l ), (string) Settings::get( 'property.address', '' ), (string) Settings::get( 'property.phone', '' ), (string) Settings::get( 'property.email', '' ), max( 1, (int) Settings::get( 'property.max_guests', 4 ) ), $hero ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . '</script>' . ( 'articolo' === $page && $post ? '<script type="application/ld+json">' . wp_json_encode( array( '@context' => 'https://schema.org', '@type' => 'Article', 'headline' => self::words( $post )['title'], 'description' => $desc, 'inLanguage' => self::words( $post )['lang'], 'datePublished' => get_the_date( 'c', $post ), 'dateModified' => get_the_modified_date( 'c', $post ), 'image' => array_values( array_filter( array( get_the_post_thumbnail_url( $post, 'large' ) ) ) ), 'mainEntityOfPage' => ( self::$url )( self::$l, $page, $id ), 'author' => array( '@type' => 'Organization', 'name' => $name ) ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . '</script>' : '' ) . '</head><body class="p-' . esc_attr( $page ) . '">';
 		$h .= $preview ? '<p class="s-preview">' . self::t( 'preview' ) . '</p>' : '';
 		$logo = self::logo();
 		$h   .= '<a class="s-skip" href="#main">' . self::t( 'skip' ) . '</a><header class="s-head"><a class="s-logo" href="' . self::link( 'home' ) . '">' . ( $logo ? '<img src="' . esc_url( $logo ) . '" alt="' . esc_attr( $name ) . '">' : esc_html( $name ) ) . '</a><button type="button" class="s-burger" aria-expanded="false" aria-controls="menu" aria-label="' . self::t( 'menu' ) . '">' . Icons::get( 'menu' ) . '</button><nav id="menu">';
@@ -319,9 +348,10 @@ final class Page {
 
 	private static function teaser( \WP_Post $p ): string {
 		$img = (int) get_post_thumbnail_id( $p );
-		$txt = has_excerpt( $p ) ? $p->post_excerpt : wp_trim_words( wp_strip_all_tags( strip_shortcodes( $p->post_content ) ), 22 );
+		$w   = self::words( $p );
+		$txt = self::summary( $p );
 		$cat = get_the_category( $p->ID );
-		return '<article class="s-post" data-in="up"><a href="' . self::link( 'articolo', $p->ID ) . '"><span class="s-post-pic">' . ( $img ? wp_get_attachment_image( $img, 'medium_large', false, array( 'alt' => '', 'loading' => 'lazy' ) ) : Icons::get( 'tower' ) ) . '</span><span class="s-post-in"><small>' . esc_html( self::day( substr( $p->post_date, 0, 10 ) ) . ( $cat ? ', ' . $cat[0]->name : '' ) ) . '</small><strong lang="it">' . esc_html( wp_strip_all_tags( get_the_title( $p ) ) ) . '</strong><span lang="it">' . esc_html( $txt ) . '</span><em>' . self::t( 'read' ) . Icons::get( 'right' ) . '</em></span></a></article>';
+		return '<article class="s-post" data-in="up"><a href="' . self::link( 'articolo', $p->ID ) . '"><span class="s-post-pic">' . ( $img ? wp_get_attachment_image( $img, 'medium_large', false, array( 'alt' => '', 'loading' => 'lazy' ) ) : Icons::get( 'tower' ) ) . '</span><span class="s-post-in"><small>' . esc_html( self::day( substr( $p->post_date, 0, 10 ) ) . ( $cat && 'it' === self::$l ? ', ' . $cat[0]->name : '' ) ) . '</small><strong lang="' . $w['lang'] . '">' . esc_html( $w['title'] ) . '</strong><span lang="' . $w['lang'] . '">' . esc_html( $txt ) . '</span><em>' . self::t( 'read' ) . Icons::get( 'right' ) . '</em></span></a></article>';
 	}
 
 	private static function news( int $pg ): string {
@@ -335,10 +365,34 @@ final class Page {
 		return $h . '</p></section>';
 	}
 
+	/** Collegamento scritto in un testo: se porta a una pagina del sito nuovo, va a quella e nella lingua di chi legge. */
+	private static function inside( string $u ): string {
+		$h = (string) wp_parse_url( $u, PHP_URL_HOST );
+		if ( str_contains( $u, '?' ) || str_starts_with( $u, '#' ) || preg_match( '/^[a-z]+:(?!\/\/)/i', $u ) || ( '' !== $h && preg_replace( '/^www\./', '', $h ) !== preg_replace( '/^www\./', '', (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_HOST ) ) ) ) {
+			return $u;
+		}
+		$m = Routes::match( $u );
+		if ( ! $m ) {
+			return $u;
+		}
+		if ( isset( $m['to'] ) ) {
+			$frag = (string) wp_parse_url( $m['to'], PHP_URL_FRAGMENT );
+			$m    = Routes::match( $m['to'] );
+			return $m ? ( self::$url )( self::$l, $m['page'], $m['id'] ) . ( '' !== $frag ? '#' . $frag : '' ) : $u;
+		}
+		$frag = (string) wp_parse_url( $u, PHP_URL_FRAGMENT );
+		return ( self::$url )( self::$l, $m['page'], $m['id'] ) . ( '' !== $frag ? '#' . $frag : '' );
+	}
+
 	/** Testo scritto in WordPress, ripulito; le miniature diventano foto vere. */
 	private static function prose( string $html ): string {
 		$html = (string) preg_replace( '/<!--.*?-->/s', '', strip_shortcodes( $html ) );
 		$html = (string) preg_replace( '/>\s*View details\s*</i', '>' . self::t( 'more' ) . '<', wp_kses_post( wpautop( $html ) ) );
+		$html = (string) preg_replace_callback(
+			'/(<a\b[^>]*\bhref=")([^"]+)(")/i',
+			static fn( array $m ): string => $m[1] . esc_url( self::inside( html_entity_decode( $m[2] ) ) ) . $m[3],
+			$html
+		);
 		return (string) preg_replace_callback(
 			'/<img[^>]*>/i',
 			static function ( array $m ): string {
@@ -351,10 +405,11 @@ final class Page {
 
 	private static function article( \WP_Post $p ): string {
 		$img = (int) get_post_thumbnail_id( $p );
-		$h   = '<article class="s-article"><header class="s-banner">' . ( $img ? Images::tag( $img, '100vw', '', true ) : '' ) . '<div><p>' . esc_html( self::day( substr( $p->post_date, 0, 10 ) ) ) . '</p><h1 lang="it">' . esc_html( wp_strip_all_tags( get_the_title( $p ) ) ) . '</h1></div></header>';
+		$w   = self::words( $p );
+		$h   = '<article class="s-article"><header class="s-banner">' . ( $img ? Images::tag( $img, '100vw', '', true ) : '' ) . '<div><p>' . esc_html( self::day( substr( $p->post_date, 0, 10 ) ) ) . '</p><h1 lang="' . $w['lang'] . '">' . esc_html( $w['title'] ) . '</h1></div></header>';
 		$m   = get_post_meta( $p->ID, Articles::META, true );
 		$old = is_array( $m ) && '' !== (string) ( $m['until'] ?? '' ) && $m['until'] < Util::today();
-		$h  .= '<div class="s-prose" lang="it">' . ( $old ? '<p><strong>Questi eventi sono già passati.</strong></p>' : '' ) . self::prose( $p->post_content ) . '</div></article>';
+		$h  .= ( $w['lang'] !== self::$l ? '<p class="s-sub">' . self::t( 'only_it' ) . '</p>' : '' ) . '<div class="s-prose" lang="' . $w['lang'] . '">' . ( $old ? '<p><strong>' . self::t( 'past' ) . '</strong></p>' : '' ) . self::prose( $w['content'] ) . '</div></article>';
 		$h  .= self::cta() . '<section class="s-news">' . self::title( self::t( 'others' ) ) . '<div class="s-grid">';
 		foreach ( get_posts( array( 'numberposts' => 3, 'post_status' => 'publish', 'exclude' => array( $p->ID ), 'category__in' => wp_get_post_categories( $p->ID ), 'has_password' => false ) ) as $o ) {
 			$h .= self::teaser( $o );
@@ -362,10 +417,17 @@ final class Page {
 		return $h . '</div></section>';
 	}
 
+	/** Condizioni, cookie e simili: solo testo. */
+	private static function plain( \WP_Post $p ): string {
+		$w = self::words( $p );
+		return self::banner( esc_html( $w['title'] ), 'hero' ) . '<div class="s-prose" lang="' . $w['lang'] . '">' . ( 'it' === $w['lang'] && has_shortcode( $p->post_content, 'cmplz-document' ) ? do_shortcode( $p->post_content ) : self::prose( $w['content'] ) ) . '</div>';
+	}
+
 	private static function area( string $k ): string {
 		$p = get_page_by_path( Content::AREA[ $k ][0] );
 		$h = self::banner( self::c( $k ), $k );
-		$h .= $p && 'publish' === $p->post_status ? '<div class="s-prose s-list" lang="it">' . self::prose( $p->post_content ) . '</div>' : '<p class="s-sub">' . self::c( $k . '_t' ) . '</p>';
+		$w = $p ? self::words( $p ) : array();
+		$h .= $p && 'publish' === $p->post_status ? '<div class="s-prose s-list" lang="' . $w['lang'] . '">' . self::prose( $w['content'] ) . '</div>' : '<p class="s-sub">' . self::c( $k . '_t' ) . '</p>';
 		return $h . self::cta() . self::around();
 	}
 
@@ -431,7 +493,7 @@ final class Page {
 		}
 		foreach ( array( 'direct.terms_url' => array( 'Condizioni', 'Terms' ), 'direct.privacy_url' => array( 'Privacy', 'Privacy' ) ) as $k => $n ) {
 			$u  = (string) Settings::get( $k, '' );
-			$h .= '' !== $u ? '<a href="' . esc_url( $u ) . '">' . esc_html( $n[ 'en' === self::$l ? 1 : 0 ] ) . '</a>' : '';
+			$h .= '' !== $u ? '<a href="' . esc_url( self::inside( $u ) ) . '">' . esc_html( $n[ 'en' === self::$l ? 1 : 0 ] ) . '</a>' : '';
 		}
 		$h .= '</p></div></footer><dialog class="s-photo"><button type="button" class="s-x" aria-label="' . self::t( 'close' ) . '">' . Icons::get( 'close' ) . '</button><img alt=""><p aria-live="polite"></p>' . self::arrows() . '</dialog>';
 		return $h . '<script src="' . esc_url( CVM_URL . 'assets/front/booking.js?ver=' . CVM_VERSION ) . '"></script><script src="' . esc_url( CVM_URL . 'assets/site/site.js?ver=' . CVM_VERSION ) . '"></script></body></html>';

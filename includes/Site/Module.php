@@ -11,6 +11,14 @@ final class Module {
 	public static function init(): void {
 		add_action( 'template_redirect', array( self::class, 'preview' ), 1 );
 		add_action( 'admin_post_cvm_site_save', array( self::class, 'save' ) );
+		add_action( 'cvm_tick', static fn() => English::run( 5 ), 90 );
+		add_action(
+			'rest_api_init',
+			static function (): void {
+				register_rest_route( 'cvm/v1', '/admin/site-english', array( 'methods' => 'POST', 'callback' => static fn() => new \WP_REST_Response( English::run( 4 ) ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) ) );
+			}
+		);
+		Routes::init();
 	}
 
 	public static function preview_url( string $l = 'it', string $p = 'home', int $id = 0 ): string {
