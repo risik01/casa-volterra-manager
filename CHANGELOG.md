@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.2
+
+- La vecchia pagina pubblica "La tua Guida Personale" passa in privato: chi apre il vecchio link trova un avviso.
+
 ## 0.28.1
 
 - Copia delle traduzioni inglesi corretta.

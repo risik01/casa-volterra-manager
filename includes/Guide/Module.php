@@ -9,6 +9,7 @@ final class Module {
 
 	public static function init(): void {
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
+		OldPage::init();
 		add_action( 'template_redirect', array( Page::class, 'maybe_render' ), 0 );
 		add_filter( 'cvm_code_from', static fn( string $v, array $b, callable $date ): string => $date( wp_date( 'Y-m-d', Service::code_from( $b ) ) ) . ', ' . wp_date( 'H:i', Service::code_from( $b ) ), 10, 3 );
 		add_action( 'cvm_daily_tasks', array( Chat::class, 'prune' ), 30 );

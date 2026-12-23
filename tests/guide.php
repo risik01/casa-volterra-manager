@@ -126,5 +126,23 @@ CVM\Guide\Store::save( array( 'settings' => array( 'source' => 'it', 'langs' => 
 $di = CVM\Guide\Service::directions( 'it' );
 check( str_contains( $di, "- Uno\n- Due" ) && strpos( $di, 'Vicino' ) < strpos( $di, 'ZTL' ) && ! str_contains( $di, 'Codice' ) && str_contains( CVM\Guide\Service::directions( 'en' ), 'From 9' ), 'indicazioni prese dalla guida, senza codici', $di );
 update_option( 'cvm_guide', $keep, false );
+/* Vecchia guida pubblica */
+delete_option( 'cvm_old_guide' );
+$old = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'La tua Guida Personale', 'post_name' => 'la-tua-guida-personale', 'post_content' => '<p>ZZSEGRETO 9876</p>' ) );
+$wel = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'ZZ Welcome', 'post_content' => '<a href="/la-tua-guida-personale/">x</a>' ) );
+$net = static fn( string $u ) => wp_remote_get( untrailingslashit( get_option( 'home' ) ) . $u, array( 'redirection' => 0, 'timeout' => 20 ) );
+CVM\Guide\OldPage::close();
+check( 'private' === get_post_status( $old ) && str_contains( get_post( $old )->post_content, 'ZZSEGRETO' ) && str_contains( implode( CVM\Guide\OldPage::info()['used'] ), 'ZZ Welcome' ), 'vecchia guida: privata, non cancellata, e si sa chi la usava', CVM\Guide\OldPage::info() );
+$r = $net( '/la-tua-guida-personale/' );
+$e = $net( '/en/la-tua-guida-personale/' );
+check( 404 === wp_remote_retrieve_response_code( $r ) && str_contains( $r['body'], 'La tua guida è personale' ) && str_contains( $e['body'], 'Your guide is personal' ) && str_contains( $r['body'], 'noindex' ), 'vecchio link: avviso, fuori da Google' );
+$leak = array_filter( array( '/la-tua-guida-personale/', '/en/la-tua-guida-personale/', '/?page_id=' . $old, '/?s=ZZSEGRETO', '/?rest_route=/wp/v2/pages/' . $old, '/?rest_route=/wp/v2/search&search=ZZSEGRETO', '/la-tua-guida-personale/feed/' ), static fn( $u ) => str_contains( str_replace( 's=ZZSEGRETO', '', wp_remote_retrieve_body( $net( $u ) ) ), 'ZZSEGRETO 9876' ) );
+check( ! $leak, 'il codice non esce da nessuna parte', $leak );
+wp_update_post( array( 'ID' => $old, 'post_status' => 'publish' ) );
+CVM\Guide\OldPage::close();
+check( 'publish' === get_post_status( $old ), 'si chiude una volta sola: poi decide il proprietario' );
+wp_delete_post( $old, true );
+wp_delete_post( $wel, true );
+delete_option( 'cvm_old_guide' );
 echo "\n{$GLOBALS['p']} superati, {$GLOBALS['f']} falliti\n";
 exit( $GLOBALS['f'] ? 1 : 0 );

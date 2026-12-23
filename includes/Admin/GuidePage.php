@@ -49,6 +49,10 @@ final class GuidePage {
 
 	public static function render(): void {
 		echo '<div class="wrap cvm-wrap cvm-guide"><div class="cvm-head"><h1 class="cvm-title">Guida ospiti</h1><span class="cvm-subtitle">Una guida personale per ogni ospite, nella sua lingua</span></div><hr class="wp-header-end">';
+		$old = \CVM\Guide\OldPage::info();
+		if ( ! empty( $old['at'] ) ) {
+			echo '<details class="cvm-card cvm-section"><summary>La vecchia pagina pubblica della guida è chiusa dal ' . esc_html( wp_date( 'j F Y', (int) $old['at'] ) ) . '</summary><p>Resta in Pagine come "privata", la vedi solo tu. Chi apre il vecchio link trova un avviso.</p><p>Il suo indirizzo compariva in: ' . esc_html( $old['used'] ? implode( '; ', $old['used'] ) : 'nessun altro punto del sito' ) . '.</p></details>';
+		}
 		Admin::sim_banner();
 		echo '<div id="cvm-guide-app"><p>Caricamento…</p></div></div>';
 	}
