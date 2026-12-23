@@ -12,10 +12,14 @@ final class Module {
 		add_action( 'template_redirect', array( self::class, 'preview' ), 1 );
 		add_action( 'admin_post_cvm_site_save', array( self::class, 'save' ) );
 		add_action( 'cvm_tick', static fn() => English::run( 5 ), 90 );
+		// Non via REST: lì TranslatePress restituisce apposta il testo non tradotto.
 		add_action(
-			'rest_api_init',
+			'admin_post_cvm_site_english',
 			static function (): void {
-				register_rest_route( 'cvm/v1', '/admin/site-english', array( 'methods' => 'POST', 'callback' => static fn() => new \WP_REST_Response( English::run( 4 ) ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) ) );
+				if ( ! current_user_can( Installer::CAP_MANAGE ) || ! check_ajax_referer( 'cvm_site_english', false, false ) ) {
+					wp_send_json( array( 'message' => 'Non autorizzato.' ), 403 );
+				}
+				wp_send_json( English::run( 4 ) );
 			}
 		);
 		Routes::init();

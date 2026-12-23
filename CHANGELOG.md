@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.1
+
+- Copia delle traduzioni inglesi corretta.
+
 ## 0.28.0
 
 - Sito nuovo: indirizzi veri, uguali a quelli di oggi, con rimandi per le pagine che spariscono, mappa per Google e prova riservata a chi gestisce. Il sito pubblico non cambia.

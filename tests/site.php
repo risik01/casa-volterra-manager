@@ -87,7 +87,7 @@ $x = Page::html( 'en', array( Routes::class, 'url' ), false, 'articolo', $ids[2]
 check( str_contains( $x, 'Italian only' ) && str_contains( $x, 'rel="canonical" href="' . Routes::url( 'it', 'articolo', $ids[2] ) ) && ! str_contains( $x, 'rel="alternate"' ), 'senza traduzione: testo italiano dichiarato, niente doppioni' );
 wp_update_post( array( 'ID' => $ids[1], 'post_content' => '<p>Ciao di nuovo</p>' ) );
 $q = get_post_meta( $ids[1], English::META, true );
-update_post_meta( $ids[1], English::META, array( 'tried' => 1 ) + $q );
+update_post_meta( $ids[1], English::META, array( 'last' => 1 ) + $q );
 check( in_array( $ids[1], English::todo(), true ) && null !== English::get( $ids[1] ), 'articolo cambiato: si ritraduce, intanto resta la copia' );
 $long = str_repeat( 'Frase italiana lunga. ', 30 );
 wp_update_post( array( 'ID' => $ids[0], 'post_content' => $long ) );

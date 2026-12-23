@@ -35,7 +35,7 @@ final class SitePage {
 	private static function english(): void {
 		$c = English::count();
 		echo '<section class="cvm-card cvm-section"><h2>Articoli in inglese</h2><p><strong data-en-count>' . (int) $c['have'] . ' su ' . (int) $c['total'] . '</strong> pronti. Copio le traduzioni che TranslatePress ha già, così restano anche se un domani lo togli. Quando cambi un articolo la copia si aggiorna da sola.</p>';
-		echo English::available() ? '<p><button type="button" class="button" data-site-en>Copia adesso quelle che mancano</button> <span aria-live="polite" data-en-msg></span></p>' : '<p>TranslatePress non è attivo: le copie già fatte restano, le nuove non si possono fare.</p>';
+		echo English::available() ? '<p><button type="button" class="button" data-site-en="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cvm_site_english' ), 'cvm_site_english' ) ) . '">Copia adesso quelle che mancano</button> <span aria-live="polite" data-en-msg></span></p>' : '<p>TranslatePress non è attivo: le copie già fatte restano, le nuove non si possono fare.</p>';
 		echo '</section>';
 	}
 

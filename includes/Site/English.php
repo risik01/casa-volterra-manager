@@ -42,7 +42,7 @@ final class English {
 				self::ids(),
 				static function ( int $id ): bool {
 					$m = get_post_meta( $id, self::META, true );
-					return ! is_array( $m ) || ( $m['sign'] ?? '' ) !== self::sign( get_post( $id ) ) && ( $m['tried'] ?? 0 ) < time() - DAY_IN_SECONDS;
+					return ! is_array( $m ) || ( $m['sign'] ?? '' ) !== self::sign( get_post( $id ) ) && ( $m['last'] ?? 0 ) < time() - DAY_IN_SECONDS;
 				}
 			)
 		);
@@ -79,10 +79,10 @@ final class English {
 		$b    = strlen( wp_strip_all_tags( $c ) );
 		// Uguale all'originale o monca: si tiene la copia di prima, se c'è, e si riprova domani.
 		if ( '' === $t || ( $a > 200 && ( $b < $a * 0.5 || trim( wp_strip_all_tags( $c ) ) === trim( wp_strip_all_tags( $html ) ) ) ) ) {
-			update_post_meta( $id, self::META, wp_slash( array( 'tried' => time() ) + $old ) );
+			update_post_meta( $id, self::META, wp_slash( array( 'last' => time() ) + $old ) );
 			return false;
 		}
-		update_post_meta( $id, self::META, wp_slash( array( 'title' => $t, 'content' => wp_kses_post( $c ), 'excerpt' => $x, 'sign' => self::sign( $p ), 'tried' => time() ) ) );
+		update_post_meta( $id, self::META, wp_slash( array( 'title' => $t, 'content' => wp_kses_post( $c ), 'excerpt' => $x, 'sign' => self::sign( $p ), 'last' => time() ) ) );
 		return true;
 	}
 

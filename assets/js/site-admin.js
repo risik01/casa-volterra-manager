@@ -23,11 +23,11 @@ document.addEventListener('click', function (e) {
 /* Copia delle traduzioni inglesi, poche per volta. */
 document.addEventListener('click', function (e) {
 	'use strict';
-	var b = e.target.closest('[data-site-en]'), C = window.CVM_ADMIN || {}, msg, last = -1;
+	var b = e.target.closest('[data-site-en]'), msg, last = -1;
 	if (!b) { return; }
 	msg = document.querySelector('[data-en-msg]'); b.disabled = true;
 	(function next() {
-		fetch(C.rest.replace(/\/$/, '') + '/site-english', { method: 'POST', credentials: 'same-origin', headers: { 'X-WP-Nonce': C.nonce } })
+		fetch(b.dataset.siteEn, { method: 'POST', credentials: 'same-origin' })
 			.then(function (r) { if (!r.ok) { throw new Error(); } return r.json(); })
 			.then(function (d) {
 				document.querySelector('[data-en-count]').textContent = d.have + ' su ' + d.total;
