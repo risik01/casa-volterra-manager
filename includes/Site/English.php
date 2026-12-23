@@ -19,6 +19,11 @@ final class English {
 		return is_array( $m ) && ! empty( $m['title'] ) && isset( $m['content'] ) ? $m + array( 'excerpt' => '' ) : null;
 	}
 
+	/** Traduzione scritta a mano: vale finché il testo italiano non cambia. */
+	public static function set( int $id, string $title, string $content ): void {
+		update_post_meta( $id, self::META, wp_slash( array( 'title' => $title, 'content' => wp_kses_post( $content ), 'excerpt' => '', 'sign' => self::sign( get_post( $id ) ), 'last' => time() ) ) );
+	}
+
 	private static function sign( \WP_Post $p ): string {
 		return md5( $p->post_title . '|' . $p->post_content . '|' . $p->post_excerpt );
 	}

@@ -33,6 +33,53 @@ final class LegalPages {
 		return array( 'id' => (int) $id, 'url' => admin_url( 'post.php?post=' . (int) $id . '&action=edit' ), 'created' => $new, 'updated' => $upd );
 	}
 
+	/**
+	 * Pubblica le condizioni all'indirizzo che il sito usa già (/terms-conditions/), così link e
+	 * collegamenti restano validi. Il testo di prima va in una pagina privata: non si perde nulla.
+	 */
+	public static function publish_terms(): array {
+		$d    = get_post( self::draft( 'terms' )['id'] );
+		// Già pubblicate e mai ritoccate a mano: si aggiornano con le impostazioni di adesso.
+		$text = 'publish' === $d->post_status && self::untouched( $d ) ? self::terms() : (string) $d->post_content;
+		if ( str_contains( $text, '[DA SCRIVERE' ) ) {
+			throw new \RuntimeException( 'Nella bozza ci sono ancora parti da scrivere.' );
+		}
+		$old  = get_page_by_path( 'terms-conditions' );
+		$id   = (int) $d->ID;
+		$kept = 0;
+		if ( $old && (int) $old->ID !== $id ) {
+			$kept = wp_insert_post( wp_slash( array( 'post_type' => 'page', 'post_status' => 'private', 'post_title' => $old->post_title . ' (vecchie, archivio)', 'post_name' => 'vecchie-condizioni-archivio', 'post_content' => $old->post_content ) ), true );
+			if ( is_wp_error( $kept ) ) {
+				throw new \RuntimeException( $kept->get_error_message() );
+			}
+			foreach ( get_post_meta( $old->ID ) as $k => $vals ) {
+				// Elementor e simili tengono il testo vecchio nei loro campi: va in archivio anche quello.
+				if ( preg_match( '/^(_elementor_|_cmplz_|_cvm_en$)/', $k ) ) {
+					foreach ( $vals as $v ) {
+						add_post_meta( $kept, $k, wp_slash( maybe_unserialize( $v ) ) );
+					}
+					delete_post_meta( $old->ID, $k );
+				}
+			}
+			$id = (int) $old->ID;
+			wp_update_post( array( 'ID' => $id, 'post_title' => 'Condizioni di prenotazione', 'post_content' => wp_slash( $text ), 'post_excerpt' => '', 'post_status' => 'publish' ) );
+			update_post_meta( $id, '_cvm_legal', 'terms' );
+			delete_post_meta( $d->ID, '_cvm_legal' );
+			wp_trash_post( $d->ID );
+		} else {
+			wp_update_post( array( 'ID' => $id, 'post_content' => wp_slash( $text ), 'post_status' => 'publish', 'post_name' => 'terms-conditions' ) );
+		}
+		foreach ( array( 'rank_math_title', 'rank_math_description' ) as $k ) {
+			delete_post_meta( $id, $k );
+		}
+		update_post_meta( $id, '_cvm_legal_hash', md5( (string) get_post( $id )->post_content ) );
+		\CVM\Site\English::set( $id, 'Booking terms', self::terms_en() );
+		Settings::update( array( 'direct' => array( 'terms_url' => (string) get_permalink( $id ) ) ) );
+		do_action( 'litespeed_purge_all' );
+		Log::info( 'direct', 'Condizioni di prenotazione pubblicate', array( 'pagina' => $id, 'archivio' => $kept ) );
+		return array( 'id' => $id, 'url' => (string) get_permalink( $id ), 'archive' => $kept );
+	}
+
 	/** Una bozza ritoccata a mano non si sovrascrive mai. */
 	private static function untouched( \WP_Post $p ): bool {
 		$h = (string) get_post_meta( $p->ID, '_cvm_legal_hash', true );
@@ -86,10 +133,35 @@ final class LegalPages {
 				array( 'Chi affitta', self::owner() . '. Locazione turistica ' . self::v( 'property.name', 'nome' ) . ', CIN ' . self::v( 'property.cin', 'codice CIN' ) . '.' ),
 				array( 'Prenotazione', 'La prenotazione è confermata quando il pagamento riesce e ricevi l\'email di conferma.' ),
 				array( 'Prezzo e pagamento', $dep . ' Il pagamento con carta è gestito da Stripe. L\'imposta di soggiorno non è compresa e si paga con il check-in online.' ),
-				array( 'Cancellazione', ( $days > 0 ? 'Fino a ' . $days . ' giorni prima dell\'arrivo ricevi il rimborso completo.' : 'Il rimborso completo non è previsto.' ) . ' Dopo, il rimborso è del ' . $late . '%. Per i soggiorni con date fissate non si applica il recesso di 14 giorni previsto per gli acquisti online.' ),
+				array( 'Cancellazione', ( $days > 0 ? 'Fino a ' . $days . ' giorni prima dell\'arrivo ricevi il rimborso completo.' : 'Il rimborso completo non è previsto.' ) . ( $late > 0 ? ' Dopo, il rimborso è del ' . $late . '%.' : ' Dopo non c\'è rimborso.' ) . ' Per i soggiorni con date fissate non si applica il recesso di 14 giorni previsto per gli acquisti online.' ),
 				array( 'Arrivo e partenza', 'Arrivo dalle ' . esc_html( (string) Settings::get( 'property.checkin_time', '' ) ) . ', partenza entro le ' . esc_html( (string) Settings::get( 'property.checkout_time', '' ) ) . '. Prima dell\'arrivo ogni ospite va registrato con il check-in online, come chiede la legge. Senza registrazione non possiamo consegnare l\'accesso.' ),
 				array( 'Uso della casa', array_merge( array( 'Possono soggiornare al massimo ' . (int) Settings::get( 'property.max_guests', 4 ) . ' persone, tutte registrate.', 'Rispetta le regole della casa scritte nella guida e la quiete dei vicini.', 'I danni causati durante il soggiorno sono a carico di chi ha prenotato.' ), array_map( 'esc_html', array_values( array_filter( array_map( 'trim', explode( "\n", (string) Settings::get( 'direct.house_rules', '' ) ) ) ) ) ?: array( '[DA SCRIVERE: regole su animali, fumo e feste]' ) ) ) ),
 				array( 'Legge applicabile', 'Si applica la legge italiana. Se sei un consumatore, è competente il giudice del luogo in cui risiedi.' ),
+			)
+		);
+	}
+
+	/** Le stesse condizioni in inglese, scritte e non tradotte a macchina. */
+	private static function terms_en(): string {
+		$days  = (int) Settings::get( 'direct.free_cancel_days', 0 );
+		$late  = (int) Settings::get( 'direct.late_refund_pct', 0 );
+		$dep   = 'deposit' === (string) Settings::get( 'direct.payment_mode', '' ) ? 'When you book you pay a ' . (int) Settings::get( 'direct.deposit_pct', 0 ) . '% deposit. The balance is charged to the same card ' . (int) Settings::get( 'direct.balance_days', 0 ) . ' days before arrival.' : 'The stay is paid in full when you book.';
+		$rules = array( 'At most ' . (int) Settings::get( 'property.max_guests', 4 ) . ' people may stay, all of them registered.', 'Follow the house rules in the guide and respect the neighbours\' quiet.', 'The person who booked pays for any damage caused during the stay.' );
+		$it    = strtolower( (string) Settings::get( 'direct.house_rules', '' ) );
+		foreach ( array( 'animali' => 'Pets are not allowed.', 'fumare' => 'Smoking is not allowed anywhere in the house.', 'feste' => 'Parties and events are not allowed.' ) as $k => $t ) {
+			if ( str_contains( $it, $k ) ) {
+				$rules[] = $t;
+			}
+		}
+		return self::html(
+			array(
+				array( 'Who is renting', self::v( 'property.owner', 'nome del titolare' ) . ', ' . self::v( 'property.address', 'indirizzo' ) . ', Italy, email ' . self::v( 'property.owner_email', 'email' ) . '. Tourist rental ' . self::v( 'property.name', 'nome' ) . ', CIN ' . self::v( 'property.cin', 'codice CIN' ) . '.' ),
+				array( 'Booking', 'Your booking is confirmed when the payment succeeds and you receive the confirmation email.' ),
+				array( 'Price and payment', $dep . ' Card payments are handled by Stripe. The tourist tax is not included and is paid during online check-in.' ),
+				array( 'Cancellation', ( $days > 0 ? 'Up to ' . $days . ' days before arrival you get a full refund.' : 'Full refunds are not available.' ) . ( $late > 0 ? ' After that, the refund is ' . $late . '%.' : ' After that, there is no refund.' ) . ' The 14-day right of withdrawal for online purchases does not apply to stays with fixed dates.' ),
+				array( 'Arrival and departure', 'Arrival from ' . esc_html( (string) Settings::get( 'property.checkin_time', '' ) ) . ', departure by ' . esc_html( (string) Settings::get( 'property.checkout_time', '' ) ) . '. Before arrival every guest must be registered through online check-in, as Italian law requires. Without registration we cannot give you access.' ),
+				array( 'Using the house', $rules ),
+				array( 'Applicable law', 'Italian law applies. If you are a consumer, the court of your place of residence has jurisdiction. If the two versions differ, the Italian one prevails.' ),
 			)
 		);
 	}

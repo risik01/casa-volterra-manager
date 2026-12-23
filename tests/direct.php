@@ -700,6 +700,30 @@ check( ! CVM\Direct\LegalPages::draft( 'terms' )['updated'] && str_starts_with( 
 check( $d1['id'] === $d2['id'] && 'draft' === get_post_status( $d1['id'] ) && str_contains( get_post( $d1['id'] )->post_content, 'Alloggiati Web' ) && str_contains( get_post( $d1['id'] )->post_content, 'dopo 7 giorni' ) && str_contains( get_post( $tp['id'] )->post_content, 'Cancellazione' ), 'bozze di privacy e condizioni, mai doppie' );
 wp_delete_post( $d1['id'], true );
 wp_delete_post( $tp['id'], true );
+// Pubblicazione al posto delle vecchie condizioni.
+$was  = get_page_by_path( 'terms-conditions' );
+$wasc = $was ? $was->post_content : null;
+$oid  = $was ? $was->ID : wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_name' => 'terms-conditions', 'post_title' => 'Terms & Conditions' ) );
+wp_update_post( array( 'ID' => $oid, 'post_content' => 'Nato il 01/01/1900' ) );
+update_post_meta( $oid, '_elementor_data', '[{"x":"Nato il 01/01/1900"}]' );
+Settings::update( array( 'property' => array( 'owner' => 'Mario Prova', 'address' => 'Via Prova 1, 56048 Volterra (PI)', 'owner_email' => 'info@x.it', 'cin' => 'IT1' ), 'direct' => array( 'free_cancel_days' => 30, 'late_refund_pct' => 0, 'house_rules' => "Gli animali non sono ammessi.\nÈ vietato fumare in tutta la casa." ) ) );
+$pb = CVM\Direct\LegalPages::publish_terms();
+$np = get_post( $oid );
+$en = CVM\Site\English::get( $oid );
+check( $pb['id'] === $oid && str_contains( $np->post_content, 'Mario Prova' ) && str_contains( $np->post_content, 'Dopo non c\'è rimborso' ) && ! str_contains( $np->post_content . wp_json_encode( get_post_meta( $oid ) ), '1900' ) && 'terms-conditions' === $np->post_name && $pb['url'] === Settings::get( 'direct.terms_url' ), 'condizioni pubblicate allo stesso indirizzo, senza resti delle vecchie', $np->post_content );
+check( 'private' === get_post_status( $pb['archive'] ) && str_contains( get_post( $pb['archive'] )->post_content, '1900' ) && str_contains( get_post_meta( $pb['archive'], '_elementor_data', true ), '1900' ), 'le vecchie restano in archivio privato' );
+check( str_contains( $en['content'], '30 days before arrival' ) && str_contains( $en['content'], 'Smoking is not allowed' ) && ! str_contains( $en['content'], 'DA SCRIVERE' ), 'condizioni anche in inglese', $en );
+$p2 = CVM\Direct\LegalPages::publish_terms();
+check( $p2['id'] === $oid && 0 === $p2['archive'], 'ripetere non crea doppioni' );
+wp_delete_post( $pb['archive'], true );
+delete_post_meta( $oid, '_cvm_legal' );
+delete_post_meta( $oid, '_cvm_en' );
+if ( $was ) {
+	wp_update_post( array( 'ID' => $oid, 'post_content' => $wasc, 'post_title' => $was->post_title ) );
+} else {
+	wp_delete_post( $oid, true );
+}
+Settings::update( array( 'direct' => array( 'terms_url' => '' ) ) );
 // Supplemento per ospite in più: euro o percentuale.
 Settings::update( array( 'direct' => array( 'extra_guest_from' => 2, 'extra_guest_unit' => 'pct', 'extra_guest_fee' => 5, 'arrival_days' => array( '0', '1', '2', '3', '4', '5', '6' ) ) ) );
 $day = Util::add_days( Util::today(), 200 );

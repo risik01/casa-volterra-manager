@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.3
+
+- Condizioni di prenotazione: si pubblicano con un pulsante all'indirizzo già in uso, in italiano e inglese; le vecchie restano in archivio privato.
+
 ## 0.28.2
 
 - La vecchia pagina pubblica "La tua Guida Personale" passa in privato: chi apre il vecchio link trova un avviso.
