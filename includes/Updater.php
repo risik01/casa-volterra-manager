@@ -43,6 +43,12 @@ final class Updater {
 		if ( ! $force && is_array( $cached ) && ( $cached['repo'] ?? '' ) === self::repo() ) {
 			return $cached['release'];
 		}
+		// Nella stessa richiesta basta un controllo solo.
+		static $done = false;
+		if ( $done && is_array( $cached ) && ( $cached['repo'] ?? '' ) === self::repo() ) {
+			return $cached['release'];
+		}
+		$done = true;
 		$r = wp_remote_get(
 			'https://api.github.com/repos/' . self::repo() . '/releases/latest',
 			array(
@@ -73,6 +79,12 @@ final class Updater {
 				);
 			}
 		}
+		// GitHub conta le richieste per server e quello dell'hosting è condiviso: se rifiuta, si guarda la pagina pubblica.
+		$release = $release ?? self::from_page();
+		$old     = is_array( $cached ) && ( $cached['repo'] ?? '' ) === self::repo() ? $cached['release'] : null;
+		if ( ! $release && $old ) {
+			return $old;
+		}
 		set_site_transient(
 			self::CACHE,
 			array(
@@ -82,6 +94,17 @@ final class Updater {
 			$release ? 6 * HOUR_IN_SECONDS : HOUR_IN_SECONDS
 		);
 		return $release;
+	}
+
+	/** Versione letta dall'indirizzo a cui rimanda github.com/…/releases/latest. @return array<string,string>|null */
+	private static function from_page(): ?array {
+		$base = 'https://github.com/' . self::repo() . '/releases/';
+		$r    = wp_remote_head( $base . 'latest', array( 'timeout' => 10, 'redirection' => 0, 'headers' => array( 'User-Agent' => 'CasaVolterraManager/' . CVM_VERSION ) ) );
+		$to   = is_wp_error( $r ) ? '' : (string) wp_remote_retrieve_header( $r, 'location' );
+		if ( ! preg_match( '#/releases/tag/v?(\d+\.\d+\.\d+)$#', $to, $m ) ) {
+			return null;
+		}
+		return array( 'version' => $m[1], 'url' => $base . 'tag/v' . $m[1], 'package' => $base . 'download/v' . $m[1] . '/' . CVM_SLUG . '.zip', 'notes' => '', 'published' => '' );
 	}
 
 	/**

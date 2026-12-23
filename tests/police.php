@@ -383,6 +383,12 @@ $h = $page( array( 'tab' => 'ricevute' ) ) . $page( array( 'booking' => (string)
 check( ! str_contains( $h, 'Scarica' ) && ! str_contains( $h, 'CA12345' ) && str_contains( $h, 'Archivio protetto' ), 'archivio chiuso: non si vede nulla' );
 check( ! str_contains( $page( array( 'cerca' => 'CA12345ZZ' ) ), '<strong>Eva' ), 'archivio chiuso: la ricerca non guarda i documenti' );
 check( is_array( CVM\Police\Module::health() ), 'avvisi del cruscotto' );
+delete_site_transient( 'cvm_update_release' );
+$gh = static fn( $x, $a, $u ) => str_contains( $u, 'api.github.com' ) ? array( 'response' => array( 'code' => 403 ), 'headers' => array(), 'body' => '', 'cookies' => array() ) : ( str_contains( $u, 'github.com' ) ? array( 'response' => array( 'code' => 302 ), 'headers' => array( 'location' => 'https://github.com/a/b/releases/tag/v98.1.2' ), 'body' => '', 'cookies' => array() ) : $x );
+add_filter( 'pre_http_request', $gh, 10, 3 );
+$g1 = CVM\Updater::latest( true );
+remove_filter( 'pre_http_request', $gh, 10 );
+check( ! CVM\Updater::enabled() || ( '98.1.2' === ( $g1['version'] ?? '' ) && str_ends_with( $g1['package'], '/releases/download/v98.1.2/casa-volterra-manager.zip' ) ), 'aggiornamenti: se GitHub limita le richieste si usa la pagina pubblica', $g1 );
 set_site_transient( 'cvm_update_release', array( 'repo' => CVM\Updater::repo(), 'release' => array( 'version' => '99.0.0', 'package' => 'https://x/y.zip', 'url' => '', 'notes' => '', 'published' => '' ) ) );
 require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
 require_once ABSPATH . 'wp-admin/includes/screen.php';

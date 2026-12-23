@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.4
+
+- Aggiornamenti: seconda strada quando GitHub limita le richieste dell'hosting.
+
 ## 0.28.3
 
 - Condizioni di prenotazione: si pubblicano con un pulsante all'indirizzo già in uso, in italiano e inglese; le vecchie restano in archivio privato.
