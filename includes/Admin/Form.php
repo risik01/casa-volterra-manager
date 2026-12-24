@@ -116,7 +116,7 @@ final class Form {
 				echo '</fieldset>';
 				break;
 			case 'textarea':
-				printf( '<textarea class="large-text" rows="4" id="%s" name="%s">%s</textarea>', esc_attr( $id ), esc_attr( $name ), esc_textarea( (string) $value ) );
+				printf( '<textarea class="large-text" rows="%d" id="%s" name="%s">%s</textarea>', strlen( (string) $value ) > 1500 ? 24 : 4, esc_attr( $id ), esc_attr( $name ), esc_textarea( (string) $value ) );
 				break;
 			case 'key':
 				printf( '<code>%s</code>', esc_html( (string) $value ) );

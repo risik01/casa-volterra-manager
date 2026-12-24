@@ -11,6 +11,7 @@ defined( 'ABSPATH' ) || exit;
 final class Module {
 
 	public static function init(): void {
+		Contract::init();
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
 		add_action( 'template_redirect', array( Page::class, 'maybe_render' ), 0 );
 		add_action( 'cvm_tick', array( Service::class, 'recheck' ) );
@@ -69,6 +70,7 @@ final class Module {
 			'checkin.tax_exempt'     => array( 'type' => 'multi', 'default' => array( 'resident', 'hospital', 'group', 'student' ), 'options' => array_diff_key( Tax::LABELS, array( '' => 1, 'child' => 1 ) ), 'label' => 'Altre esenzioni che l\'ospite può scegliere' ),
 			'checkin.tax_exempt_more' => array( 'type' => 'textarea', 'default' => '', 'label' => 'Esenzioni aggiuntive', 'help' => 'Una per riga: italiano | inglese. Le altre lingue mostrano l\'inglese.' ),
 		);
+		$s += Contract::schema();
 		foreach ( array( 'airbnb' => 'Airbnb', 'booking' => 'Booking.com', 'vrbo' => 'Vrbo' ) as $k => $l ) {
 			$s[ "checkin.tax_by_{$k}" ] = array( 'type' => 'bool', 'default' => false, 'label' => $l . ' incassa già la tassa', 'help' => 'airbnb' === $k ? 'Se il portale la incassa e la versa lui, qui non va chiesta di nuovo.' : '' );
 		}
@@ -89,6 +91,9 @@ final class Module {
 			$id   += $s['review'] && ! $s['identified'] && Settings::get( 'checkin.require_id', true ) ? 1 : 0;
 		}
 		$url = admin_url( 'admin.php?page=cvm-checkin' );
+		if ( Settings::get( 'checkin.contract_on', false ) && Contract::unfinished() ) {
+			$out[] = array( 'type' => 'warning', 'text' => 'Contratto acceso, ma nel testo ci sono ancora parti tra parentesi quadre: agli ospiti non compare.', 'link' => $url . '&tab=opzioni' );
+		}
 		if ( $soon && \CVM\GoLive::live() ) {
 			$out[] = array( 'type' => 'warning', 'text' => sprintf( 'Check-in: %d arrivi vicini senza dati completi o tassa pagata.', $soon ), 'link' => $url );
 		}

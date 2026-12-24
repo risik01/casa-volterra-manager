@@ -2,6 +2,7 @@
 namespace CVM\Admin;
 
 use CVM\Channels;
+use CVM\Checkin\Contract;
 use CVM\Checkin\Documents;
 use CVM\Checkin\Module;
 use CVM\Checkin\Service;
@@ -51,7 +52,9 @@ final class CheckinPage {
 			echo '<section class="cvm-card cvm-section"><h2>Documenti e guida</h2>';
 			Form::table( array_slice( $p, 0, 4 ) );
 			echo '</section><section class="cvm-card cvm-section"><h2>Tassa di soggiorno</h2><p class="description">Valori del Comune di Volterra per le locazioni brevi, in vigore dal 1° marzo 2025. Se cambiano, aggiornali qui.</p>';
-			Form::table( array_slice( $p, 4 ) );
+			Form::table( array_values( array_filter( array_slice( $p, 4 ), static fn( string $k ): bool => ! str_starts_with( $k, 'checkin.contract_' ) ) ) );
+			echo '</section><section class="cvm-card cvm-section"><h2>Contratto di soggiorno</h2><p class="description">L\'ospite lo firma nel check-in con due codici ricevuti per email: uno per il contratto, uno per le clausole da approvare a parte. <a href="' . esc_url( add_query_arg( 'cvm_contratto', 1, home_url( '/' ) ) ) . '" target="_blank" rel="noopener">Vedi il testo</a></p>' . ( Contract::unfinished() ? '<div class="notice notice-warning inline"><p>Nel testo ci sono parti tra [parentesi quadre] da decidere: finché restano, agli ospiti non compare.</p></div>' : '' );
+			Form::table( array_keys( Contract::schema() ) );
 			echo '</section>';
 			Form::close( 'Salva' );
 		} elseif ( isset( $tabs[ $tab ] ) && in_array( $tab, array( 'ricevute', 'collegamenti' ), true ) ) {
@@ -86,6 +89,10 @@ final class CheckinPage {
 		if ( $s['submitted'] && 'off' !== Documents::mode() ) {
 			$h .= ' ' . self::pill( $s['docs'], 'Documento', 'Documento mancante' );
 		}
+		if ( $s['submitted'] && ( ! $s['contract'] || Contract::data( $s['row'] ) ) ) {
+			$d  = Contract::signed( $s['row'] );
+			$h .= ' ' . self::pill( (bool) $d, $d && 'sign' === $d['kind'] ? 'Contratto firmato' : 'Regole lette', $s['contract'] ? 'Contratto non firmato' : 'Contratto da firmare' );
+		}
 		return Settings::get( 'checkin.require_id', true ) ? $h . ' ' . self::pill( $s['identified'], 'Accettato', $s['review'] ? 'Da accettare' : 'Non ancora accettato' ) : $h;
 	}
 
@@ -116,6 +123,9 @@ final class CheckinPage {
 		}
 		if ( ! $s['docs'] ) {
 			$m[] = 'foto del documento';
+		}
+		if ( ! $s['contract'] ) {
+			$m[] = 'contratto da firmare';
 		}
 		return $m;
 	}
@@ -312,6 +322,7 @@ final class CheckinPage {
 		}
 		$place = static fn( array $x, string $p ): string => 'IT' === $x[ $p . '_country' ] ? $x[ $p . '_town' ] . ' (' . $x[ $p . '_prov' ] . ')' : $x[ $p . '_country' ];
 		self::document( (int) $b['id'], $s );
+		self::contract( (int) $b['id'], $s );
 		if ( Modules::enabled( 'compliance' ) ) {
 			CompliancePage::booking( $b, $s );
 		}
@@ -347,6 +358,26 @@ final class CheckinPage {
 			echo '<p class="description">Immagini cancellate: la registrazione è conclusa.</p>';
 		}
 		echo '<p>' . ( 'done' === $i['status'] && ! $s['identified'] && Settings::get( 'checkin.require_id', true ) ? '<button type="button" class="button button-primary button-hero" data-ci-do="identify">Accetta e manda tutte le informazioni</button> ' : '' ) . ( 'done' === $i['status'] ? '<button type="button" class="button" data-ci-do="doc-redo" data-ask="Le foto di adesso vengono cancellate e l\'ospite dovrà rifarle. Continuare?">Non va bene: falle rifare</button>' : '<button type="button" class="button" data-ci-do="doc-ok" data-ask="Segnare il documento come ricevuto senza foto?">Ce l\'ho già: segna come ricevuto</button>' ) . '</p><p class="cvm-result" aria-live="polite"></p></section>';
+	}
+
+	/** @param array<string,mixed> $s */
+	private static function contract( int $id, array $s ): void {
+		$d = Contract::data( $s['row'] );
+		if ( $s['contract'] && ! $d ) {
+			return;
+		}
+		$x = $d['done'] ?? null;
+		echo '<section class="cvm-card cvm-section" data-ci-booking="' . $id . '"><h2>Contratto</h2>';
+		if ( $x ) {
+			$u = wp_nonce_url( add_query_arg( array( 'action' => 'cvm_contract', 'booking' => $id ), admin_url( 'admin-post.php' ) ), 'cvm_contract' );
+			echo '<p>' . esc_html( ( 'sign' === $x['kind'] ? '✓ Firmato da ' : 'Regole lette da ' ) . $x['name'] . ' il ' . wp_date( 'd/m/Y H:i', (int) strtotime( $x['at'] ) ) ) . '</p>' . ( Contract::signed( $s['row'] ) ? '' : '<div class="notice notice-warning inline"><p>L\'ospite principale adesso è un altro: deve firmare di nuovo.</p></div>' ) . '<p><a class="button" target="_blank" rel="noopener" href="' . esc_url( $u ) . '">Apri e stampa</a></p>';
+		}
+		if ( ! $s['contract'] ) {
+			echo '<p>L\'ospite non lo ha ancora firmato.</p><p><button type="button" class="button" data-ci-do="contract-skip" data-ask="Mandare avanti il check-in senza il contratto firmato?">Vai avanti senza firma</button></p>';
+		} elseif ( ! empty( $d['waived'] ) && ! $x ) {
+			echo '<p>Hai deciso di andare avanti senza firma.</p>';
+		}
+		echo '<p class="cvm-result" aria-live="polite"></p></section>';
 	}
 
 	private static function register(): void {

@@ -26,7 +26,7 @@ final class Service {
 	 * Situazione di una prenotazione.
 	 *
 	 * @param array<string,mixed> $b
-	 * @return array{row:array<string,mixed>,submitted:bool,docs:bool,due:float,paid:float,left:float,identified:bool,complete:bool,review:bool,ready:bool}
+	 * @return array{row:array<string,mixed>,submitted:bool,docs:bool,contract:bool,due:float,paid:float,left:float,identified:bool,complete:bool,review:bool,ready:bool}
 	 */
 	public static function state( array $b ): array {
 		$row       = Store::get( (int) $b['id'] );
@@ -39,7 +39,8 @@ final class Service {
 		$docs = Documents::ok( $row );
 		$left = max( 0.0, round( $due - (float) $row['tax_paid'], 2 ) );
 		// L'ospite ha fatto la sua parte: tocca a chi gestisce guardare i documenti.
-		$review = $submitted && $docs && ( $left < 0.01 || ! Settings::get( 'checkin.guide_needs_tax', true ) );
+		$signed = Contract::ok( $b, $row );
+		$review = $submitted && $docs && $signed && ( $left < 0.01 || ! Settings::get( 'checkin.guide_needs_tax', true ) );
 		return array(
 			'row'        => $row,
 			'submitted'  => $submitted,
@@ -48,7 +49,8 @@ final class Service {
 			'left'       => $left,
 			'identified' => ! empty( $row['identified_at'] ),
 			'docs'       => $docs,
-			'complete'   => $submitted && $docs && $left < 0.01,
+			'contract'   => $signed,
+			'complete'   => $submitted && $docs && $signed && $left < 0.01,
 			'review'     => $review,
 			'ready'      => $review && ( ! empty( $row['identified_at'] ) || ! Settings::get( 'checkin.require_id', true ) ),
 		);

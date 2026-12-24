@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 final class Rest {
 
 	public static function register(): void {
-		foreach ( array( 'submit', 'pay', 'document', 'identity' ) as $cb ) {
+		foreach ( array( 'submit', 'pay', 'document', 'identity', 'contract' ) as $cb ) {
 			register_rest_route( 'cvm/v1', '/checkin/' . $cb, array( 'methods' => 'POST', 'callback' => array( self::class, $cb ), 'permission_callback' => '__return_true' ) );
 		}
 		register_rest_route( 'cvm/v1', '/admin/checkin', array( 'methods' => 'POST', 'callback' => array( self::class, 'admin' ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) ) );
@@ -119,6 +119,37 @@ final class Rest {
 		}
 	}
 
+	public static function contract( \WP_REST_Request $req ): \WP_REST_Response {
+		$b = self::booking( $req );
+		if ( $b instanceof \WP_REST_Response ) {
+			return $b;
+		}
+		$s    = Service::state( $b );
+		$need = Contract::need( $b )['mode'];
+		$done = Contract::signed( $s['row'] );
+		if ( ! $s['submitted'] || '' === $need || ( $done && ( 'sign' === $done['kind'] || 'read' === $need ) ) ) {
+			return self::fail( 'already', 409 );
+		}
+		if ( true !== $req->get_param( 'accept' ) ) {
+			return self::fail( 'ct_accept', 422 );
+		}
+		$str  = static fn( string $k ): string => is_string( $req->get_param( $k ) ) ? $req->get_param( $k ) : '';
+		$lang = self::lang( $req );
+		if ( 'read' === $need ) {
+			Contract::read( $b, $lang );
+			return new \WP_REST_Response( array( 'ok' => true ) );
+		}
+		$sign = '' !== $str( 'a' ) || '' !== $str( 'b' );
+		$err  = $sign ? Contract::sign( $b, $str( 'a' ), $str( 'b' ), $lang ) : Contract::send( $b, sanitize_email( $str( 'email' ) ), $lang );
+		if ( '' !== $err ) {
+			return self::fail( 'ct_' . $err, 'slow' === $err ? 429 : ( 'mail' === $err ? 502 : 422 ) );
+		}
+		if ( $sign ) {
+			Service::advance( $b );
+		}
+		return new \WP_REST_Response( array( 'ok' => true, 'sent' => ! $sign ) );
+	}
+
 	/** @return \WP_REST_Response|\WP_Error */
 	public static function admin( \WP_REST_Request $req ) {
 		$do = (string) $req->get_param( 'do' );
@@ -145,7 +176,11 @@ final class Rest {
 					return new \WP_Error( 'cvm_error', 'L\'ospite non ha ancora mandato il documento.', array( 'status' => 409 ) );
 				}
 				Store::put( $id, array( 'identified_at' => Util::now_mysql() ) );
-				$msg = trim( 'Documenti accettati. ' . ( $s['left'] >= 0.01 && Settings::get( 'checkin.guide_needs_tax', true ) ? 'Le informazioni partono appena paga la tassa.' : Service::advance( $b ) ) );
+				$msg = trim( 'Documenti accettati. ' . ( ! $s['contract'] ? 'Le informazioni partono appena firma il contratto.' : ''  ) . ( ! $s['contract'] ? '' : ( $s['left'] >= 0.01 && Settings::get( 'checkin.guide_needs_tax', true ) ? 'Le informazioni partono appena paga la tassa.' : Service::advance( $b ) ) ) );
+				break;
+			case 'contract-skip':
+				Contract::waive( $id );
+				$msg = trim( 'Si va avanti senza contratto firmato. ' . Service::advance( $b ) );
 				break;
 			case 'remind':
 				if ( $s['review'] ) {

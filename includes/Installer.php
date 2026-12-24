@@ -236,6 +236,7 @@ final class Installer {
   stat_hash varchar(32) NOT NULL DEFAULT '',
   stat_ref varchar(40) NOT NULL DEFAULT '',
   docs text NULL,
+  contract longtext NULL,
   notified_at datetime NULL,
   info_at datetime NULL,
   updated_at datetime NOT NULL,

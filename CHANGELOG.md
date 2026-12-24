@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.0
+
+- Check-in: contratto di soggiorno con firma tramite due codici per email, uno per il contratto e uno per le clausole da approvare a parte. Testo modificabile, copia all'ospite, prova cifrata in archivio. Spento finché non lo accendi.
+
 ## 0.28.4
 
 - Aggiornamenti: seconda strada quando GitHub limita le richieste dell'hosting.

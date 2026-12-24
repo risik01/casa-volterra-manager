@@ -71,6 +71,29 @@
 				.catch(function () { go.textContent = W.doc_send; go.disabled = false; out.textContent = W.e_generic; });
 		});
 	}
+	/* Contratto: prima si chiedono i codici, poi si firma. */
+	var ct = document.getElementById('cvm-contract');
+	if (ct) {
+		var X = JSON.parse(ct.dataset.t), codes = document.getElementById('ct-codes'), more = document.getElementById('ct-again'), cb = ct.querySelector('[type=submit]'), ce = ct.querySelector('.err[role=alert]');
+		var call = function (fresh) {
+			var signing = codes && !codes.hidden && !fresh, val = function (id) { var x = document.getElementById(id); return x ? x.value.trim() : ''; }, label = cb.textContent;
+			var body = { token: ct.dataset.token, lang: ct.dataset.lang, accept: document.getElementById('ct-ok').checked, email: val('ct-mail') };
+			if (signing) { body.a = val('ct-a') || '-'; body.b = val('ct-b') || '-'; }
+			cb.disabled = more.disabled = true; cb.textContent = X.wait; ce.textContent = '';
+			fetch(ct.dataset.base + 'contract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+				.then(function (r) { return r.json(); })
+				.then(function (d) {
+					if (d.code === 'already' || (d.ok && !d.sent)) { location.reload(); return; }
+					cb.disabled = more.disabled = false; cb.textContent = label;
+					if (!d.ok) { ce.textContent = X['e_' + d.code] || X.e_generic; return; }
+					codes.hidden = more.hidden = false; cb.textContent = X.ct_sign;
+					document.getElementById('ct-a').value = document.getElementById('ct-b').value = ''; document.getElementById('ct-a').focus();
+				})
+				.catch(function () { cb.disabled = more.disabled = false; cb.textContent = label; ce.textContent = X.e_generic; });
+		};
+		ct.addEventListener('submit', function (e) { e.preventDefault(); call(false); });
+		more.addEventListener('click', function () { call(true); });
+	}
 	window.addEventListener('pageshow', function (e) { if (e.persisted) { location.reload(); } });
 	var form = document.getElementById('cvm-checkin');
 	if (!form) { return; }

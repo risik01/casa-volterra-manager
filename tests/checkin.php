@@ -261,6 +261,53 @@ $GLOBALS['vs'] = array( 'off' => 1 );
 rest( 'checkin/identity', array( 'token' => $t6 ) );
 check( str_contains( Page::html( $b6, $t6, 'it' ), 'cvm-docs' ), 'Stripe Identity spento: l\'ospite passa alle foto' );
 
+/* Contratto */
+use CVM\Checkin\Contract;
+$_SERVER['REMOTE_ADDR'] = '10.8.' . random_int( 1, 250 ) . '.' . random_int( 1, 250 );
+$set( array( 'doc_mode' => 'off', 'require_id' => false, 'tax_enabled' => false, 'contract_on' => true, 'contract_from' => Util::today() ) );
+$c1 = $mk( 'ct1', 1, 4, array( 'channel' => 'direct', 'booked_at' => Util::now_mysql() ) );
+check( ! Contract::active() && '' === Contract::need( $c1 )['mode'], 'contratto con parti da decidere: non parte' );
+$fix = static fn( string $x ): string => str_replace( array( '[', ']' ), '', $x );
+$set( array( 'contract_it' => $fix( CVM\Checkin\ContractText::IT ), 'contract_en' => $fix( CVM\Checkin\ContractText::EN ) ) );
+check( Contract::active() && Contract::need( $c1 )['must'] && ! Contract::need( $mk( 'ct2', 5, 7, array( 'channel' => 'direct', 'booked_at' => '2020-01-01 10:00:00' ) ) )['must'], 'obbligatorio solo per chi prenota dopo' );
+check( array( 5, 6, 9, 10, 11, 12 ) === array_keys( Contract::special( Contract::text( 'it' ) ) ) && array( 5, 6, 9, 10, 11, 12 ) === array_keys( Contract::special( Contract::text( 'en' ) ) ) && ! preg_match( '/\{\w+\}/', Contract::text( 'it', $c1, 'X' ) . Contract::text( 'en' ) ), 'clausole a parte e testo completo' );
+$ct = Guide::token( $c1 );
+$cc = static fn( array $x ) => rest( 'checkin/contract', $x + array( 'token' => $ct, 'lang' => 'de', 'accept' => true ) );
+check( 409 === $cc( array( 'email' => 'x@example.com' ) )->get_status(), 'contratto: prima i dati' );
+rest( 'checkin/submit', array( 'token' => $ct, 'confirm' => true, 'guests' => array( $main ) ) );
+$h = Page::html( $c1, $ct, 'de' );
+check( ! Guide::unlocked( $c1 ) && str_contains( $h, 'Mietvertrag' ) && str_contains( $h, 'Maria Rossi' ) && str_contains( $h, 'Locatore' ), 'senza firma la guida resta chiusa; tedesco: inglese e originale' );
+check( 'ct_accept' === $cc( array( 'accept' => false, 'email' => 'x@example.com' ) )->get_data()['code'] && 'ct_email' === $cc( array( 'email' => 'boh' ) )->get_data()['code'], 'contratto: casella ed email' );
+$GLOBALS['mails'] = array();
+$cc( array( 'email' => 'x@example.com' ) );
+$ml = $GLOBALS['mails'][0]['message'] ?? '';
+preg_match_all( '/: (\d{6})/', $ml, $m );
+check( 2 === count( $m[1] ) && str_contains( $ml, '1341' ) && ! str_contains( (string) Store::get( (int) $c1['id'] )['contract'], $m[1][0] ), 'due codici per email, cifrati a riposo' );
+check( 'ct_code' === $cc( array( 'a' => $m[1][1], 'b' => $m[1][0] ) )->get_data()['code'] && 'ct_code' === $cc( array( 'a' => $m[1][0], 'b' => '-' ) )->get_data()['code'], 'codici scambiati o uno solo: niente firma' );
+$GLOBALS['mails'] = array();
+$r  = $cc( array( 'a' => $m[1][0], 'b' => $m[1][1] ) );
+$sg = Contract::signed( Store::get( (int) $c1['id'] ) );
+check( 200 === $r->get_status() && $sg && 'Maria Rossi' === $sg['name'] && $sg['hash'] === hash( 'sha256', $sg['it'] . "\n" . $sg['text'] ) && Guide::unlocked( $c1 ), 'firma valida: si va avanti' );
+check( (bool) array_filter( $GLOBALS['mails'], static fn( $x ) => str_contains( $x['message'], $sg['hash'] ) ) && str_contains( Page::html( $c1, $ct, 'de' ), 'Vertrag unterschrieben' ) && str_contains( Contract::printable( $sg ), 'x@example.com' ), 'copia firmata all\'ospite e stampa' );
+check( 409 === $cc( array( 'a' => $m[1][0], 'b' => $m[1][1] ) )->get_status(), 'non si firma due volte' );
+$do( $c1, 'reopen' );
+rest( 'checkin/submit', array( 'token' => $ct, 'confirm' => true, 'guests' => array( array( 'first' => 'Anna' ) + $main ) ) );
+check( ! Contract::signed( Store::get( (int) $c1['id'] ) ) && ! Guide::unlocked( $c1 ) && $sg['at'] === Contract::data( Store::get( (int) $c1['id'] ) )['done']['at'], 'cambia l\'ospite principale: serve una nuova firma, la vecchia resta' );
+$cc( array( 'email' => 'x@example.com' ) );
+for ( $i = 0; $i < 5; $i++ ) {
+	$cc( array( 'a' => '1', 'b' => '2' ) );
+}
+check( 'ct_code_old' === $cc( array( 'a' => '1', 'b' => '2' ) )->get_data()['code'], 'cinque errori: codici bruciati' );
+$do( $c1, 'contract-skip' );
+check( Guide::unlocked( $c1 ) && 1 === count( array_filter( array( Contract::data( Store::get( (int) $c1['id'] ) )['done'] ?? null ) ) ), 'si può andare avanti senza, per scelta di chi gestisce' );
+$c3 = $mk( 'ct3', 8, 9, array( 'channel' => 'airbnb', 'booked_at' => Util::now_mysql() ) );
+$_SERVER['REMOTE_ADDR'] = '10.9.' . random_int( 1, 250 ) . '.' . random_int( 1, 250 );
+rest( 'checkin/submit', array( 'token' => Guide::token( $c3 ), 'confirm' => true, 'guests' => array( $main ) ) );
+check( Guide::unlocked( $c3 ) && str_contains( Page::html( $c3, Guide::token( $c3 ), 'it' ), 'non è una firma' ), 'Airbnb: solo presa visione, non blocca' );
+rest( 'checkin/contract', array( 'token' => Guide::token( $c3 ), 'accept' => true ) );
+check( 'read' === ( Contract::signed( Store::get( (int) $c3['id'] ) )['kind'] ?? '' ), 'presa visione salvata' );
+$set( array( 'contract_on' => false, 'tax_enabled' => true ) );
+
 ob_start();
 $_GET = array( 'page' => 'cvm-checkin', 'tab' => 'tassa' );
 CVM\Admin\CheckinPage::render();

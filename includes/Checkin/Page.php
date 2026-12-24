@@ -134,8 +134,13 @@ final class Page {
 		}
 		$attr = 'data-base="' . esc_url( rest_url( 'cvm/v1/checkin/' ) ) . '" data-token="' . esc_attr( $token ) . '" data-lang="' . esc_attr( $lang ) . '"';
 		$h   .= self::document( $s, $t, $step, $attr, $lang );
+		$n    = 4;
+		if ( '' !== Contract::need( $b )['mode'] ) {
+			$done = Contract::signed( $s['row'] );
+			$h   .= $step( $n++, 'step_ct', $done && ( 'sign' === $done['kind'] || 'sign' !== Contract::need( $b )['mode'] ), Contract::card( $b, $s['row'], $t, $attr, $lang ) );
+		}
 		if ( Settings::get( 'checkin.require_id', true ) ) {
-			$h .= $step( 4, 'step4', $s['identified'], '<p' . ( $s['review'] && ! $s['identified'] ? ' data-reload="30"' : '' ) . '>' . $t( $s['identified'] ? 'review_ok' : ( $s['review'] ? 'review_wait' : 'after' ) ) . '</p>' );
+			$h .= $step( $n, 'step4', $s['identified'], '<p' . ( $s['review'] && ! $s['identified'] ? ' data-reload="30"' : '' ) . '>' . $t( $s['identified'] ? 'review_ok' : ( $s['review'] ? 'review_wait' : 'after' ) ) . '</p>' );
 		}
 		if ( Modules::enabled( 'guide' ) && array_filter( GuideStore::get()['sections'], static fn( $x ) => ! empty( $x['active'] ) ) && Guide::unlocked( $b ) ) {
 			$h .= '<div class="acts"><a class="act main" href="' . esc_url( add_query_arg( 'l', $lang, Guide::url( $b ) ) ) . '">📖 ' . $t( 'guide' ) . '</a></div>';
