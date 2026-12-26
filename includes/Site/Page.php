@@ -180,7 +180,7 @@ final class Page {
 			}
 			$h .= $both ? '<link rel="alternate" hreflang="x-default" href="' . esc_url( ( self::$url )( 'it', $page, $id ) ) . '">' : '';
 		}
-		$h .= '<meta property="og:title" content="' . esc_attr( $title ) . '"><meta property="og:description" content="' . esc_attr( $desc ) . '">' . ( ( $post && get_post_thumbnail_id( $post ) ) || $hero ? '<meta property="og:image" content="' . esc_url( (string) wp_get_attachment_image_url( $post && get_post_thumbnail_id( $post ) ? (int) get_post_thumbnail_id( $post ) : $hero[0], 'large' ) ) . '">' : '' );
+		$h .= '<meta property="og:title" content="' . esc_attr( $title ) . '"><meta property="og:description" content="' . esc_attr( $desc ) . '">' . ( ( $post && self::cover( $post ) ) || $hero ? '<meta property="og:image" content="' . esc_url( (string) wp_get_attachment_image_url( $post && get_post_thumbnail_id( $post ) ? (int) get_post_thumbnail_id( $post ) : $hero[0], 'large' ) ) . '">' : '' );
 		$h .= '<link rel="preload" as="font" type="font/woff2" crossorigin href="' . esc_url( CVM_URL . 'assets/site/oswald.woff2' ) . '">';
 		if ( 'home' === $page ) {
 			$h .= '<link rel="stylesheet" href="' . esc_url( CVM_URL . 'assets/front/booking.css?ver=' . CVM_VERSION ) . '"><style>' . Frontend::inline_css() . '</style>';
@@ -346,8 +346,22 @@ final class Page {
 		return $h . '</div>' . self::arrows() . '</div><p class="s-center"><a class="s-btn s-line" href="' . self::link( 'news' ) . '">' . self::t( 'all_news' ) . '</a></p></section>';
 	}
 
+	/** Copertina di un articolo. Un logo o una miniatura ingranditi stanno male: al loro posto una foto di Volterra. */
+	private static function cover( \WP_Post $p ): int {
+		$id = (int) get_post_thumbnail_id( $p );
+		if ( ! $id ) {
+			return 0;
+		}
+		$m = wp_get_attachment_metadata( $id );
+		if ( ! is_array( $m ) || empty( $m['width'] ) || (int) $m['width'] >= 600 ) {
+			return $id;
+		}
+		$alt = array_merge( Content::photos( 'luoghi' ), Content::photos( 'cultura' ), Content::photos( 'musei' ), array_slice( Content::photos( 'hero' ), 0, 1 ) );
+		return $alt ? $alt[ $p->ID % count( $alt ) ] : $id;
+	}
+
 	private static function teaser( \WP_Post $p ): string {
-		$img = (int) get_post_thumbnail_id( $p );
+		$img = self::cover( $p );
 		$w   = self::words( $p );
 		$txt = self::summary( $p );
 		$cat = get_the_category( $p->ID );
@@ -404,7 +418,7 @@ final class Page {
 	}
 
 	private static function article( \WP_Post $p ): string {
-		$img = (int) get_post_thumbnail_id( $p );
+		$img = self::cover( $p );
 		$w   = self::words( $p );
 		$h   = '<article class="s-article"><header class="s-banner">' . ( $img ? Images::tag( $img, '100vw', '', true ) : '' ) . '<div><p>' . esc_html( self::day( substr( $p->post_date, 0, 10 ) ) ) . '</p><h1 lang="' . $w['lang'] . '">' . esc_html( $w['title'] ) . '</h1></div></header>';
 		$m   = get_post_meta( $p->ID, Articles::META, true );

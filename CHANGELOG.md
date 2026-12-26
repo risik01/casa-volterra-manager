@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.40.2
+- News: al posto dei loghi minuscoli ingranditi, una foto di Volterra. I codici di plugin tolti non compaiono più nelle pagine.
+
 ## 0.40.1
 - Si tolgono anche i plugin con cartelle illeggibili. Via l'avviso del vecchio tema che chiedeva di rimettere Hotel Booking e Jetpack.
 

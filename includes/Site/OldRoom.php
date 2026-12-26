@@ -12,6 +12,13 @@ final class OldRoom {
 	public static function init(): void {
 		add_action( 'init', array( self::class, 'register' ), 30 );
 		add_filter( 'template_include', array( self::class, 'template' ), 99 );
+		add_action( 'init', static function (): void { // I codici di plugin tolti non devono comparire come testo nelle pagine.
+			foreach ( array( 'location-weather', 'wpforecast', 'kaya_qrcode', 'testimonial_view', 'mphb_availability_search', 'mphb_rooms' ) as $c ) {
+				if ( ! shortcode_exists( $c ) ) {
+					add_shortcode( $c, '__return_empty_string' );
+				}
+			}
+		}, 99 );
 	}
 
 	public static function register(): void {
