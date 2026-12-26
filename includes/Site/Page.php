@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 /** Le pagine del sito nuovo, complete e senza tema. Niente caratteri, foto o script da altri siti. */
 final class Page {
 
-	public const PAGES = array( 'home', 'casa', 'servizi', 'dintorni', 'zona', 'eventi', 'news', 'articolo', 'contatti', 'testo', 'ospiti', 'guida' );
+	public const PAGES = array( 'home', 'casa', 'servizi', 'dintorni', 'zona', 'eventi', 'news', 'articolo', 'contatti', 'testo', 'ospiti', 'guida', 'niente' );
 	private const MENU = array( 'home', 'casa', 'servizi', 'dintorni', 'eventi', 'news', 'contatti' );
 
 	private const UI = array(
@@ -36,6 +36,9 @@ final class Page {
 		'ospiti'   => array( 'Benvenuti', 'Welcome' ),
 		'guida'    => array( 'La vostra guida è personale', 'Your guide is personal' ),
 		'g_text'   => array( 'Ogni ospite ha la sua: con il codice per entrare, il Wi-Fi e le istruzioni della casa. Il link è nei messaggi della prenotazione. Se non lo trovate, scriveteci e ve lo rimandiamo.', 'Every guest has their own, with the entry code, the Wi-Fi and the house instructions. The link is in your booking messages. If you cannot find it, write to us and we will send it again.' ),
+		'niente'   => array( 'Questa pagina non c\'è', 'This page is not here' ),
+		'n_text'   => array( 'Forse è stata spostata o l\'indirizzo ha un errore. Da qui si riparte.', 'It may have moved, or the address has a typo. You can start again from here.' ),
+		'n_home'   => array( 'Pagina iniziale', 'Home page' ),
 		'q_guide'  => array( 'La vostra guida', 'Your guide' ),
 		'q_park'   => array( 'Dove parcheggiare', 'Where to park' ),
 		'q_map'    => array( 'Mappa di Volterra', 'Map of Volterra' ),
@@ -169,6 +172,11 @@ final class Page {
 			case 'guida':
 				$body = self::personal();
 				break;
+			case 'niente':
+				$pic  = Content::photos( 'hero' );
+				$body = '<header class="s-banner s-inhouse">' . ( $pic ? Images::tag( $pic[0], '100vw', '', true ) : '' ) . '<div><h1>' . self::t( 'niente' ) . '</h1><p>' . self::t( 'n_text' ) . '</p></div></header>';
+				$body .= self::quick( array( array( 'key', 'n_home', ( self::$url )( self::$l, 'home', 0 ) ), array( 'tower', 'dintorni', ( self::$url )( self::$l, 'dintorni', 0 ) ), array( 'pin', 'contatti', ( self::$url )( self::$l, 'contatti', 0 ) ) ) ) . self::latest( 8 );
+				break;
 			case 'contatti':
 				$body = self::banner( self::t( 'contatti' ), 'hero' ) . self::contact() . self::faq();
 				break;
@@ -190,7 +198,7 @@ final class Page {
 		}
 		$hero = Content::photos( 'hero' );
 		$h    = '<!doctype html><html lang="' . esc_attr( self::$l ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . esc_html( $title ) . '</title><meta name="description" content="' . esc_attr( $desc ) . '">';
-		if ( $preview || isset( Routes::HIDDEN[ $page ] ) ) {
+		if ( $preview || 'niente' === $page || isset( Routes::HIDDEN[ $page ] ) ) {
 			$h .= '<meta name="robots" content="noindex,nofollow">';
 		} else {
 			// Senza traduzione, la versione inglese rimanda a quella italiana.

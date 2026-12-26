@@ -161,6 +161,12 @@ check( str_contains( wp_remote_retrieve_body( $net( '/' ) ), 'content="AbCdEfGhI
 check( $d['key'] === trim( wp_remote_retrieve_body( $net( '/' . $d['key'] . '.txt' ) ) ), 'chiave per i motori di ricerca' );
 $r = $net( '/sitemap_index.xml' );
 check( 301 === (int) wp_remote_retrieve_response_code( $r ) && str_ends_with( (string) wp_remote_retrieve_header( $r, 'location' ), '/sitemap-casa.xml' ), 'vecchia mappa: porta alla nuova' );
+$one = get_posts( array( 'numberposts' => 1, 'post_status' => 'publish', 'has_password' => false ) )[0];
+$r   = $net( '/2018/07/19/' . $one->post_name );
+check( 301 === (int) wp_remote_retrieve_response_code( $r ) && home_url( '/' . $one->post_name . '/' ) === wp_remote_retrieve_header( $r, 'location' ), 'indirizzo con la data: porta all\'articolo', wp_remote_retrieve_header( $r, 'location' ) );
+$r = $net( '/2018/07/19/mai-esistito/' );
+check( 404 === (int) wp_remote_retrieve_response_code( $r ) && str_contains( wp_remote_retrieve_body( $r ), 'Questa pagina non c' ) && str_contains( wp_remote_retrieve_body( $r ), 'noindex' ), 'pagina che non esiste: grafica del sito' );
+check( str_contains( wp_remote_retrieve_body( $net( '/en/never-there/' ) ), 'This page is not here' ), 'pagina che non esiste in inglese' );
 delete_option( 'cvm_site_on' );
 delete_option( 'cvm_search' );
 delete_user_meta( 1, $wpdb->prefix . 'googlesitekit_site_verification_meta' );

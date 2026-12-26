@@ -140,6 +140,10 @@ final class Search {
 			return;
 		}
 		$home = untrailingslashit( (string) get_option( 'home' ) );
+		$m    = Routes::on() && str_starts_with( $to, '/' ) ? Routes::match( (string) wp_parse_url( $home, PHP_URL_PATH ) . $to ) : null;
+		if ( isset( $m['to'] ) ) {
+			$to = $m['to']; // Un salto solo.
+		}
 		if ( str_starts_with( $to, '/' ) ) {
 			wp_safe_redirect( $home . $to, 301 );
 			exit;

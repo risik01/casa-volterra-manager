@@ -53,6 +53,7 @@ final class Routes {
 
 	public static function init(): void {
 		add_action( 'template_redirect', array( self::class, 'serve' ), 5 );
+		add_action( 'template_redirect', array( self::class, 'missing' ), 999 );
 		add_action( 'admin_post_cvm_site_try', array( self::class, 'toggle_try' ) );
 		// Le pagine di servizio non vanno su Google neanche col sito di prima.
 		add_filter( 'rank_math/sitemap/entry', array( self::class, 'old_sitemap' ), 10, 3 );
@@ -149,6 +150,13 @@ final class Routes {
 		if ( str_starts_with( $s, 'category/' ) || str_starts_with( $s, 'tag/' ) || str_starts_with( $s, 'author/' ) ) {
 			return str_contains( $s, '/feed' ) ? null : array( 'to' => self::url( $l, 'news' ) );
 		}
+		if ( preg_match( '#^\d{4}(?:/\d\d){0,2}(?:/page/\d+)?$#', $s ) ) {
+			return array( 'to' => self::url( $l, 'news' ) );
+		}
+		if ( preg_match( '#^\d{4}/\d\d/\d\d/([^/]+)$#', $s, $m ) ) { // Un tempo gli indirizzi degli articoli avevano la data.
+			$p = get_page_by_path( $m[1], OBJECT, 'post' );
+			return $p && 'publish' === $p->post_status && ! post_password_required( $p ) ? array( 'to' => self::url( $l, 'articolo', $p->ID ) ) : null;
+		}
 		if ( '' === $s || str_contains( $s, '/' ) ) {
 			return null;
 		}
@@ -214,6 +222,20 @@ final class Routes {
 			header( 'X-Robots-Tag: noindex, nofollow' );
 		}
 		echo Page::html( $m['lang'], array( self::class, 'url' ), $try, $m['page'], $m['id'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		exit;
+	}
+
+	/** Pagina che non esiste: per ultima, quando nessun altro ha risposto. */
+	public static function missing(): void {
+		if ( ! is_404() || ! self::on() || self::foreign() ) {
+			return;
+		}
+		add_filter( 'trp_stop_translating_page', '__return_true', 99 );
+		status_header( 404 );
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=utf-8' );
+		$en = (bool) preg_match( '#/en(/|$)#', (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		echo Page::html( $en ? 'en' : 'it', array( self::class, 'url' ), false, 'niente' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		exit;
 	}
 

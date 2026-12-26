@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.42.1
+- I vecchi indirizzi degli articoli con la data portano all'articolo.
+- Pagina non trovata con la grafica del sito, in italiano e inglese.
+
 ## 0.42.0
 - Copia di sicurezza: database ogni notte, foto quando cambiano, un solo file da scaricare. Avviso se non riesce. Le foto dei documenti restano fuori.
 - Vecchi indirizzi, verifica di Search Console, mappa del sito e avviso ai motori di ricerca dentro il plugin: Redirection, Rank Math e Site Kit non servono più.
