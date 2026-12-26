@@ -37,7 +37,7 @@ final class Service {
 			$due = $g ? Tax::compute( $b, $g )['amount'] : $due; // Le date possono essere cambiate dopo l'invio.
 		}
 		$docs = Documents::ok( $row );
-		$left = max( 0.0, round( $due - (float) $row['tax_paid'], 2 ) );
+		$left = max( 0.0, round( $due - (float) $row['tax_paid'] - (float) $row['tax_waived'], 2 ) );
 		// L'ospite ha fatto la sua parte: tocca a chi gestisce guardare i documenti.
 		$signed = Contract::ok( $b, $row );
 		$review = $submitted && $docs && $signed && ( $left < 0.01 || ! Settings::get( 'checkin.guide_needs_tax', true ) );
@@ -272,6 +272,7 @@ final class Service {
 		$pi = $session['payment_intent'] ?? '';
 		$ok = Store::settle( (int) $row['booking_id'], $id, Stripe::from_cents( (int) ( $session['amount_total'] ?? 0 ) ), is_array( $pi ) ? (string) ( $pi['id'] ?? '' ) : (string) $pi );
 		if ( $ok ) {
+			Refund::paid( (int) $row['booking_id'], is_array( $pi ) ? (string) ( $pi['id'] ?? '' ) : (string) $pi, (string) $row['stripe_mode'], Stripe::from_cents( (int) ( $session['amount_total'] ?? 0 ) ) );
 			Log::info( 'checkin', 'Tassa di soggiorno pagata', array( 'booking_id' => (int) $row['booking_id'] ) );
 			$b = Bookings::find( (int) $row['booking_id'] );
 			if ( $b ) {

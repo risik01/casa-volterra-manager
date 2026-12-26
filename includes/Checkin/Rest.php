@@ -244,6 +244,13 @@ final class Rest {
 				Store::put( $id, array( 'tax_paid' => $s['paid'] + $s['left'], 'tax_method' => 'manuale', 'stripe_session' => '', 'paid_at' => Util::now_mysql() ) );
 				$msg = trim( 'Tassa segnata come pagata. ' . Service::advance( $b ) );
 				break;
+			case 'refund':
+				try {
+					$msg = Refund::run( $b, $req->get_params() );
+				} catch ( \Throwable $e ) {
+					return new \WP_Error( 'cvm_error', $e->getMessage(), array( 'status' => 409 ) );
+				}
+				return new \WP_REST_Response( array( 'ok' => true, 'message' => $msg ) );
 			case 'erase':
 				$why = Service::erase_blocker( $b, $s['row'] );
 				if ( '' !== $why ) {

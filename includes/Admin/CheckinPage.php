@@ -303,12 +303,13 @@ final class CheckinPage {
 			echo '<p>✓ Informazioni inviate all\'ospite il ' . esc_html( Admin::format_dt( (string) $s['row']['info_at'] ) ) . '</p>';
 		}
 		if ( $s['paid'] - $s['due'] >= 0.01 ) {
-			echo '<div class="notice notice-warning inline"><p>Ha pagato ' . esc_html( Util::money( $s['paid'] - $s['due'] ) ) . ' in più del dovuto: valuta un rimborso.</p></div>';
+			echo '<div class="notice notice-warning inline"><p>Ha pagato ' . esc_html( Util::money( $s['paid'] - $s['due'] ) ) . ' in più del dovuto: puoi rimborsarli <a href="#rimborso">qui sotto</a>.</p></div>';
 		}
 		if ( 'test' === $s['row']['stripe_mode'] && 'stripe' === $s['row']['tax_method'] ) {
 			echo '<div class="notice notice-warning inline"><p>Pagamento fatto con Stripe in modalità test: non è denaro vero.</p></div>';
 		}
 		echo '</section>';
+		\CVM\Checkin\Refund::card( $b, $s );
 		if ( ! $s['submitted'] ) {
 			return;
 		}
@@ -408,7 +409,7 @@ final class CheckinPage {
 				$a     = $g ? (float) $t['amount'] : (float) $r['tax_due'];
 				$due  += $a;
 				$paid += (float) $r['tax_paid'];
-				echo '<tr><td>' . esc_html( Util::format_date_it( (string) $b['arrival'], false ) ) . '</td><td>' . (int) ( $t['guests'] ?? 0 ) . '</td><td>' . (int) ( $t['paying'] ?? 0 ) . ' × ' . (int) ( $t['nights'] ?? 0 ) . '</td><td>' . esc_html( $e ? implode( ', ', $e ) : '—' ) . '</td><td>' . esc_html( ! empty( $t['portal'] ) ? 'Incassa il portale' : Util::money( $a ) ) . '</td><td>' . esc_html( Util::money( (float) $r['tax_paid'] ) ) . '</td></tr>';
+				echo '<tr><td>' . esc_html( Util::format_date_it( (string) $b['arrival'], false ) ) . '</td><td>' . (int) ( $t['guests'] ?? 0 ) . '</td><td>' . (int) ( $t['paying'] ?? 0 ) . ' × ' . (int) ( $t['nights'] ?? 0 ) . '</td><td>' . esc_html( $e ? implode( ', ', $e ) : '—' ) . '</td><td>' . esc_html( ! empty( $t['portal'] ) ? 'Incassa il portale' : Util::money( $a ) ) . '</td><td>' . esc_html( Util::money( (float) $r['tax_paid'] ) ) . ( (float) $r['tax_refunded'] > 0 ? '<br><small>rimborsati ' . esc_html( Util::money( (float) $r['tax_refunded'] ) ) . '</small>' : '' ) . '</td></tr>';
 			}
 			echo '</tbody><tfoot><tr><th colspan="4">Totale</th><th>' . esc_html( Util::money( $due ) ) . '</th><th>' . esc_html( Util::money( $paid ) ) . '</th></tr></tfoot></table></div>';
 		}

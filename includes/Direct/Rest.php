@@ -342,6 +342,9 @@ final class Rest {
 					}
 					break;
 				case 'charge.refunded':
+					if ( isset( $obj['amount_refunded'] ) ) {
+						\CVM\Checkin\Refund::from_stripe( (string) ( $obj['payment_intent'] ?? '' ), Stripe::from_cents( (int) $obj['amount_refunded'] ) );
+					}
 					$pay = Payments::find_by_intent( (string) ( $obj['payment_intent'] ?? '' ) );
 					if ( $pay && isset( $obj['amount_refunded'] ) ) {
 						$refunded = Stripe::from_cents( (int) $obj['amount_refunded'] );

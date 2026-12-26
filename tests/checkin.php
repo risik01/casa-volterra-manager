@@ -149,6 +149,60 @@ check( ! Messages::find_by_dedupe( "auto:documents:{$b['id']}" ), 'nessun promem
 $mail = array_values( array_filter( $GLOBALS['mails'], static fn( $m ) => 'a@example.com' === ( is_array( $m['to'] ) ? $m['to'][0] : $m['to'] ) ) );
 check( 1 === count( $mail ) && str_contains( $mail[0]['message'], 'cvm_guide' ), 'senza accettazione: finito il check-in, le informazioni partono da sole, una volta', count( $mail ) );
 
+/* Rimborso della tassa */
+$GLOBALS['re_list'] = array();
+$GLOBALS['rfail'] = false;
+add_filter( 'cvm_stripe_transport', static fn( $old ) => static function ( $m, $url, $h, $body ) use ( $old ) {
+	if ( ! str_contains( $url, '/refunds' ) ) {
+		return $old( $m, $url, $h, $body );
+	}
+	if ( 'GET' === $m ) {
+		parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $q );
+		return array( 'status' => 200, 'body' => wp_json_encode( array( 'data' => array_values( array_filter( $GLOBALS['re_list'], static fn( $r ) => $r['payment_intent'] === $q['payment_intent'] ) ) ) ) );
+	}
+	if ( $GLOBALS['rfail'] ) {
+		return array( 'status' => 402, 'body' => wp_json_encode( array( 'error' => array( 'message' => 'Saldo insufficiente' ) ) ) );
+	}
+	parse_str( (string) $body, $q );
+	$GLOBALS['re_list'][] = array( 'payment_intent' => $q['payment_intent'], 'amount' => (int) $q['amount'], 'status' => 'succeeded' );
+	return array( 'status' => 200, 'body' => '{"id":"re_1"}' );
+}, 20 );
+$rf = static fn( array $bk, array $x ) => rest( 'admin/checkin', array( 'booking' => (int) $bk['id'], 'do' => 'refund' ) + $x );
+check( 401 === $rf( $b, array( 'what' => 'all' ) )->get_status() && ! $GLOBALS['re_list'], 'rimborso riservato a chi gestisce' );
+wp_set_current_user( $adm );
+$pp = \CVM\Checkin\Refund::people( $b, Store::get( (int) $b['id'] ) );
+check( $pp && ! str_contains( wp_json_encode( $pp ), 'Rossi' ), 'archivio chiuso: niente nomi nel rimborso', $pp );
+check( 409 === $rf( $b, array( 'what' => 'amount', 'amount' => '20,01' ) )->get_status() && 409 === $rf( $b, array( 'what' => 'amount', 'amount' => '-3' ) )->get_status() && 409 === $rf( $b, array( 'what' => 'guests', 'guests' => array( 'x' ) ) )->get_status() && ! $GLOBALS['re_list'], 'importi sbagliati rifiutati' );
+$GLOBALS['rfail'] = true;
+check( 409 === $rf( $b, array( 'what' => 'amount', 'amount' => '4' ) )->get_status() && 20.0 === Service::state( $b )['paid'], 'Stripe rifiuta: nulla registrato' );
+$GLOBALS['rfail'] = false;
+$rf( $b, array( 'what' => 'amount', 'amount' => '4,50' ) );
+$s = Service::state( $b );
+check( 450 === $GLOBALS['re_list'][0]['amount'] && 'pi_1' === $GLOBALS['re_list'][0]['payment_intent'] && 15.5 === $s['paid'] && 0.0 === $s['left'] && $s['complete'], 'importo a mano: rimborsato e non richiesto di nuovo', $s );
+$hook = static function ( int $c ): void {
+	$pl  = wp_json_encode( array( 'type' => 'charge.refunded', 'data' => array( 'object' => array( 'payment_intent' => 'pi_1', 'amount_refunded' => $c ) ) ) );
+	$now = time();
+	rest( 'stripe/webhook', array(), array( 'Stripe-Signature' => "t={$now},v1=" . hash_hmac( 'sha256', "{$now}.{$pl}", 'whsec_t' ) ), $pl );
+};
+$hook( 450 );
+check( 15.5 === Service::state( $b )['paid'], 'avviso di Stripe dello stesso rimborso: contato una volta' );
+$k = $pp[0];
+$rf( $b, array( 'what' => 'guests', 'guests' => array( $k['key'] ), 'expect' => $k['share'] ) );
+check( round( 15.5 - $k['share'], 2 ) === Service::state( $b )['paid'] && \CVM\Checkin\Refund::people( $b, Store::get( (int) $b['id'] ) )[0]['done'], 'rimborso per persona', array( $k, Service::state( $b )['paid'] ) );
+check( 409 === $rf( $b, array( 'what' => 'guests', 'guests' => array( $k['key'] ) ) )->get_status(), 'la stessa persona non si rimborsa due volte' );
+$GLOBALS['re_list'][] = array( 'payment_intent' => 'pi_1', 'amount' => 100, 'status' => 'succeeded' );
+$n = count( $GLOBALS['re_list'] );
+$left = Service::state( $b )['paid'];
+check( 409 === $rf( $b, array( 'what' => 'all' ) )->get_status() && $n === count( $GLOBALS['re_list'] ) && round( $left - 1, 2 ) === Service::state( $b )['paid'], 'già rimborsato su Stripe: si allinea e si ferma' );
+$rf( $b, array( 'what' => 'all' ) );
+$s = Service::state( $b );
+check( 0.0 === $s['paid'] && 0.0 === $s['left'] && 2000 === array_sum( array_column( $GLOBALS['re_list'], 'amount' ) ) && 20.0 === (float) $s['row']['tax_refunded'], 'rimborso totale: esattamente quanto pagato', $s );
+check( 409 === $rf( $b, array( 'what' => 'all' ) )->get_status(), 'finito: niente altro da rimborsare' );
+ob_start();
+\CVM\Checkin\Refund::card( $b, $s );
+check( str_contains( (string) ob_get_clean(), 'rimborsati sulla carta' ), 'scheda con i rimborsi fatti' );
+wp_set_current_user( 0 );
+
 /* Azioni */
 $do = static fn( array $bk, string $a ) => rest( 'admin/checkin', array( 'booking' => (int) $bk['id'], 'do' => $a ) );
 check( 401 === $do( $b, 'identify' )->get_status(), 'azioni riservate a chi gestisce' );
@@ -164,6 +218,10 @@ rest( 'checkin/pay', array( 'token' => $tk2 ) );
 $do( $b2, 'cash' );
 $s = Service::state( $b2 );
 check( 8.0 === $s['paid'] && 'expired' === $GLOBALS['st']['cs_test_2']['status'], 'incasso a mano: la pagina Stripe aperta viene chiusa', $s );
+$rf( $b2, array( 'what' => 'amount', 'amount' => '3' ) );
+$s = Service::state( $b2 );
+check( 5.0 === $s['paid'] && 0.0 === $s['left'] && 'manuale' === \CVM\Checkin\Refund::log( $s['row'] )['refunds'][0]['how'], 'incasso a mano: la restituzione si segna soltanto', $s );
+Store::put( (int) $b2['id'], array( 'tax_paid' => 8, 'tax_waived' => 0 ) );
 Bookings::upsert( array( 'uid' => 't:b', 'source' => 'manual', 'channel' => 'booking', 'status' => 'confirmed', 'first_name' => 'Eva', 'arrival' => $b2['arrival'], 'departure' => Util::add_days( $b2['departure'], 1 ) ) );
 $b2 = Bookings::find( (int) $b2['id'] );
 check( 4.0 === Service::state( $b2 )['left'], 'soggiorno allungato: manca la differenza' );

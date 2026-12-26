@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.37.0
+- Rimborso della tassa di soggiorno dalla scheda dell'ospite: tutta, per persona o un importo a scelta. I rimborsi fatti su Stripe si registrano da soli.
+
 ## 0.36.2
 - Come arrivare, informazioni del giorno prima, benvenuto e ringraziamento restano nell'elenco, spenti: si riaccendono quando servono.
 
