@@ -53,6 +53,7 @@ check( $ask( 3, 2 )['total'] < 180, 'portale a prezzo fisso' );
 Settings::update( array( 'guard' => array( 'vrbo_on' => false ) ) );
 
 /* Importazione */
+Store::put( array( 'email' => 'clara@example.com', 'name' => 'Vidal', 'source' => 'mailpoet' ) );
 $csv = "\xEF\xBB\xBFCodice;Arrivo;Partenza;Ospite;Email ospite;Email;Sorgente;Cancellata;Lingua;Numero documento\n";
 $csv .= "A1;13-09-2024;20-09-2024;Clara Vidal;L.1@GUEST.BOOKING.COM;Clara@Example.com;BOOKING;No;es;ZZ999\n";
 $csv .= "A2;01-02-2025;03-02-2025;Clara Vidal;x@guest.booking.com;clara@example.com;BOOKING;No;es;ZZ999\n";
@@ -62,9 +63,9 @@ $csv .= 'A5;' . gmdate( 'd-m-Y', time() + 90 * DAY_IN_SECONDS ) . ";;Futura Ospi
 $tmp = tempnam( sys_get_temp_dir(), 'x' );
 file_put_contents( $tmp, $csv );
 $r = Importer::run( Importer::read( $tmp, 'x.csv' ) );
-check( 5 === $r['rows'] && 2 === $r['new'] && 1 === $r['skipped'] && 1 === $r['future'], 'importa CSV di MyVikey', $r );
+check( 5 === $r['rows'] && 1 === $r['new'] && 1 === $r['skipped'] && 1 === $r['future'], 'importa CSV di MyVikey', $r );
 $g = Store::by_email( 'clara@example.com' );
-check( $g && 2 === (int) $g['stays'] && 'es' === $g['lang'] && '' === $g['consent'] && ! str_contains( (string) wp_json_encode( $wpdb->get_results( 'SELECT * FROM ' . Store::table() ) ), 'ZZ999' ), 'un ospite, due soggiorni, email vera, niente documento' );
+check( $g && 'Clara Vidal' === $g['name'] && 2 === (int) $g['stays'] && 'es' === $g['lang'] && '' === $g['consent'] && ! str_contains( (string) wp_json_encode( $wpdb->get_results( 'SELECT * FROM ' . Store::table() ) ), 'ZZ999' ), 'un ospite, due soggiorni, email vera, niente documento' );
 $r = Importer::run( Importer::read( $tmp, 'x.csv' ) );
 check( 0 === $r['new'] && 0 === $r['updated'], 'ripetere non crea doppioni', $r );
 $x = new ZipArchive();

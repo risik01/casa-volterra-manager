@@ -229,6 +229,10 @@ final class Store {
 				$set[ $k ] = $v;
 			}
 		}
+		// "Rossi" diventa "Mario Rossi" quando arriva il nome intero.
+		if ( '' !== (string) $g['name'] && str_word_count( self::plain( $name ) ) > str_word_count( self::plain( (string) $g['name'] ) ) && self::same_person( (string) $g['name'], $name ) ) {
+			$set['name'] = $name;
+		}
 		if ( $set ) {
 			$wpdb->update( self::table(), $set, array( 'id' => $g['id'] ) );
 			$did = 'new' === $did ? $did : 'updated';

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.35.2
+- Importazione: il cognome da solo si completa con il nome intero.
+
 ## 0.35.1
 - Recensioni: pagine successive, abbinamento per nome e periodo quando manca la prenotazione, messaggio privato di Airbnb indicato come tale.
 - Ospiti: unite le schede doppie con nome e cognome identici.
