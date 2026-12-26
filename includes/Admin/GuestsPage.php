@@ -74,7 +74,7 @@ final class GuestsPage {
 		}
 		echo '<div class="cvm-card cvm-table-scroll"><table class="widefat striped cvm-table"><thead><tr><th>Voto</th><th>Ospite</th><th>Recensione</th><th>Data</th></tr></thead><tbody>';
 		foreach ( $rows as $r ) {
-			echo '<tr><td><strong>' . esc_html( null === $r['score'] ? '—' : str_replace( '.', ',', (string) (float) $r['score'] ) ) . '</strong></td><td>' . esc_html( $r['guest'] ?: ( $r['name'] ?: '—' ) ) . '<br><small>' . esc_html( Channels::label( (string) $r['channel'] ) . ( $r['arrival'] ? '' : ' · non collegata' ) ) . '</small></td><td>' . ( $r['title'] ? '<strong>' . esc_html( $r['title'] ) . '</strong><br>' : '' ) . nl2br( esc_html( (string) $r['good'] ) ) . ( $r['bad'] ? '<br><em>Da migliorare:</em> ' . nl2br( esc_html( (string) $r['bad'] ) ) : '' ) . '</td><td>' . esc_html( Admin::format_dt( (string) $r['reviewed_at'] ) ) . '</td></tr>';
+			echo '<tr><td><strong>' . esc_html( null === $r['score'] ? '—' : str_replace( '.', ',', (string) (float) $r['score'] ) ) . '</strong></td><td>' . esc_html( $r['guest'] ?: ( $r['name'] ?: '—' ) ) . '<br><small>' . esc_html( Channels::label( (string) $r['channel'] ) . ( $r['arrival'] ? '' : ' · non collegata' ) ) . '</small></td><td>' . ( $r['title'] ? '<strong>' . esc_html( $r['title'] ) . '</strong><br>' : '' ) . nl2br( esc_html( (string) $r['good'] ) ) . ( $r['bad'] ? '<br><em>' . ( 'airbnb' === $r['channel'] ? 'Messaggio privato:' : 'Da migliorare:' ) . '</em> ' . nl2br( esc_html( (string) $r['bad'] ) ) : '' ) . '</td><td>' . esc_html( Admin::format_dt( (string) $r['reviewed_at'] ) ) . '</td></tr>';
 		}
 		echo '</tbody></table></div>';
 	}

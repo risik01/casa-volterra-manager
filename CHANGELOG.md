@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.1
+- Recensioni: pagine successive, abbinamento per nome e periodo quando manca la prenotazione, messaggio privato di Airbnb indicato come tale.
+- Ospiti: unite le schede doppie con nome e cognome identici.
+
 ## 0.35.0
 - Check-in: l'ospite scrive la sua email e può spuntare le promozioni riservate, con dati mai ceduti a terzi. Il sì vale subito e resta la prova del testo letto.
 - L'email vera non viene più coperta da quella finta del portale.

@@ -68,6 +68,7 @@ final class Module {
 					return $ok( sprintf( '%d ospiti nuovi, %d completati.', $r['new'], $r['updated'] ) );
 				case 'mailpoet':
 					$r = Store::from_mailpoet();
+					Reviews::relink();
 					return $ok( sprintf( '%d iscritti letti, %d nuovi in rubrica. Già in lista: %d. Hanno confermato dal sito: %d. Si erano cancellati: %d. Indirizzi che non funzionano: %d.', $r['read'], $r['new'], $r['list'], $r['yes'], $r['no'], $r['bad'] ) );
 				case 'reviews':
 					$r = Reviews::pull();

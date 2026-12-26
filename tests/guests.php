@@ -87,6 +87,15 @@ Reviews::store( 'airbnb', array( 'id' => 'b', 'reservation_confirmation_code' =>
 $sc = $wpdb->get_col( 'SELECT CONCAT(name, score) FROM ' . Store::table() . ' WHERE score IS NOT NULL ORDER BY score DESC' );
 check( 2 === count( $sc ) && str_contains( $sc[0], '10' ) && str_contains( $sc[1], '6' ), 'voti collegati agli ospiti, Airbnb su 10', $sc );
 
+Store::put( array( 'email' => 'nina@example.com', 'name' => 'PROVA Nina', 'source' => 'mailpoet' ) );
+Reviews::store( 'booking', array( 'review_id' => 'c', 'reviewer' => array( 'name' => 'Eva' ), 'scoring' => array( 'review_score' => 9 ), 'created_timestamp' => '2023-04-01 10:00:00' ) );
+Reviews::store( 'booking', array( 'review_id' => 'd', 'reviewer' => array( 'name' => 'Eva' ), 'scoring' => array( 'review_score' => 2 ), 'created_timestamp' => '2024-04-01 10:00:00' ) );
+Reviews::relink();
+$ni = Store::by_email( 'nina@example.com' );
+check( 1 === (int) $ni['stays'] && 6.0 === (float) $ni['score'] && 4 === Store::counts()['tot'], 'scheda con email e scheda con soggiorno unite', $ni );
+check( 9.0 === (float) Store::by_email( 'eva@example.com' )['score'] && null === $wpdb->get_var( 'SELECT arrival FROM ' . Store::table( 'reviews' ) . " WHERE ext_id = 'd'" ), 'recensione senza numero: abbinata per nome e periodo, mai a caso' );
+$wpdb->query( 'DELETE FROM ' . Store::table( 'reviews' ) . " WHERE ext_id IN ('c','d')" );
+
 /* Consenso */
 $GLOBALS['mails'] = array();
 check( Page::ask( 'eva@example.com', 'Eva', 'de', 'prova' ) && 1 === count( $GLOBALS['mails'] ) && str_contains( $GLOBALS['mails'][0]['message'], 'cvm_offers=si.' ) && '' === Store::by_email( 'eva@example.com' )['consent'], 'iscrizione: prima la conferma per email' );

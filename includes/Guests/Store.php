@@ -138,6 +138,42 @@ final class Store {
 		return trim( (string) preg_replace( '/[^a-z]+/', ' ', strtolower( remove_accents( $n ) ) ) );
 	}
 
+	/** Chi scrive la recensione spesso mette solo il nome: basta che ogni sua parola sia nel nome dell'ospite. */
+	public static function same_person( string $short, string $full ): bool {
+		$a = array_filter( explode( ' ', self::plain( $short ) ), static fn( $w ) => strlen( $w ) > 2 );
+		return $a && ! array_diff( $a, explode( ' ', self::plain( $full ) ) );
+	}
+
+	/** Unisce chi ha l'email (mailing list) e chi ha i soggiorni (portali), se nome e cognome sono identici e non ci sono omonimi. */
+	public static function merge_names(): int {
+		global $wpdb;
+		$by = array();
+		foreach ( (array) $wpdb->get_results( 'SELECT id, name, email, stays, consent FROM ' . self::table(), ARRAY_A ) as $g ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			$w = array_filter( explode( ' ', self::plain( (string) $g['name'] ) ) );
+			sort( $w );
+			if ( count( $w ) > 1 ) {
+				$by[ implode( ' ', $w ) ][ '' !== (string) $g['email'] ? 'mail' : 'stay' ][] = $g;
+			}
+		}
+		$n = 0;
+		foreach ( $by as $x ) {
+			if ( 1 !== count( $x['mail'] ?? array() ) || empty( $x['stay'] ) ) {
+				continue;
+			}
+			$to = (int) $x['mail'][0]['id'];
+			foreach ( $x['stay'] as $g ) {
+				if ( '' !== (string) $g['consent'] ) {
+					continue;
+				}
+				$wpdb->query( $wpdb->prepare( 'UPDATE ' . self::table() . ' a INNER JOIN ' . self::table() . " b ON b.id = %d SET a.lang = IF(a.lang = '', b.lang, a.lang), a.country = IF(a.country = '', b.country, a.country), a.channel = IF(a.channel = '', b.channel, a.channel), a.score = COALESCE(a.score, b.score) WHERE a.id = %d", $g['id'], $to ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				$wpdb->query( $wpdb->prepare( 'UPDATE IGNORE ' . self::table( 'guest_stays' ) . ' SET guest_id = %d WHERE guest_id = %d', $to, $g['id'] ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				$n += (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM ' . self::table() . ' WHERE id = %d AND NOT EXISTS (SELECT 1 FROM ' . self::table( 'guest_stays' ) . ' WHERE guest_id = %d)', $g['id'], $g['id'] ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			}
+			self::refresh( $to );
+		}
+		return $n;
+	}
+
 	/** Stesso arrivo e almeno una parola del nome in comune: è lo stesso ospite. @return array<string,mixed>|null */
 	private static function by_stay( string $arrival, string $name ): ?array {
 		global $wpdb;

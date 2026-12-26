@@ -70,9 +70,23 @@ final class Reviews {
 	/** Collega di nuovo le recensioni senza ospite: la prenotazione può essere arrivata dopo. */
 	public static function relink(): void {
 		global $wpdb;
+		Store::merge_names();
 		$rv = Store::table( 'reviews' );
 		$wpdb->query( "UPDATE {$rv} r INNER JOIN " . Bookings::table() . " b ON b.channel_ref = r.ref AND r.ref <> '' SET r.arrival = b.arrival WHERE r.arrival IS NULL" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$wpdb->query( "UPDATE {$rv} r INNER JOIN " . Store::table( 'guest_stays' ) . " s ON s.ref = r.ref AND r.ref <> '' SET r.arrival = s.arrival WHERE r.arrival IS NULL" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Prenotazioni più vecchie del plugin: stesso nome e soggiorno finito da poco. Solo se il candidato è uno.
+		foreach ( (array) $wpdb->get_results( "SELECT id, name, reviewed_at FROM {$rv} WHERE arrival IS NULL AND name <> ''", ARRAY_A ) as $r ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$day  = substr( (string) $r['reviewed_at'], 0, 10 );
+			$hits = array();
+			foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT s.arrival, g.name FROM ' . Store::table( 'guest_stays' ) . ' s INNER JOIN ' . Store::table() . ' g ON g.id = s.guest_id WHERE s.arrival < %s AND s.departure >= %s', $day, Util::add_days( $day, -75 ) ), ARRAY_A ) as $x ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				if ( Store::same_person( (string) $r['name'], (string) $x['name'] ) ) {
+					$hits[ $x['arrival'] ] = true;
+				}
+			}
+			if ( 1 === count( $hits ) ) {
+				$wpdb->update( $rv, array( 'arrival' => array_key_first( $hits ) ), array( 'id' => $r['id'] ) );
+			}
+		}
 		foreach ( (array) $wpdb->get_col( 'SELECT DISTINCT s.guest_id FROM ' . Store::table( 'guest_stays' ) . " s INNER JOIN {$rv} r ON r.arrival = s.arrival" ) as $g ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			Store::refresh( (int) $g );
 		}
@@ -93,18 +107,24 @@ final class Reviews {
 		foreach ( $q as $ch => $args ) {
 			try {
 				$page = 1;
+				$seen = array();
 				do {
+					$new  = 0;
 					$j    = $a->api()->request( 'GET', "/channels/{$ch}/reviews", $args + ( $page > 1 ? array( 'page' => $page ) : array() ) );
 					$list = $j['data'] ?? ( array_is_list( $j ) ? $j : array() );
 					$list = is_array( $list ) && isset( $list['reviews'] ) ? $list['reviews'] : $list;
 					foreach ( (array) $list as $r ) {
 						foreach ( is_array( $r ) && isset( $r['reviews'] ) && is_array( $r['reviews'] ) ? $r['reviews'] : array( $r ) as $x ) {
-							if ( is_array( $x ) && self::store( $ch, $x ) ) {
+							$k = is_array( $x ) ? self::pick( $x, 'review_id', 'reviewId', 'id' ) : '';
+							if ( '' !== $k && ! isset( $seen[ $k ] ) ) {
+								$seen[ $k ] = true;
+								self::store( $ch, $x );
+								++$new;
 								++$out['read'];
 							}
 						}
 					}
-				} while ( ! empty( $j['pages']['nextPageExists'] ) && ++$page <= 20 );
+				} while ( $new >= 50 && ++$page <= 20 ); // Beds24 non sempre dice se c'è un'altra pagina: ci si ferma quando non arriva niente di nuovo.
 			} catch ( \Throwable $e ) {
 				$out['errors'][ $ch ] = $e->getMessage();
 				Log::warning( 'guests', "Recensioni {$ch} non lette: " . $e->getMessage() );
