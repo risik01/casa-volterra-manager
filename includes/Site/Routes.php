@@ -50,6 +50,7 @@ final class Routes {
 		add_action( 'admin_post_cvm_site_try', array( self::class, 'toggle_try' ) );
 		// Le pagine di servizio non vanno su Google neanche col sito di prima.
 		add_filter( 'rank_math/sitemap/entry', array( self::class, 'old_sitemap' ), 10, 3 );
+		add_filter( 'rank_math/sitemap/enable_caching', '__return_false' ); // La copia conservata terrebbe dentro le pagine tolte.
 		add_filter( 'wp_robots', static fn( $r ) => is_page( self::PRIVATE_PAGES ) ? array( 'noindex' => true ) : $r, 99 );
 		add_filter( 'rank_math/frontend/robots', static fn( $r ) => is_page( self::PRIVATE_PAGES ) ? array( 'index' => 'noindex' ) : $r, 99 );
 		add_action( 'template_redirect', static function (): void {

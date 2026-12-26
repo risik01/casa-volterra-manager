@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.39.4
+- La mappa per Google di Rank Math non usa più la copia conservata.
+
 ## 0.39.3
 - Calendario pulizie, guida, giochi TV e pagina di benvenuto fuori da Google anche col sito attuale.
 
