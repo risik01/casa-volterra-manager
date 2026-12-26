@@ -56,7 +56,7 @@ foreach ( array_keys( Templates::defaults() ) as $k ) {
 		$modes[ "{$k}_{$l}" ] = Templates::defaults()[ $k ][ $l ];
 	}
 }
-Settings::update( array( 'modules' => array( 'messages' => true, 'guide' => false ), 'beds24' => array( 'simulation' => false, 'room_id' => '777', 'property_id' => '55' ), 'property' => array( 'address' => 'Vicolo Chinzica 28' ), 'messages' => $modes + array( 'auto_enabled' => false, 'quiet_from' => '21:00', 'quiet_to' => '08:00', 'guide_url' => '', 'checkin_url' => '', 'directions_it' => '', 'directions_en' => '', 'notify_email' => true ) ) );
+Settings::update( array( 'modules' => array( 'messages' => true, 'guide' => false ), 'beds24' => array( 'simulation' => false, 'room_id' => '777', 'property_id' => '55' ), 'property' => array( 'phone' => '+39 000 1', 'address' => 'Vicolo Chinzica 28' ), 'messages' => $modes + array( 'auto_enabled' => false, 'quiet_from' => '21:00', 'quiet_to' => '08:00', 'guide_url' => '', 'checkin_url' => '', 'directions_it' => '', 'directions_en' => '', 'notify_email' => true ) ) );
 
 $GLOBALS['inbox'] = array();
 $GLOBALS['posts'] = array();
@@ -272,6 +272,7 @@ add_filter( 'cvm_anthropic_transport', static fn() => static function ( $u, $h, 
 Settings::update( array( 'messages' => array( 'ai_mode' => 'suggest', 'ai_notes' => 'Il codice 739154 non si dice.' ), 'modules' => array( 'guide' => true ) ) );
 $g1 = book( '901', Util::add_days( $today, 5 ), Util::add_days( $today, 8 ), array( 'phone' => '+39 333 000111' ) );
 $in = static fn( string $t ) => Messages::insert( array( 'booking_id' => (int) $g1['id'], 'dedupe' => 'x' . wp_generate_password( 9, false ), 'direction' => 'guest', 'body' => $t, 'status' => 'received' ) );
+Messages::insert( array( 'booking_id' => (int) $g1['id'], 'dedupe' => 'cod', 'body' => 'Il codice per aprirla è 739154.', 'status' => 'sent' ) );
 $in( 'Arriviamo nel primo pomeriggio.' );
 do_action( 'cvm_message_received', $g1, 'x' );
 $sent0 = count( $GLOBALS['posts'] );

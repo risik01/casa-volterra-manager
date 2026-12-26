@@ -263,6 +263,12 @@ final class Assistant {
 	 * @return array{action:string,reason:string,reply:string,missing:string,urgent:bool}
 	 */
 	public static function complete( string $system, array $b, array $history ): array {
+		foreach ( array( 'lockbox_code', 'wifi_password' ) as $k ) { // I messaggi già inviati possono contenere i codici: all'assistente non arrivano.
+			$v = (string) \CVM\Secrets::get( $k );
+			if ( '' !== $v ) {
+				$history = array_map( static fn( $m ) => array( 'text' => str_replace( $v, '[hidden]', (string) $m['text'] ) ) + $m, $history );
+			}
+		}
 		$web     = (bool) Settings::get( 'messages.ai_web', false );
 		$system .= ( $web ? "\n\nWEB. You may use web_search only for current opening hours, events, transport, parking fees or shops around the house. Never put names, dates of stay or other guest details in a query. Say \"it is worth checking before you go\" when the source is not official." : "\n\nOpening hours, events, transport and fees that are not in FACTS: say they should be checked on site or on the official page." );
 		foreach ( Cards::active( true ) as $t => $x ) {

@@ -23,48 +23,48 @@ final class Templates {
 				'anchor' => 'booked',
 				'days'   => 0,
 				'time'   => '00:00',
-				'it'     => "Ciao {name},\ngrazie per la tua prenotazione!\n\n🏡 {property}, {address}\n📅 Dal {arrival} al {departure}\n🕒 Check-in dalle {checkin_time}, check-out entro le {checkout_time}\n\nPrima dell'arrivo serve il check-in online: è obbligatorio per legge e richiede pochi minuti. Registri tutti gli ospiti, invii la foto di un documento e paghi la tassa di soggiorno.\n\n👉 Completa il check-in qui:\n{checkin_link}\n\nAppena è tutto a posto ricevi la guida della casa, con le indicazioni per entrare.\n\nPer qualsiasi domanda rispondi pure qui.\nA presto,\n{host}",
-				'en'     => "Hi {name},\nthank you for your booking!\n\n🏡 {property}, {address}\n📅 From {arrival} to {departure}\n🕒 Check-in from {checkin_time}, check-out by {checkout_time}\n\nBefore you arrive, please complete the online check-in: it is required by Italian law and only takes a few minutes. You register all guests, send a photo of an ID and pay the tourist tax.\n\n👉 Complete your check-in here:\n{checkin_link}\n\nOnce everything is in order you will receive the house guide, with the instructions to get in.\n\nIf you have any questions, just reply here.\nSee you soon,\n{host}",
+				'it'     => "Ciao {name},\ngrazie per la tua prenotazione!\n\nQuesto messaggio riguarda l'appartamento {property}, in {address}.\n📅 Dal {arrival} al {departure}\n\nIl check-in si fa online, prima di arrivare. Poi entri in casa in completa autonomia, senza aspettare nessuno.\n\n👉 Completa il check-in qui:\n{checkin_link}\n\nCi vogliono solo un paio di minuti: ti chiediamo i documenti per la registrazione e il pagamento della tassa di soggiorno, se non sei residente a Volterra.\n\nRicorda che il check-in è obbligatorio per legge. Dopo ti mandiamo le informazioni per entrare nell'appartamento.\n\nTi auguriamo un piacevole viaggio! Per qualsiasi domanda rispondi qui o scrivimi su WhatsApp: {phone}\n\n{host}",
+				'en'     => "Hi {name},\nthank you for your booking!\n\nThis message is about your reservation for the apartment {property}, {address}.\n📅 From {arrival} to {departure}\n\nCheck-in is done online, before you arrive. Then you can let yourself in, without waiting for anyone.\n\n👉 Complete your check-in here:\n{checkin_link}\n\nIt only takes a couple of minutes: we ask for your IDs for the registration and for the tourist tax payment.\n\nPlease remember that online check-in is required by law. After that, we will send you the information to get into the apartment.\n\nHave a pleasant journey! If you have any questions, reply here or write to me on WhatsApp: {phone}\n\n{host}",
 			),
 			'documents' => array(
 				'label'  => 'Promemoria check-in',
 				'anchor' => 'arrival',
 				'days'   => -7,
 				'time'   => '11:00',
-				'it'     => "Ricordati di fare il check-in! 📝\n\nCiao {name},\nil tuo soggiorno a {property} inizia {countdown}, il {arrival}, e manca ancora il check-in online.\n\n👉 Bastano pochi minuti:\n{checkin_link}\n\nÈ obbligatorio per legge. Appena è tutto a posto ricevi la guida con le indicazioni per entrare in casa.\n\nGrazie!\n{host}",
-				'en'     => "Don't forget your check-in! 📝\n\nHi {name},\nyour stay at {property} starts {countdown}, on {arrival}, and your online check-in is still missing.\n\n👉 It only takes a few minutes:\n{checkin_link}\n\nIt is required by Italian law. Once everything is in order you will receive the guide with the instructions to get in.\n\nThank you!\n{host}",
+				'it'     => "Ricordati di fare il check-in! 📝\n\nCiao {name},\nil tuo soggiorno a {property} inizia {countdown}, il {arrival}.\n\nPer il check-in online vai a questo indirizzo:\n{checkin_link}\n\n⚠️ Il check-in è obbligatorio per legge. E se lo fai adesso, non avrai nessuna scocciatura al momento dell'arrivo!\n\nGrazie,\n{host}",
+				'en'     => "Don't forget your check-in! 📝\n\nHi {name},\nyour stay at {property} starts {countdown}, on {arrival}.\n\nTo check in online, go to this address:\n{checkin_link}\n\n⚠️ Check-in is required by law. And if you do it now, you will have no hassle when you arrive!\n\nThank you,\n{host}",
 			),
 			'documents2' => array(
 				'label'  => 'Secondo promemoria check-in',
 				'anchor' => 'arrival',
 				'days'   => -3,
 				'time'   => '11:00',
-				'it'     => "Ricordati di fare il check-in! 📝\n\nCiao {name},\nil tuo soggiorno a {property} inizia {countdown}, il {arrival}, e manca ancora il check-in online.\n\n👉 Bastano pochi minuti:\n{checkin_link}\n\nÈ obbligatorio per legge. Appena è tutto a posto ricevi la guida con le indicazioni per entrare in casa.\n\nGrazie!\n{host}",
-				'en'     => "Don't forget your check-in! 📝\n\nHi {name},\nyour stay at {property} starts {countdown}, on {arrival}, and your online check-in is still missing.\n\n👉 It only takes a few minutes:\n{checkin_link}\n\nIt is required by Italian law. Once everything is in order you will receive the guide with the instructions to get in.\n\nThank you!\n{host}",
+				'it'     => "Ricordati di fare il check-in! 📝\n\nCiao {name},\nil tuo soggiorno a {property} inizia {countdown}, il {arrival}.\n\nPer il check-in online vai a questo indirizzo:\n{checkin_link}\n\n⚠️ Il check-in è obbligatorio per legge. E se lo fai adesso, non avrai nessuna scocciatura al momento dell'arrivo!\n\nGrazie,\n{host}",
+				'en'     => "Don't forget your check-in! 📝\n\nHi {name},\nyour stay at {property} starts {countdown}, on {arrival}.\n\nTo check in online, go to this address:\n{checkin_link}\n\n⚠️ Check-in is required by law. And if you do it now, you will have no hassle when you arrive!\n\nThank you,\n{host}",
 			),
 			'documents3' => array(
 				'label'  => 'Ultimo promemoria check-in',
 				'anchor' => 'arrival',
 				'days'   => -1,
 				'time'   => '09:00',
-				'it'     => "Ricordati di fare il check-in! 📝\n\nCiao {name},\nil tuo soggiorno a {property} inizia {countdown}, il {arrival}, e manca ancora il check-in online.\n\n👉 Bastano pochi minuti:\n{checkin_link}\n\nÈ obbligatorio per legge. Appena è tutto a posto ricevi la guida con le indicazioni per entrare in casa.\n\nGrazie!\n{host}",
-				'en'     => "Don't forget your check-in! 📝\n\nHi {name},\nyour stay at {property} starts {countdown}, on {arrival}, and your online check-in is still missing.\n\n👉 It only takes a few minutes:\n{checkin_link}\n\nIt is required by Italian law. Once everything is in order you will receive the guide with the instructions to get in.\n\nThank you!\n{host}",
+				'it'     => "Ricordati di fare il check-in! 📝\n\nCiao {name},\nil tuo soggiorno a {property} inizia {countdown}, il {arrival}.\n\nPer il check-in online vai a questo indirizzo:\n{checkin_link}\n\n⚠️ Il check-in è obbligatorio per legge. E se lo fai adesso, non avrai nessuna scocciatura al momento dell'arrivo!\n\nGrazie,\n{host}",
+				'en'     => "Don't forget your check-in! 📝\n\nHi {name},\nyour stay at {property} starts {countdown}, on {arrival}.\n\nTo check in online, go to this address:\n{checkin_link}\n\n⚠️ Check-in is required by law. And if you do it now, you will have no hassle when you arrive!\n\nThank you,\n{host}",
 			),
 			'completed' => array(
 				'label'  => 'Check-in completato',
 				'anchor' => 'completed',
 				'days'   => 0,
 				'time'   => '00:00',
-				'it'     => "Check-in completato! ✅\n\nCiao {name},\nabbiamo ricevuto il tuo check-in online, grazie.\n\nOra controlliamo i documenti. Appena è tutto a posto ti mandiamo la guida della casa, con le indicazioni per entrare.\n\nA presto,\n{host}",
-				'en'     => "Check-in completed! ✅\n\nHi {name},\nwe have received your online check-in, thank you.\n\nWe will now check the documents. Once everything is in order we will send you the house guide, with the instructions to get in.\n\nSee you soon,\n{host}",
+				'it'     => "Check-in completato! ✅\n\nCiao {name},\nhai completato il check-in online con successo, grazie!\n\nAdesso controllo i documenti. Poi ti mando le informazioni per entrare nell'appartamento, con il codice di accesso.\n\nTi auguro un piacevole soggiorno!\n{host}",
+				'en'     => "Check-in completed! ✅\n\nHi {name},\nyou have successfully completed your online check-in, thank you!\n\nI will now check the documents. Then I will send you the information to get into the apartment, with the access code.\n\nI wish you a pleasant stay!\n{host}",
 			),
 			'info'     => array(
 				'label'  => 'Documenti accettati, ecco la guida',
 				'anchor' => 'accepted',
 				'days'   => 0,
 				'time'   => '00:00',
-				'it'     => "Ciao {name},\nè tutto a posto, grazie! Qui trovi tutte le informazioni per il tuo soggiorno dal {arrival} al {departure}: come arrivare, codice di accesso, Wi-Fi e regole della casa.\n{guide_link}\n\nIl check-in è dalle {checkin_time}. Il codice della cassetta delle chiavi compare nella guida dal {code_from}.\n\nPer qualsiasi cosa rispondi pure qui. A presto!",
-				'en'     => "Hi {name},\neverything is in order, thank you! Here is all the information for your stay from {arrival} to {departure}: how to get here, access code, Wi-Fi and house rules.\n{guide_link}\n\nCheck-in is from {checkin_time}. The key box code appears in the guide from {code_from}.\n\nIf you need anything, just reply here. See you soon!",
+				'it'     => "Ciao {name},\ni documenti sono a posto, grazie! Il tuo check-in è confermato. ✅\n\nQui trovi la guida di {property}, con le informazioni utili per il tuo soggiorno:\n{guide_link}\n\nPrima dell'arrivo ti mando anche il codice per entrare, il parcheggio e il Wi-Fi.\n\nA presto,\n{host}",
+				'en'     => "Hi {name},\nyour documents are in order, thank you! Your check-in is confirmed. ✅\n\nHere is the guide to {property}, with useful information for your stay:\n{guide_link}\n\nBefore you arrive I will also send you the access code, parking and Wi-Fi details.\n\nSee you soon,\n{host}",
 			),
 			'arrival'  => array(
 				'label'  => 'Come arrivare',
@@ -78,33 +78,33 @@ final class Templates {
 				'label'  => 'Guida della casa',
 				'anchor' => 'arrival',
 				'days'   => -1,
-				'time'   => '11:00',
-				'it'     => "Ciao {name},\nstai per arrivare a Volterra!\n\nQuesto messaggio è per darti alcune informazioni che potrebbero esserti utili durante il tuo soggiorno a {property}. Nella tua guida trovi come entrare, Wi-Fi, parcheggio e dove mangiare:\n{guide_link}\n\nBuono a sapersi:\n• La casa è su tre piani, con scale interne. Le camere sono in alto e il bagno al piano di mezzo.\n• In auto non si arriva alla porta. I parcheggi più vicini sono a 150-200 metri, a pagamento di giorno.\n• D'estate trovi i ventilatori: non c'è l'aria condizionata.\n\nTi aspettiamo {countdown} dalle {checkin_time}. A che ora pensi di arrivare?\n\nA presto,\n{host}",
-				'en'     => "Hi {name},\nyou are about to arrive in Volterra!\n\nHere is some information that may be useful during your stay at {property}. In your guide you will find how to get in, Wi-Fi, parking and where to eat:\n{guide_link}\n\nGood to know:\n• The house is on three floors, with stairs inside. The bedrooms are at the top and the bathroom is on the middle floor.\n• You cannot drive up to the door. The nearest car parks are 150-200 metres away and you pay during the day.\n• In summer there are fans: there is no air conditioning.\n\nWe look forward to seeing you {countdown}, from {checkin_time}. What time do you expect to arrive?\n\nSee you soon,\n{host}",
+				'time'   => '15:05',
+				'it'     => "Ciao {name},\nstai per arrivare a Volterra! Ecco tutte le informazioni necessarie per il tuo soggiorno a {property}.\n\n📍 Indirizzo\n{address}\nhttps://www.google.com/maps/search/?api=1&query=Vicolo+Chinzica+28+Volterra\n\n🕒 Orari\n• Check-in: {arrival} dalle ore {checkin_time}\n• Check-out: {departure} entro le ore {checkout_time}\n\n🔑 Accesso all'appartamento\nAccanto alla porta d'ingresso troverai una cassetta di sicurezza contenente le chiavi.\nIl codice per aprirla è {lockbox_code}.\nUna volta ritirate le chiavi, ricordati di richiudere la cassetta e di modificare la combinazione.\n\n🚗 Parcheggio\nIn auto non si arriva alla porta. Ti consiglio il parcheggio Gioconovo, in Viale Franco Porretti, a pochi minuti a piedi dall'appartamento.\nhttps://www.google.com/maps/search/?api=1&query=Parcheggio+Gioconovo+Volterra\n\n📶 Wi-Fi\n• Rete: {wifi_name}\n• Password: {wifi_password}\n\n📖 La tua guida\n{guide_link}\n\n🌐 Sito web\nhttps://www.casa-volterra.it/\n\nPer qualsiasi necessità, prima o durante il soggiorno, rispondi qui o scrivimi su WhatsApp: {phone}\n\n{host}",
+				'en'     => "Hi {name},\nyou are about to arrive in Volterra! Here is all the information you need for your stay at {property}.\n\n📍 Address\n{address}\nhttps://www.google.com/maps/search/?api=1&query=Vicolo+Chinzica+28+Volterra\n\n🕒 Times\n• Check-in: {arrival} from {checkin_time}\n• Check-out: {departure} by {checkout_time}\n\n🔑 Getting into the apartment\nNext to the front door you will find a key box with the keys inside.\nThe code to open it is {lockbox_code}.\nOnce you have taken the keys, please close the box and scramble the code.\n\n🚗 Parking\nYou cannot drive up to the door. I recommend the Gioconovo car park, in Viale Franco Porretti, a few minutes' walk from the apartment.\nhttps://www.google.com/maps/search/?api=1&query=Parcheggio+Gioconovo+Volterra\n\n📶 Wi-Fi\n• Network: {wifi_name}\n• Password: {wifi_password}\n\n📖 Your guide\n{guide_link}\n\n🌐 Website\nhttps://www.casa-volterra.it/\n\nIf you need anything, before or during your stay, reply here or write to me on WhatsApp: {phone}\n\n{host}",
 			),
 			'welcome' => array(
 				'label'  => 'Benvenuto, il giorno dell\'arrivo',
 				'anchor' => 'arrival',
 				'days'   => 0,
 				'time'   => '08:30',
-				'it'     => "🏡 Benvenuti a {property}!\n\nCiao {name}, siamo felicissimi di ospitarvi. Ecco le informazioni per arrivare in completa autonomia.\n\n📍 INDIRIZZO\n{address}\nL'appartamento è dentro le mura medievali, in un vicolo tranquillo a pochi passi da Piazza dei Priori.\n\n🕒 CHECK-IN E CHECK-OUT\n• Check-in: dalle {checkin_time}\n• Check-out: entro le {checkout_time}\n\n🚗 DOVE PARCHEGGIARE\nVi consiglio il parcheggio Gioconovo.\n1. Prendete le scale che portano al tunnel dentro le mura.\n2. Proseguite lungo Via San Lino per circa 100 metri.\n3. Girate a destra in Vicolo Chinzica, fino al civico 28.\nTutti i parcheggi: https://www.casa-volterra.it/dove-parcheggiare-a-volterra/\n\n⚠️ ATTENZIONE ALLA ZTL\nLa casa è nel centro storico: non entrate in auto senza aver letto orari e permessi sui cartelli.\n\n🔑 COME ENTRARE\nAccanto alla porta c'è la cassetta con le chiavi. Il codice, il Wi-Fi e tutto il resto sono nella vostra guida personale:\n{guide_link}\n\n🧳 IL GIORNO DELLA PARTENZA\n• Spegnete luci, televisore ed elettrodomestici.\n• Chiudete finestre e porta d'ingresso.\n• Riponete le chiavi nella cassetta e cambiate la combinazione visualizzata.\n\n📞 CONTATTI\n{host}, telefono e WhatsApp: {phone}\nEmergenze: 112\n\nSentitevi a casa e buon soggiorno! ❤️",
-				'en'     => "🏡 Welcome to {property}!\n\nHi {name}, we are delighted to host you. Here is what you need to arrive on your own.\n\n📍 ADDRESS\n{address}\nThe apartment is inside the medieval walls, in a quiet lane a few steps from Piazza dei Priori.\n\n🕒 CHECK-IN AND CHECK-OUT\n• Check-in: from {checkin_time}\n• Check-out: by {checkout_time}\n\n🚗 WHERE TO PARK\nI recommend the Gioconovo car park.\n1. Take the stairs to the tunnel inside the walls.\n2. Walk along Via San Lino for about 100 metres.\n3. Turn right into Vicolo Chinzica, up to number 28.\n\n⚠️ LIMITED TRAFFIC ZONE (ZTL)\nThe house is in the old town: do not drive in without reading the times and permits on the signs.\n\n🔑 GETTING IN\nThe key box is next to the door. The code, the Wi-Fi and everything else are in your personal guide:\n{guide_link}\n\n🧳 ON DEPARTURE DAY\n• Turn off lights, TV and appliances.\n• Close the windows and the front door.\n• Put the keys back in the box and scramble the code.\n\n📞 CONTACTS\n{host}, phone and WhatsApp: {phone}\nEmergencies: 112\n\nMake yourselves at home and enjoy your stay! ❤️",
+				'it'     => "Ciao {name},\noggi è il giorno del tuo arrivo! 🏡\n\nLa casa è pronta per il check-in dalle ore {checkin_time}. Da quel momento puoi arrivare quando vuoi, in completa autonomia.\n\nIl codice, il parcheggio e il Wi-Fi sono anche nella tua guida:\n{guide_link}\n\nBuon viaggio!\n{host}",
+				'en'     => "Hi {name},\ntoday is the day you arrive! 🏡\n\nThe house is ready for check-in from {checkin_time}. From then on you can arrive whenever you like and let yourself in.\n\nThe code, parking and Wi-Fi are also in your guide:\n{guide_link}\n\nHave a good trip!\n{host}",
 			),
 			'checkout' => array(
 				'label'  => 'Promemoria per la partenza',
 				'anchor' => 'departure',
 				'days'   => -1,
 				'time'   => '17:00',
-				'it'     => "Ciao {name},\nspero che il soggiorno stia andando bene! Ti ricordo che domani il check-out è entro le {checkout_time}.\n\nPrima di uscire, per favore:\n• Spegni luci, televisore, fornelli ed elettrodomestici.\n• Chiudi le finestre e la porta d'ingresso.\n• Per i rifiuti segui le indicazioni della guida.\n• Rimetti le chiavi nella cassetta e cambia la combinazione visualizzata.\n• Controlla di avere tutto: caricabatterie, documenti, cose in bagno.\n\nQuando esci, un messaggio qui mi aiuta con le pulizie.\n\nGrazie e buona serata,\n{host}",
-				'en'     => "Hi {name},\nI hope you are enjoying your stay! A quick reminder that check-out tomorrow is by {checkout_time}.\n\nBefore you leave, please:\n• Turn off the lights, TV, hob and appliances.\n• Close the windows and the front door.\n• For the rubbish, follow the instructions in the guide.\n• Put the keys back in the box and scramble the code.\n• Check you have everything: chargers, documents, things in the bathroom.\n\nA quick message here once you have left helps me with the cleaning.\n\nThank you and have a lovely evening,\n{host}",
+				'it'     => "Ciao {name},\nspero che il soggiorno stia andando bene! Ti ricordo che domani il check-out è entro le ore {checkout_time}.\n\nQuando esci, chiudi la porta, rimetti le chiavi nella cassetta di sicurezza e modifica la combinazione.\n\nGrazie e buona serata!\n{host}",
+				'en'     => "Hi {name},\nI hope you are enjoying your stay! A quick reminder that check-out tomorrow is by {checkout_time}.\n\nWhen you leave, close the door, put the keys back in the key box and scramble the code.\n\nThank you and have a lovely evening!\n{host}",
 			),
 			'thanks'   => array(
 				'label'  => 'Ringraziamento e recensione',
 				'anchor' => 'departure',
 				'days'   => 1,
 				'time'   => '11:00',
-				'it'     => "Ciao {name},\ngrazie per aver soggiornato a {property}! Spero che tu abbia fatto buon viaggio.\n\nSe ti va, una recensione ci aiuta molto. E se qualcosa si può migliorare, scrivimelo pure qui: lo leggo volentieri.\n\nSperiamo di rivederti a Volterra!\n{host}",
-				'en'     => "Hi {name},\nthank you for staying at {property}! I hope you had a good trip.\n\nIf you have a moment, a review helps us a lot. And if anything could be better, please tell me here: I am glad to read it.\n\nWe hope to see you again in Volterra!\n{host}",
+				'it'     => "Ciao {name},\ngrazie per aver soggiornato a {property}!\n\nSe ti è piaciuta la casa, una recensione ci aiuta molto.\n\nSperiamo di rivederti a Volterra!\n{host}",
+				'en'     => "Hi {name},\nthank you for staying at {property}!\n\nIf you liked the house, a review helps us a lot.\n\nWe hope to see you again in Volterra!\n{host}",
 			),
 		);
 	}
@@ -173,12 +173,15 @@ final class Templates {
 		return array(
 			'guide_link'   => add_query_arg( 'cvm_guide', 'preview', home_url( '/' ) ),
 			'checkin_link' => add_query_arg( 'cvm_checkin', 'esempio', home_url( '/' ) ),
+			'lockbox_code' => '••••', // Mai quello vero nelle anteprime e nelle prove.
+			'wifi_name'    => (string) \CVM\Guide\Store::get()['settings']['wifi_name'] ?: 'Wi-Fi',
+			'wifi_password' => '••••••••',
 			'code_from'    => \CVM\Guide\Page::date( Util::add_days( (string) $b['arrival'], -1 ), $lang ) . ', 15:00',
 		) + self::vars( $b, $lang );
 	}
 
 	/** Impronte dei testi di partenza fino alla 0.35: chi non li aveva cambiati riceve quelli nuovi. */
-	private const OLD = array( '14c0359b2bbf', '4a3d5fe1976d', 'fada2ccedc9a', 'faee73ca8c07', '9d18f87aa45a', '528be5eaf281', '4727478a0ea9', '88ab886e227b', '9064f90b93df', '85b7fb989ca4', '4058c5bfebb3', 'b8257beaaad9', '22563ebc7eff', '25f6bbcc62b4', 'fb74910c246c', '55450d93238a', '1a3d2043502d', '9d4d123bfdc7', 'f765fe87268a', '39dc0bcb1fb1', '9c0d99ee310c', '61f3d221872a', '25966cd048db', '86c5690b11cd', '98b405a79fb4', 'b3d7a8268098', '9e474978f30b', 'c2f127065c7d', '72425f1e4d8e', '871cba7b8696', 'e3abd6eb72db', '291183c8c88c', '1c7de4cb4b16', '642c97dc57c4', 'f4b9a3c44e0c', '253897b5ee63' );
+	private const OLD = array( '14c0359b2bbf', '4a3d5fe1976d', 'fada2ccedc9a', 'faee73ca8c07', '9d18f87aa45a', '528be5eaf281', '4727478a0ea9', '88ab886e227b', '9064f90b93df', '85b7fb989ca4', '4058c5bfebb3', 'b8257beaaad9', '22563ebc7eff', '25f6bbcc62b4', 'fb74910c246c', '55450d93238a', '1a3d2043502d', '9d4d123bfdc7', 'f765fe87268a', '39dc0bcb1fb1', '9c0d99ee310c', '61f3d221872a', '25966cd048db', '86c5690b11cd', '98b405a79fb4', 'b3d7a8268098', '9e474978f30b', 'c2f127065c7d', '72425f1e4d8e', '871cba7b8696', 'e3abd6eb72db', '291183c8c88c', '1c7de4cb4b16', '642c97dc57c4', 'f4b9a3c44e0c', '253897b5ee63', '4f4c2601c3b9', '3fb266f6e8dc', '1fbd6787a32e', 'b592a2b419fb', '32166c9a9910', '6e0db4df99fc', '491d28cf7f2b', '1fe82560fb09', '02c3646d66dd', '89c619c5b497', '2b2f8e2d0bc8', '052f15b2da56', 'a70677200529', '90c6e2d0c765', 'ba83f3fa01b1', 'f2da9422a08e', 'd6f4131781b8', 'f2e84db76faf', 'e547274f9dc0', '7f3670b4f80b', '54c4c8078aad', '285a9d48549e', 'd45c1f2c5290', '0010e9e94a38', '7c09d244088f', '238f83c73ca6', 'f00c6ec2f688', '529d8be30543', '2d51f5a2760a', '29255172552b', 'e0aa5235b860', '445a0aa23eb5', '05dae533dd75', '8799337e7ccf', '5e336eb0c3f5', 'cca32496c0c7', 'df757f901abc', '6bbc2ec18168', '85f0eb3f33c3', 'e12d99ed453f', 'bbdb5666413d', 'fd43a2d7a3b5', '8e80c04e31c7', 'af92ca6d4e60', '4d06ecb38c7f', '32fdedd2bed1', '015684c56a01', '84929e6b447d' );
 
 	public static function migrate(): void {
 		$o = get_option( Settings::OPTION, array() );
@@ -186,7 +189,7 @@ final class Templates {
 			return;
 		}
 		$m = $o['messages'];
-		foreach ( array( 'confirm', 'documents', 'guide', 'checkout', 'thanks' ) as $k ) {
+		foreach ( array( 'confirm', 'documents', 'documents2', 'documents3', 'completed', 'info', 'guide', 'welcome', 'checkout', 'thanks' ) as $k ) {
 			foreach ( array( 'it', 'en', 'de', 'fr', 'es', 'nl' ) as $l ) {
 				$t = (string) preg_replace( '/\s+/', ' ', trim( (string) ( $m[ "{$k}_{$l}" ] ?? '' ) ) );
 				if ( '' !== $t && in_array( substr( md5( $t ), 0, 12 ), self::OLD, true ) ) {
@@ -198,6 +201,9 @@ final class Templates {
 			if ( isset( $m[ "{$k}_days" ] ) && $d === (int) $m[ "{$k}_days" ] && $h === ( $m[ "{$k}_time" ] ?? $h ) ) {
 				unset( $m[ "{$k}_days" ], $m[ "{$k}_time" ] );
 			}
+		}
+		if ( -1 === (int) ( $m['guide_days'] ?? 0 ) && '11:00' === ( $m['guide_time'] ?? '' ) ) {
+			unset( $m['guide_time'] ); // Adesso contiene il codice, che si può dare dalle 15 del giorno prima.
 		}
 		$o['messages'] = $m;
 		update_option( Settings::OPTION, $o, false );
@@ -266,7 +272,24 @@ final class Templates {
 			$lang = 'en';
 			$text = (string) Settings::get( "messages.{$key}_en", self::defaults()[ $key ]['en'] );
 		}
-		return self::fill( $text, self::vars( $b, $lang ) );
+		return self::fill( $text, self::access( $b ) + self::vars( $b, $lang ) );
+	}
+
+	/** Codice e Wi-Fi: solo a documenti accettati e, per il codice, a ridosso dell'arrivo. Prima restano vuoti e il messaggio non parte. @param array<string,mixed> $b @return array<string,string> */
+	private static function access( array $b ): array {
+		$on = \CVM\Modules::enabled( 'guide' ) && ! empty( $b['id'] );
+		$ok = $on && \CVM\Guide\Service::unlocked( $b );
+		return array(
+			'lockbox_code'  => $on && \CVM\Guide\Service::code_visible( $b ) ? \CVM\Secrets::get( 'lockbox_code' ) : '',
+			'wifi_name'     => $ok ? (string) \CVM\Guide\Store::get()['settings']['wifi_name'] : '',
+			'wifi_password' => $ok ? \CVM\Secrets::get( 'wifi_password' ) : '',
+		);
+	}
+
+	/** Il testo di questo modello contiene il codice della cassetta? @param array<string,mixed> $b */
+	public static function has_code( string $key, array $b ): bool {
+		$l = self::lang( $b );
+		return str_contains( (string) Settings::get( "messages.{$key}_{$l}", self::defaults()[ $key ][ $l ] ?? Translations::get( $key, $l ) ), '{lockbox_code}' );
 	}
 
 	/**

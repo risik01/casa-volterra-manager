@@ -328,6 +328,9 @@ final class Service {
 				if ( in_array( $key, array( 'guide', 'welcome' ), true ) && \CVM\Guide\Module::waiting( $b ) ) {
 					continue; // Documenti o tassa mancanti: se ne riparla al prossimo giro.
 				}
+				if ( Templates::has_code( $key, $b ) && ! \CVM\Guide\Service::code_visible( $b, $now ) ) {
+					continue; // Il codice si dà solo a ridosso dell'arrivo.
+				}
 				$dedupe = "auto:{$key}:{$b['id']}";
 				if ( Messages::find_by_dedupe( $dedupe ) ) {
 					continue;
