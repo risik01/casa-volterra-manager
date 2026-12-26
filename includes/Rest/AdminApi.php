@@ -53,6 +53,7 @@ final class AdminApi {
 		}
 		if ( Modules::enabled( 'smoobu' ) ) {
 			$routes[] = array( '/admin/smoobu/apartments', 'GET', 'smoobu_apartments', $manage );
+			register_rest_route( self::NS, '/admin/smoobu-rates', array( 'methods' => 'POST', 'callback' => array( \CVM\Import\SmoobuRates::class, 'rest' ), 'permission_callback' => $manage ) );
 			$routes[] = array( '/admin/import/smoobu', 'POST', 'import_smoobu', $manage );
 		}
 		if ( Modules::enabled( 'homeassistant' ) ) {

@@ -190,6 +190,16 @@ $transport = static function ( $method, $url, $headers, $body ) use ( &$captured
 	parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $q );
 	return array( 'status' => 200, 'body' => wp_json_encode( $pages[ (int) $q['page'] ] ) );
 };
+$cvm_urls = array();
+Settings::update( array( 'smoobu' => array( 'apartment_id' => '77' ) ) );
+$rc = new SmoobuClient( 'https://login.smoobu.com', 'KEY', 'SECRET', static function ( $m, $u ) use ( &$cvm_urls ) {
+	$cvm_urls[] = $m . ' ' . $u;
+	parse_str( (string) wp_parse_url( $u, PHP_URL_QUERY ), $q );
+	return array( 'status' => 200, 'body' => wp_json_encode( array( 'data' => array( '77' => array( $q['start_date'] => array( 'price' => 127, 'min_length_of_stay' => 3, 'available' => 1 ), $q['end_date'] => array( 'price' => null ) ) ) ) ) );
+} );
+$rr = CVM\Import\SmoobuRates::read( $rc, '2027-01-01', '2027-04-30' );
+check( 2 === count( $cvm_urls ) && str_starts_with( $cvm_urls[0], 'GET ' ) && array( 'price' => 127.0, 'min_stay' => 3 ) === $rr['2027-01-01'] && 2 === count( $rr ), 'Smoobu: prezzi letti a blocchi, vuoti saltati', array( $cvm_urls, $rr ) );
+Settings::update( array( 'smoobu' => array( 'apartment_id' => '' ) ) );
 $client = new SmoobuClient( 'https://login.smoobu.com', 'KEY', 'SECRET', $transport );
 $stats  = SmoobuImporter::run( '2025-01-01', Util::today(), false, $client );
 check( 2 === count( $captured ), 'Smoobu: due pagine lette' );

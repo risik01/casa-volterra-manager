@@ -266,6 +266,7 @@ use CVM\Checkin\Contract;
 $_SERVER['REMOTE_ADDR'] = '10.8.' . random_int( 1, 250 ) . '.' . random_int( 1, 250 );
 $set( array( 'doc_mode' => 'off', 'require_id' => false, 'tax_enabled' => false, 'contract_on' => true, 'contract_from' => Util::today() ) );
 $c1 = $mk( 'ct1', 1, 4, array( 'channel' => 'direct', 'booked_at' => Util::now_mysql() ) );
+delete_transient( 'cvm_ct_sends_' . (int) $c1['id'] ); // I numeri delle prenotazioni si ripetono tra un giro di test e l'altro.
 check( ! Contract::active() && '' === Contract::need( $c1 )['mode'], 'contratto con parti da decidere: non parte' );
 $fix = static fn( string $x ): string => str_replace( array( '[', ']' ), '', $x );
 $set( array( 'contract_it' => $fix( CVM\Checkin\ContractText::IT ), 'contract_en' => $fix( CVM\Checkin\ContractText::EN ) ) );

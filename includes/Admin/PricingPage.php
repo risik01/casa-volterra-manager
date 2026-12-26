@@ -99,6 +99,9 @@ final class PricingPage {
 	/* ---------- Proposte ---------- */
 
 	private static function proposals_tab(): void {
+		if ( Modules::enabled( 'smoobu' ) && Settings::get( 'smoobu.live', true ) && \CVM\Secrets::has( 'smoobu_api_key' ) ) {
+			\CVM\Import\SmoobuRates::card();
+		}
 		$today = Util::today();
 		$horiz = Util::add_days( $today, max( 30, (int) Settings::get( 'pricing.horizon_days', 365 ) ) );
 		$all   = Engine::stored( $today, $horiz );

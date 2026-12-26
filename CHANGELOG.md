@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.31.0
+
+- Prezzi: copia da Smoobu dei prezzi attuali, con confronto prima di sostituirli.
+
 ## 0.30.0
 
 - Supplemento per il terzo e quarto ospite: in euro o percentuale, uguale su sito e portali, con invio a Beds24 e consiglio calcolato sui tuoi costi. I bambini sotto l'età scelta (12 anni) non pagano.
