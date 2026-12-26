@@ -97,7 +97,7 @@ $r = Shelf::away( 'plugin', 'prova-spento' );
 $id = (string) array_key_last( Shelf::all() );
 $web = wp_remote_get( content_url( "cvm-archivio/$id.php" ) );
 check( true === $r && ! file_exists( $d ) && ! get_option( 'cvm_disinstallato' ) && str_starts_with( $id, 'plugin-prova-spento-' ) && '' === trim( wp_remote_retrieve_body( $web ) ) && 404 === wp_remote_retrieve_response_code( $web ), 'plugin tolto senza disinstallarlo, copia chiusa al web', array( $r, $id, strlen( wp_remote_retrieve_body( $web ) ) ) );
-check( 2 === count( array_filter( scandir( Shelf::dir() ), static fn( $f ) => ! in_array( $f, XX nella cartella delle copie', scandir( Shelf::dir() ) );
+check( 2 === count( array_filter( scandir( Shelf::dir() ), static fn( $f ) => ! in_array( $f, array( '.', '..', 'copie' ), true ) ) ), 'nessun resto nella cartella delle copie', scandir( Shelf::dir() ) );
 $r = Shelf::back( $id );
 check( true === $r && file_get_contents( "$d/dentro/dati.bin" ) === $bin && is_dir( "$d/vuota" ) && ! Shelf::all(), 'plugin rimesso identico', $r );
 activate_plugin( 'prova-spento/prova-spento.php' );
