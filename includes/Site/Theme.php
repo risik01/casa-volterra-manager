@@ -20,6 +20,7 @@ final class Theme {
 	public static function init(): void {
 		add_action( 'load-themes.php', array( self::class, 'install' ) );
 		add_action( 'switch_theme', array( self::class, 'switched' ), 10, 3 );
+		add_filter( 'tgmpa_load', static fn( $x ) => self::active() ? false : $x, 99 ); // Il tema di prima chiede di rimettere Hotel Booking e Jetpack.
 		add_filter( 'wp_prepare_themes_for_js', array( self::class, 'card' ) );
 	}
 

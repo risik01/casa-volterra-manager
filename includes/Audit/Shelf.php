@@ -60,10 +60,14 @@ final class Shelf {
 		$out = self::dir() . '/' . $id . '.php';
 		$n   = 1;
 		if ( $plugin ) {
-			$n = self::pack( $src, $tmp );
+			try {
+				$n = self::pack( $src, $tmp );
+			} catch ( \Throwable $e ) { // Cartella che il server non lascia leggere.
+				$n = 0;
+			}
 			if ( ! $n ) {
 				@unlink( $tmp );
-				return self::no( 'La copia non è riuscita, non ho tolto niente. Forse manca spazio.' );
+				return self::no( 'La copia non è riuscita, non ho tolto niente. Forse manca spazio o una cartella non si può leggere.' );
 			}
 		}
 		$from = $plugin ? $tmp : $src;
@@ -144,6 +148,10 @@ final class Shelf {
 		$n = 0;
 		$i = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $src, \FilesystemIterator::SKIP_DOTS ), \RecursiveIteratorIterator::SELF_FIRST );
 		foreach ( $i as $f ) {
+			if ( ! $f->isLink() && ! is_readable( $f->getPathname() ) ) {
+				@chmod( $f->getPathname(), $f->isDir() ? 0755 : 0644 ); // phpcs:ignore
+				clearstatcache( true, $f->getPathname() );
+			}
 			$rel = str_replace( '\\', '/', substr( $f->getPathname(), strlen( $src ) + 1 ) );
 			if ( $f->isLink() || ! ( $f->isDir() ? $z->addEmptyDir( $rel ) : $z->addFile( $f->getPathname(), $rel ) ) ) {
 				$z->unchangeAll();

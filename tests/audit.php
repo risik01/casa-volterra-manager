@@ -92,6 +92,7 @@ file_put_contents( "$d/prova-spento.php", "<?php\n/* Plugin Name: Prova Spento\n
 file_put_contents( "$d/uninstall.php", "<?php update_option( 'cvm_disinstallato', 1 );" );
 file_put_contents( "$d/dentro/dati.bin", $bin = random_bytes( 300000 ) . '<?php echo 1; ?> <?= 2' );
 wp_cache_delete( 'plugins', 'plugins' );
+chmod( "$d/dentro", 0 );
 $r = Shelf::away( 'plugin', 'prova-spento' );
 $id = (string) array_key_last( Shelf::all() );
 $web = wp_remote_get( content_url( "cvm-archivio/$id.php" ) );

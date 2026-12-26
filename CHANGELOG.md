@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.40.1
+- Si tolgono anche i plugin con cartelle illeggibili. Via l'avviso del vecchio tema che chiedeva di rimettere Hotel Booking e Jetpack.
+
 ## 0.40.0
 - Controllo sito: plugin spenti e file dimenticati si tolgono dal sito tenendone una copia chiusa, da rimettere con un clic. Impostazioni e dati restano.
 
