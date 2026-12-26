@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.43.0
+- Google Analytics sul sito nuovo, solo per chi accetta: banner in italiano e inglese, scelta modificabile dal piede della pagina. Il codice arriva da Site Kit.
+- Privacy: la parte sui cookie cambia se Analytics è acceso.
+
 ## 0.42.1
 - I vecchi indirizzi degli articoli con la data portano all'articolo.
 - Pagina non trovata con la grafica del sito, in italiano e inglese.

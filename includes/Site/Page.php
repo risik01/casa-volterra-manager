@@ -599,7 +599,8 @@ final class Page {
 			$u  = (string) Settings::get( $k, '' );
 			$h .= '' !== $u ? '<a href="' . esc_url( self::inside( $u ) ) . '">' . esc_html( $n[ 'en' === self::$l ? 1 : 0 ] ) . '</a>' : '';
 		}
-		$h .= '</p></div></footer><dialog class="s-photo"><button type="button" class="s-x" aria-label="' . self::t( 'close' ) . '">' . Icons::get( 'close' ) . '</button><img alt=""><p aria-live="polite"></p>' . self::arrows() . '</dialog>';
+		$pv = (string) Settings::get( 'direct.privacy_url', '' );
+		$h .= Consent::link( self::$l ) . '</p></div></footer>' . Consent::banner( self::$l, '' !== $pv ? self::inside( $pv ) : '' ) . '<dialog class="s-photo"><button type="button" class="s-x" aria-label="' . self::t( 'close' ) . '">' . Icons::get( 'close' ) . '</button><img alt=""><p aria-live="polite"></p>' . self::arrows() . '</dialog>';
 		return $h . '<script src="' . esc_url( CVM_URL . 'assets/front/booking.js?ver=' . CVM_VERSION ) . '"></script><script src="' . esc_url( CVM_URL . 'assets/site/site.js?ver=' . CVM_VERSION ) . '"></script></body></html>';
 	}
 

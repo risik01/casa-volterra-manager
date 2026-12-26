@@ -132,6 +132,7 @@ final class LegalPages {
 	private static function privacy(): string {
 		$name = self::v( 'property.name', 'nome' );
 		$cam  = (int) Settings::get( 'property.camera_days', 0 );
+		$ga   = '' !== \CVM\Site\Consent::id();
 		return self::html(
 			array_filter( array(
 				array( 'Chi tratta i tuoi dati', 'Titolare del trattamento: ' . self::owner() . '. Gestisce la locazione turistica ' . $name . '.' ),
@@ -142,7 +143,7 @@ final class LegalPages {
 				array( 'Trasferimenti fuori dall\'Unione Europea', 'Alcuni fornitori, come Stripe, possono trattare dati fuori dall\'Unione Europea con le garanzie previste dagli articoli 45 e 46 del GDPR.' ),
 				array( 'Per quanto tempo', array( 'Foto del documento: fino alla ricevuta della Polizia, e comunque non oltre 7 giorni dopo la partenza.', 'Dati degli ospiti per la Polizia: fino alla ricevuta della comunicazione, poi si cancellano.', 'Ricevute di Alloggiati Web: 5 anni.', 'Documenti fiscali e dell\'imposta di soggiorno: 10 anni.', 'Messaggi e chat della guida: ' . (int) Settings::get( 'messages.retention_months', 24 ) . ' mesi dopo la partenza.', 'Iscrizione alle offerte: finché non ti cancelli.' ) ),
 				$cam ? array( 'Telecamera', 'All\'esterno c\'è una sola telecamera, che inquadra soltanto gli accessi. Serve per la sicurezza e per verificare gli arrivi, nel nostro legittimo interesse. Non ci sono telecamere all\'interno. Le registrazioni si cancellano dopo ' . $cam . ( 1 === $cam ? ' giorno' : ' giorni' ) . '.' ) : null,
-				array( 'Cookie', 'Il sito non usa cookie pubblicitari né statistiche sui visitatori. Usa solo cookie tecnici, per esempio quando si entra in un\'area riservata: per questi non serve un consenso. Il pagamento con carta avviene su una pagina di Stripe, che ha la sua informativa.' ),
+				array( 'Cookie', ( $ga ? 'Il sito non usa cookie pubblicitari. I cookie tecnici, per esempio quando si entra in un\'area riservata o per ricordare la tua scelta, non richiedono un consenso. Solo se accetti usiamo Google Analytics, di Google Ireland Limited, per contare le visite: salva i cookie _ga e _ga_…, che durano al massimo 2 anni, e i dati possono arrivare anche a Google LLC negli Stati Uniti, che aderisce al Data Privacy Framework. Se rifiuti non parte nulla. Puoi cambiare idea quando vuoi da “Scelta sui cookie”, in fondo a ogni pagina; dopo 6 mesi te lo richiediamo. ' : 'Il sito non usa cookie pubblicitari né statistiche sui visitatori. Usa solo cookie tecnici, per esempio quando si entra in un\'area riservata: per questi non serve un consenso. ' ) . 'Il pagamento con carta avviene su una pagina di Stripe, che ha la sua informativa.' ),
 				array( 'I tuoi diritti', 'Puoi chiedere accesso, correzione, cancellazione, limitazione e copia dei tuoi dati, oppure opporti, scrivendo a ' . self::v( 'property.owner_email', 'email per la privacy' ) . '. Alcuni dati non si possono cancellare finché la legge ci obbliga a tenerli. Puoi anche presentare reclamo al Garante per la protezione dei dati personali (garanteprivacy.it).' ),
 				array( 'Aggiornamenti', 'Versione del ' . wp_date( 'j F Y' ) . '.' ),
 			) )
@@ -151,6 +152,7 @@ final class LegalPages {
 
 	private static function privacy_en(): string {
 		$cam = (int) Settings::get( 'property.camera_days', 0 );
+		$ga  = '' !== \CVM\Site\Consent::id();
 		$ai  = 'off' !== Settings::get( 'messages.ai_mode', 'off' );
 		$ch  = \CVM\Modules::enabled( 'guide' ) && ! empty( \CVM\Guide\Store::get()['settings']['show_chat'] );
 		return self::html(
@@ -163,7 +165,7 @@ final class LegalPages {
 				array( 'Transfers outside the European Union', 'Some providers, such as Stripe, may process data outside the European Union with the safeguards set out in articles 45 and 46 of the GDPR.' ),
 				array( 'How long we keep it', array( 'Photos of the document: until the Police receipt, and in any case no later than 7 days after departure.', 'Guest details for the Police: until the receipt of the report, then they are deleted.', 'Alloggiati Web receipts: 5 years.', 'Tax and tourist tax documents: 10 years.', 'Messages and guide chat: ' . (int) Settings::get( 'messages.retention_months', 24 ) . ' months after departure.', 'Offer subscription: until you unsubscribe.' ) ),
 				$cam ? array( 'Camera', 'There is only one camera, outside, and it films only the entrances. It is there for security and to check arrivals, in our legitimate interest. There are no cameras inside. Recordings are deleted after ' . $cam . ( 1 === $cam ? ' day' : ' days' ) . '.' ) : null,
-				array( 'Cookies', 'This website uses no advertising cookies and no visitor statistics. It only uses technical cookies, for example when someone signs in to a private area: these need no consent. Card payments take place on a Stripe page, which has its own privacy notice.' ),
+				array( 'Cookies', ( $ga ? 'This website uses no advertising cookies. Technical cookies, for example when someone signs in to a private area or to remember your choice, need no consent. Only if you accept, we use Google Analytics, by Google Ireland Limited, to count visits: it stores the cookies _ga and _ga_…, which last up to 2 years, and data may also reach Google LLC in the United States, which takes part in the Data Privacy Framework. If you decline, nothing is sent. You can change your mind at any time from “Cookie choice” at the bottom of every page; we ask again after 6 months. ' : 'This website uses no advertising cookies and no visitor statistics. It only uses technical cookies, for example when someone signs in to a private area: these need no consent. ' ) . 'Card payments take place on a Stripe page, which has its own privacy notice.' ),
 				array( 'Your rights', 'You can ask to access, correct, delete, restrict or receive a copy of your data, or object to its use, by writing to ' . self::v( 'property.owner_email', 'email per la privacy' ) . '. Some data cannot be deleted while the law requires us to keep it. You can also complain to the Italian data protection authority (garanteprivacy.it). If the two versions differ, the Italian one prevails.' ),
 				array( 'Updates', 'Version of ' . gmdate( 'j F Y' ) . '.' ),
 			) ) )

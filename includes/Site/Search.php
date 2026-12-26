@@ -200,6 +200,12 @@ final class Search {
 				$map[ $a ] = $b;
 			}
 		}
+		if ( isset( $_POST['ga'] ) ) {
+			$ga = strtoupper( trim( sanitize_text_field( wp_unslash( $_POST['ga'] ) ) ) );
+			if ( $ga !== Consent::id() ) {
+				update_option( 'cvm_analytics', preg_match( '/^G-[A-Z0-9]{4,20}$/', $ga ) ? $ga : '', true );
+			}
+		}
 		preg_match_all( '/[\w-]{20,100}/', sanitize_text_field( wp_unslash( $_POST['google'] ?? '' ) ), $m );
 		self::put( array( 'redirects' => $map, 'google' => array_values( array_diff( array_unique( $m[0] ), array( 'google-site-verification' ) ) ) ) );
 		wp_safe_redirect( admin_url( 'admin.php?page=cvm-site&salvato=1#ricerca' ) );
@@ -211,6 +217,7 @@ final class Search {
 		echo '<section class="cvm-card cvm-section" id="ricerca"><h2>Google e vecchi indirizzi</h2><p>Mappa del sito: <a href="' . esc_url( home_url( '/sitemap-casa.xml' ) ) . '" target="_blank" rel="noopener">sitemap-casa.xml</a>. ' . ( $d['sent'] ? 'Bing e gli altri motori sono stati avvisati l\'ultima volta il ' . esc_html( wp_date( 'j F Y, H:i', (int) $d['sent'] ) ) . ( in_array( $d['answer'] ?? 0, array( 200, 202 ), true ) ? '' : ', ma non hanno accettato' ) . '.' : 'I motori di ricerca verranno avvisati al prossimo giro.' ) . '</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cvm_search_save">';
 		wp_nonce_field( 'cvm_search' );
+		echo '<p><label><strong>Google Analytics</strong><br><input type="text" class="regular-text" name="ga" placeholder="G-XXXXXXXXXX" value="' . esc_attr( Consent::id() ) . '"></label></p><p class="description">Conta le visite solo di chi accetta i cookie nel banner. Vuoto: niente Analytics e niente banner. Se lo cambi, ripubblica la privacy da Prenotazione diretta → Condizioni.</p>';
 		echo '<p><label><strong>Codice di verifica di Search Console</strong><br><input type="text" class="large-text" name="google" value="' . esc_attr( implode( ' ', $d['google'] ) ) . '"></label></p>' . ( $d['files'] ? '<p class="description">Verifica anche con il file ' . esc_html( implode( ', ', $d['files'] ) ) . '.</p>' : '' );
 		$t = '';
 		foreach ( $d['redirects'] as $a => $b ) {

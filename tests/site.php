@@ -167,6 +167,11 @@ check( 301 === (int) wp_remote_retrieve_response_code( $r ) && home_url( '/' . $
 $r = $net( '/2018/07/19/mai-esistito/' );
 check( 404 === (int) wp_remote_retrieve_response_code( $r ) && str_contains( wp_remote_retrieve_body( $r ), 'Questa pagina non c' ) && str_contains( wp_remote_retrieve_body( $r ), 'noindex' ), 'pagina che non esiste: grafica del sito' );
 check( str_contains( wp_remote_retrieve_body( $net( '/en/never-there/' ) ), 'This page is not here' ), 'pagina che non esiste in inglese' );
+check( ! str_contains( wp_remote_retrieve_body( $net( '/' ) ), 's-cookie' ), 'senza Analytics niente banner' );
+update_option( 'googlesitekit_analytics-4_settings', array( 'measurementID' => 'G-PROVA12345', 'useSnippet' => true ) );
+$b = wp_remote_retrieve_body( $net( '/en/' ) );
+check( str_contains( $b, 'data-ga="G-PROVA12345"' ) && str_contains( $b, 'Cookie choice' ) && ! str_contains( $b, 'googletagmanager' ), 'Analytics: banner col codice di Site Kit, nulla verso Google prima del consenso' );
+delete_option( 'googlesitekit_analytics-4_settings' );
 delete_option( 'cvm_site_on' );
 delete_option( 'cvm_search' );
 delete_user_meta( 1, $wpdb->prefix . 'googlesitekit_site_verification_meta' );

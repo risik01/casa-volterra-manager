@@ -66,6 +66,35 @@
 		from.addEventListener('change', function () { if (!from.value) { return; } to.min = plus(from.value, 1); if (!to.value || to.value <= from.value) { to.value = plus(from.value, 2); } });
 	}
 
+	/* Analytics: parte solo dopo il consenso. La scelta vale 6 mesi. */
+	var ck = document.querySelector('.s-cookie');
+	if (ck) {
+		var had = (document.cookie.match(/(?:^|; )cvm_cookie=(si|no)/) || [])[1], on = false, wasOpen;
+		var clean = function () { // Date, codici e link personali non escono dal sito: restano solo quelli delle campagne.
+			var u = new URLSearchParams(location.search), k = new URLSearchParams(); u.forEach(function (v, n) { if (/^(utm_|gclid$|gbraid$|wbraid$)/.test(n)) { k.set(n, v); } }); return location.origin + location.pathname + (k.toString() ? '?' + k : '');
+		};
+		var load = function () {
+			if (on) { return; } on = true;
+			window.dataLayer = window.dataLayer || []; window.gtag = function () { window.dataLayer.push(arguments); };
+			window.gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
+			window.gtag('js', new Date()); window.gtag('config', ck.dataset.ga, { page_location: clean(), allow_google_signals: false, allow_ad_personalization_signals: false });
+			var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(ck.dataset.ga); document.head.appendChild(s);
+		};
+		var wipe = function () {
+			var d = location.hostname.split('.');
+			document.cookie.split('; ').forEach(function (c) { var n = c.split('=')[0]; if (!/^_ga/.test(n)) { return; } for (var i = 0; i < d.length - 1; i++) { document.cookie = n + '=; path=/; max-age=0; domain=.' + d.slice(i).join('.'); } document.cookie = n + '=; path=/; max-age=0'; });
+		};
+		var choose = function (v) {
+			document.cookie = 'cvm_cookie=' + v + '; path=/; max-age=15552000; samesite=lax' + (location.protocol === 'https:' ? '; secure' : ''); ck.hidden = true;
+			if (wasOpen) { wasOpen.focus(); }
+			if (v === 'si') { load(); } else { window['ga-disable-' + ck.dataset.ga] = true; wipe(); if (on) { location.reload(); } }
+		};
+		if (had === 'si') { load(); } else if (!had) { ck.hidden = false; }
+		ck.querySelector('[data-yes]').addEventListener('click', function () { choose('si'); });
+		ck.querySelector('[data-no]').addEventListener('click', function () { choose('no'); });
+		each('[data-cookie]', function (b) { b.addEventListener('click', function () { wasOpen = b; ck.hidden = false; ck.querySelector('h2').focus(); }); });
+	}
+
 	/* Foto a tutto schermo */
 	var box = document.querySelector('.s-photo');
 	if (!box || !box.showModal) { return; }
