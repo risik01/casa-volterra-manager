@@ -59,52 +59,20 @@ final class Templates {
 				'en'     => "Check-in completed! ✅\n\nHi {name},\nyou have successfully completed your online check-in, thank you!\n\nI will now check the documents. Then I will send you the information to get into the apartment, with the access code.\n\nI wish you a pleasant stay!\n{host}",
 			),
 			'info'     => array(
-				'label'  => 'Documenti accettati, ecco la guida',
+				'label'  => 'Istruzioni per il soggiorno',
 				'anchor' => 'accepted',
 				'days'   => 0,
 				'time'   => '00:00',
-				'it'     => "Ciao {name},\ni documenti sono a posto, grazie! Il tuo check-in è confermato. ✅\n\nQui trovi la guida di {property}, con le informazioni utili per il tuo soggiorno:\n{guide_link}\n\nPrima dell'arrivo ti mando anche il codice per entrare, il parcheggio e il Wi-Fi.\n\nA presto,\n{host}",
-				'en'     => "Hi {name},\nyour documents are in order, thank you! Your check-in is confirmed. ✅\n\nHere is the guide to {property}, with useful information for your stay:\n{guide_link}\n\nBefore you arrive I will also send you the access code, parking and Wi-Fi details.\n\nSee you soon,\n{host}",
-			),
-			'arrival'  => array(
-				'label'  => 'Come arrivare',
-				'anchor' => 'arrival',
-				'days'   => -2,
-				'time'   => '10:00',
-				'it'     => "Ciao {name},\nti aspettiamo il {arrival} dalle {checkin_time}.\n\nIndirizzo: {address}\n\n{directions}\n\nA che ora pensi di arrivare?",
-				'en'     => "Hi {name},\nwe look forward to seeing you on {arrival} from {checkin_time}.\n\nAddress: {address}\n\n{directions}\n\nWhat time do you expect to arrive?",
-			),
-			'guide' => array(
-				'label'  => 'Guida della casa',
-				'anchor' => 'arrival',
-				'days'   => -1,
-				'time'   => '15:05',
-				'it'     => "Ciao {name},\nstai per arrivare a Volterra! Ecco tutte le informazioni necessarie per il tuo soggiorno a {property}.\n\n📍 Indirizzo\n{address}\nhttps://www.google.com/maps/search/?api=1&query=Vicolo+Chinzica+28+Volterra\n\n🕒 Orari\n• Check-in: {arrival} dalle ore {checkin_time}\n• Check-out: {departure} entro le ore {checkout_time}\n\n🔑 Accesso all'appartamento\nAccanto alla porta d'ingresso troverai una cassetta di sicurezza contenente le chiavi.\nIl codice per aprirla è {lockbox_code}.\nUna volta ritirate le chiavi, ricordati di richiudere la cassetta e di modificare la combinazione.\n\n🚗 Parcheggio\nIn auto non si arriva alla porta. Ti consiglio il parcheggio Gioconovo, in Viale Franco Porretti, a pochi minuti a piedi dall'appartamento.\nhttps://www.google.com/maps/search/?api=1&query=Parcheggio+Gioconovo+Volterra\n\n📶 Wi-Fi\n• Rete: {wifi_name}\n• Password: {wifi_password}\n\n📖 La tua guida\n{guide_link}\n\n🌐 Sito web\nhttps://www.casa-volterra.it/\n\nPer qualsiasi necessità, prima o durante il soggiorno, rispondi qui o scrivimi su WhatsApp: {phone}\n\n{host}",
-				'en'     => "Hi {name},\nyou are about to arrive in Volterra! Here is all the information you need for your stay at {property}.\n\n📍 Address\n{address}\nhttps://www.google.com/maps/search/?api=1&query=Vicolo+Chinzica+28+Volterra\n\n🕒 Times\n• Check-in: {arrival} from {checkin_time}\n• Check-out: {departure} by {checkout_time}\n\n🔑 Getting into the apartment\nNext to the front door you will find a key box with the keys inside.\nThe code to open it is {lockbox_code}.\nOnce you have taken the keys, please close the box and scramble the code.\n\n🚗 Parking\nYou cannot drive up to the door. I recommend the Gioconovo car park, in Viale Franco Porretti, a few minutes' walk from the apartment.\nhttps://www.google.com/maps/search/?api=1&query=Parcheggio+Gioconovo+Volterra\n\n📶 Wi-Fi\n• Network: {wifi_name}\n• Password: {wifi_password}\n\n📖 Your guide\n{guide_link}\n\n🌐 Website\nhttps://www.casa-volterra.it/\n\nIf you need anything, before or during your stay, reply here or write to me on WhatsApp: {phone}\n\n{host}",
-			),
-			'welcome' => array(
-				'label'  => 'Benvenuto, il giorno dell\'arrivo',
-				'anchor' => 'arrival',
-				'days'   => 0,
-				'time'   => '08:30',
-				'it'     => "Ciao {name},\noggi è il giorno del tuo arrivo! 🏡\n\nLa casa è pronta per il check-in dalle ore {checkin_time}. Da quel momento puoi arrivare quando vuoi, in completa autonomia.\n\nIl codice, il parcheggio e il Wi-Fi sono anche nella tua guida:\n{guide_link}\n\nBuon viaggio!\n{host}",
-				'en'     => "Hi {name},\ntoday is the day you arrive! 🏡\n\nThe house is ready for check-in from {checkin_time}. From then on you can arrive whenever you like and let yourself in.\n\nThe code, parking and Wi-Fi are also in your guide:\n{guide_link}\n\nHave a good trip!\n{host}",
+				'it'     => "Ciao {name},\ni documenti sono a posto, grazie! Il tuo check-in è confermato. ✅\n\nEcco tutte le informazioni necessarie per il tuo soggiorno a {property}.\n\n📍 Indirizzo\n{address}\nhttps://www.google.com/maps/search/?api=1&query=Vicolo+Chinzica+28+Volterra\n\n🕒 Orari\n• Check-in: {arrival} dalle ore {checkin_time}\n• Check-out: {departure} entro le ore {checkout_time}\n\n🔑 Accesso all'appartamento\nAccanto alla porta d'ingresso troverai una cassetta di sicurezza contenente le chiavi.\nIl codice per aprirla è {lockbox_code}.\nUna volta ritirate le chiavi, ricordati di richiudere la cassetta e di modificare la combinazione.\n\n🚗 Parcheggio\nIn auto non si arriva alla porta. Ti consiglio il parcheggio Gioconovo, in Viale Franco Porretti, a pochi minuti a piedi dall'appartamento.\nhttps://www.google.com/maps/search/?api=1&query=Parcheggio+Gioconovo+Volterra\n\n📶 Wi-Fi\n• Rete: {wifi_name}\n• Password: {wifi_password}\n\n📖 La tua guida\n{guide_link}\n\n🌐 Sito web\nhttps://www.casa-volterra.it/\n\nPer qualsiasi necessità, prima o durante il soggiorno, rispondi qui o scrivimi su WhatsApp: {phone}\n\n{host}",
+				'en'     => "Hi {name},\nyour documents are in order, thank you! Your check-in is confirmed. ✅\n\nHere is all the information you need for your stay at {property}.\n\n📍 Address\n{address}\nhttps://www.google.com/maps/search/?api=1&query=Vicolo+Chinzica+28+Volterra\n\n🕒 Times\n• Check-in: {arrival} from {checkin_time}\n• Check-out: {departure} by {checkout_time}\n\n🔑 Getting into the apartment\nNext to the front door you will find a key box with the keys inside.\nThe code to open it is {lockbox_code}.\nOnce you have taken the keys, please close the box and scramble the code.\n\n🚗 Parking\nYou cannot drive up to the door. I recommend the Gioconovo car park, in Viale Franco Porretti, a few minutes' walk from the apartment.\nhttps://www.google.com/maps/search/?api=1&query=Parcheggio+Gioconovo+Volterra\n\n📶 Wi-Fi\n• Network: {wifi_name}\n• Password: {wifi_password}\n\n📖 Your guide\n{guide_link}\n\n🌐 Website\nhttps://www.casa-volterra.it/\n\nIf you need anything, before or during your stay, reply here or write to me on WhatsApp: {phone}\n\n{host}",
 			),
 			'checkout' => array(
-				'label'  => 'Promemoria per la partenza',
+				'label'  => 'Saluti e istruzioni per la partenza',
 				'anchor' => 'departure',
 				'days'   => -1,
 				'time'   => '17:00',
-				'it'     => "Ciao {name},\nspero che il soggiorno stia andando bene! Ti ricordo che domani il check-out è entro le ore {checkout_time}.\n\nQuando esci, chiudi la porta, rimetti le chiavi nella cassetta di sicurezza e modifica la combinazione.\n\nGrazie e buona serata!\n{host}",
-				'en'     => "Hi {name},\nI hope you are enjoying your stay! A quick reminder that check-out tomorrow is by {checkout_time}.\n\nWhen you leave, close the door, put the keys back in the key box and scramble the code.\n\nThank you and have a lovely evening!\n{host}",
-			),
-			'thanks'   => array(
-				'label'  => 'Ringraziamento e recensione',
-				'anchor' => 'departure',
-				'days'   => 1,
-				'time'   => '11:00',
-				'it'     => "Ciao {name},\ngrazie per aver soggiornato a {property}!\n\nSe ti è piaciuta la casa, una recensione ci aiuta molto.\n\nSperiamo di rivederti a Volterra!\n{host}",
-				'en'     => "Hi {name},\nthank you for staying at {property}!\n\nIf you liked the house, a review helps us a lot.\n\nWe hope to see you again in Volterra!\n{host}",
+				'it'     => "Ciao {name},\ngrazie per aver scelto {property}! Spero che vi siate trovati bene.\n\nTi ricordo che domani il check-out è entro le ore {checkout_time}.\n\n🔑 Prima di partire\nChiudi la porta, rimetti le chiavi nella cassetta di sicurezza accanto all'ingresso, richiudila e modifica la combinazione.\n\nSe hai bisogno di aiuto, rispondi qui o scrivimi su WhatsApp: {phone}\n\nBuon viaggio e a presto!\n{host}",
+				'en'     => "Hi {name},\nthank you for choosing {property}! I hope you have enjoyed your stay.\n\nA quick reminder that check-out tomorrow is by {checkout_time}.\n\n🔑 Before you leave\nClose the door, put the keys back in the key box next to the entrance, close it and scramble the code.\n\nIf you need any help, reply here or write to me on WhatsApp: {phone}\n\nHave a good trip and see you soon!\n{host}",
 			),
 		);
 	}
@@ -127,7 +95,7 @@ final class Templates {
 		);
 		foreach ( self::defaults() as $k => $t ) {
 			if ( 'accepted' !== $t['anchor'] ) {
-				$s[ "messages.{$k}_mode" ] = array( 'type' => 'select', 'default' => 'completed' === $t['anchor'] ? 'auto' : ( in_array( $k, array( 'arrival', 'documents3' ), true ) ? 'off' : 'suggest' ), 'options' => 'completed' === $t['anchor'] ? array( 'off' => 'Spento', 'auto' => 'Lo invia da solo' ) : array( 'off' => 'Spento', 'suggest' => 'Lo prepara, approvo io', 'auto' => 'Lo invia da solo' ), 'label' => 'Modalità' );
+				$s[ "messages.{$k}_mode" ] = array( 'type' => 'select', 'default' => 'completed' === $t['anchor'] ? 'auto' : ( in_array( $k, array( 'documents3' ), true ) ? 'off' : 'suggest' ), 'options' => 'completed' === $t['anchor'] ? array( 'off' => 'Spento', 'auto' => 'Lo invia da solo' ) : array( 'off' => 'Spento', 'suggest' => 'Lo prepara, approvo io', 'auto' => 'Lo invia da solo' ), 'label' => 'Modalità' );
 			}
 			if ( ! in_array( $t['anchor'], array( 'booked', 'completed', 'accepted' ), true ) ) {
 				$s[ "messages.{$k}_days" ] = array( 'type' => 'int', 'default' => $t['days'], 'min' => -60, 'max' => 30, 'label' => 'arrival' === $t['anchor'] ? 'Giorni dall\'arrivo (−2 = due giorni prima)' : 'Giorni dalla partenza (1 = il giorno dopo)' );
@@ -181,7 +149,7 @@ final class Templates {
 	}
 
 	/** Impronte dei testi di partenza fino alla 0.35: chi non li aveva cambiati riceve quelli nuovi. */
-	private const OLD = array( '14c0359b2bbf', '4a3d5fe1976d', 'fada2ccedc9a', 'faee73ca8c07', '9d18f87aa45a', '528be5eaf281', '4727478a0ea9', '88ab886e227b', '9064f90b93df', '85b7fb989ca4', '4058c5bfebb3', 'b8257beaaad9', '22563ebc7eff', '25f6bbcc62b4', 'fb74910c246c', '55450d93238a', '1a3d2043502d', '9d4d123bfdc7', 'f765fe87268a', '39dc0bcb1fb1', '9c0d99ee310c', '61f3d221872a', '25966cd048db', '86c5690b11cd', '98b405a79fb4', 'b3d7a8268098', '9e474978f30b', 'c2f127065c7d', '72425f1e4d8e', '871cba7b8696', 'e3abd6eb72db', '291183c8c88c', '1c7de4cb4b16', '642c97dc57c4', 'f4b9a3c44e0c', '253897b5ee63', '4f4c2601c3b9', '3fb266f6e8dc', '1fbd6787a32e', 'b592a2b419fb', '32166c9a9910', '6e0db4df99fc', '491d28cf7f2b', '1fe82560fb09', '02c3646d66dd', '89c619c5b497', '2b2f8e2d0bc8', '052f15b2da56', 'a70677200529', '90c6e2d0c765', 'ba83f3fa01b1', 'f2da9422a08e', 'd6f4131781b8', 'f2e84db76faf', 'e547274f9dc0', '7f3670b4f80b', '54c4c8078aad', '285a9d48549e', 'd45c1f2c5290', '0010e9e94a38', '7c09d244088f', '238f83c73ca6', 'f00c6ec2f688', '529d8be30543', '2d51f5a2760a', '29255172552b', 'e0aa5235b860', '445a0aa23eb5', '05dae533dd75', '8799337e7ccf', '5e336eb0c3f5', 'cca32496c0c7', 'df757f901abc', '6bbc2ec18168', '85f0eb3f33c3', 'e12d99ed453f', 'bbdb5666413d', 'fd43a2d7a3b5', '8e80c04e31c7', 'af92ca6d4e60', '4d06ecb38c7f', '32fdedd2bed1', '015684c56a01', '84929e6b447d' );
+	private const OLD = array( '14c0359b2bbf', '4a3d5fe1976d', 'fada2ccedc9a', 'faee73ca8c07', '9d18f87aa45a', '528be5eaf281', '4727478a0ea9', '88ab886e227b', '9064f90b93df', '85b7fb989ca4', '4058c5bfebb3', 'b8257beaaad9', '22563ebc7eff', '25f6bbcc62b4', 'fb74910c246c', '55450d93238a', '1a3d2043502d', '9d4d123bfdc7', 'f765fe87268a', '39dc0bcb1fb1', '9c0d99ee310c', '61f3d221872a', '25966cd048db', '86c5690b11cd', '98b405a79fb4', 'b3d7a8268098', '9e474978f30b', 'c2f127065c7d', '72425f1e4d8e', '871cba7b8696', 'e3abd6eb72db', '291183c8c88c', '1c7de4cb4b16', '642c97dc57c4', 'f4b9a3c44e0c', '253897b5ee63', '4f4c2601c3b9', '3fb266f6e8dc', '1fbd6787a32e', 'b592a2b419fb', '32166c9a9910', '6e0db4df99fc', '491d28cf7f2b', '1fe82560fb09', '02c3646d66dd', '89c619c5b497', '2b2f8e2d0bc8', '052f15b2da56', 'a70677200529', '90c6e2d0c765', 'ba83f3fa01b1', 'f2da9422a08e', 'd6f4131781b8', 'f2e84db76faf', 'e547274f9dc0', '7f3670b4f80b', '54c4c8078aad', '285a9d48549e', 'd45c1f2c5290', '0010e9e94a38', '7c09d244088f', '238f83c73ca6', 'f00c6ec2f688', '529d8be30543', '2d51f5a2760a', '29255172552b', 'e0aa5235b860', '445a0aa23eb5', '05dae533dd75', '8799337e7ccf', '5e336eb0c3f5', 'cca32496c0c7', 'df757f901abc', '6bbc2ec18168', '85f0eb3f33c3', 'e12d99ed453f', 'bbdb5666413d', 'fd43a2d7a3b5', '8e80c04e31c7', 'af92ca6d4e60', '4d06ecb38c7f', '32fdedd2bed1', '015684c56a01', '84929e6b447d', '5f1607e84105', '719c07a0ea98', '5087a19ead29', '5aff28d29c76', 'c260a00e9543', 'f38aa965a1e7', '1aa67a070a0f', '86a45a2796d3', '627a458f2cbd', '39bd57171d9d', 'bcafb0ad169f', '1e63044646cd' );
 
 	public static function migrate(): void {
 		$o = get_option( Settings::OPTION, array() );
@@ -189,7 +157,7 @@ final class Templates {
 			return;
 		}
 		$m = $o['messages'];
-		foreach ( array( 'confirm', 'documents', 'documents2', 'documents3', 'completed', 'info', 'guide', 'welcome', 'checkout', 'thanks' ) as $k ) {
+		foreach ( array( 'confirm', 'documents', 'documents2', 'documents3', 'completed', 'info', 'checkout' ) as $k ) {
 			foreach ( array( 'it', 'en', 'de', 'fr', 'es', 'nl' ) as $l ) {
 				$t = (string) preg_replace( '/\s+/', ' ', trim( (string) ( $m[ "{$k}_{$l}" ] ?? '' ) ) );
 				if ( '' !== $t && in_array( substr( md5( $t ), 0, 12 ), self::OLD, true ) ) {
@@ -202,8 +170,10 @@ final class Templates {
 				unset( $m[ "{$k}_days" ], $m[ "{$k}_time" ] );
 			}
 		}
-		if ( -1 === (int) ( $m['guide_days'] ?? 0 ) && '11:00' === ( $m['guide_time'] ?? '' ) ) {
-			unset( $m['guide_time'] ); // Adesso contiene il codice, che si può dare dalle 15 del giorno prima.
+		foreach ( array_keys( $m ) as $k ) { // Messaggi tolti: la 0.36.1 ne tiene uno solo con tutte le istruzioni.
+			if ( preg_match( '/^(arrival|guide|welcome|thanks)_(mode|days|time|it|en|de|fr|es|nl)$/', (string) $k ) ) {
+				unset( $m[ $k ] );
+			}
 		}
 		$o['messages'] = $m;
 		update_option( Settings::OPTION, $o, false );
@@ -272,24 +242,30 @@ final class Templates {
 			$lang = 'en';
 			$text = (string) Settings::get( "messages.{$key}_en", self::defaults()[ $key ]['en'] );
 		}
-		return self::fill( $text, self::access( $b ) + self::vars( $b, $lang ) );
+		return self::fill( $text, self::access( $b, 'info' === $key ) + self::vars( $b, $lang ) );
 	}
 
-	/** Codice e Wi-Fi: solo a documenti accettati e, per il codice, a ridosso dell'arrivo. Prima restano vuoti e il messaggio non parte. @param array<string,mixed> $b @return array<string,string> */
-	private static function access( array $b ): array {
-		$on = \CVM\Modules::enabled( 'guide' ) && ! empty( $b['id'] );
-		$ok = $on && \CVM\Guide\Service::unlocked( $b );
+	/**
+	 * Codice e Wi-Fi, solo a documenti accettati. Il messaggio con le istruzioni parte in quel momento e ha già il codice;
+	 * in ogni altro messaggio il codice resta vuoto (e il messaggio non parte) fino a ridosso dell'arrivo.
+	 *
+	 * @param array<string,mixed> $b
+	 * @return array<string,string>
+	 */
+	private static function access( array $b, bool $now ): array {
+		$ok   = \CVM\Modules::enabled( 'guide' ) && ! empty( $b['id'] ) && 'confirmed' === ( $b['status'] ?? '' ) && \CVM\Guide\Service::unlocked( $b );
+		$code = $ok && ( $now ? 'after' !== \CVM\Guide\Service::phase( $b ) : \CVM\Guide\Service::code_visible( $b ) );
 		return array(
-			'lockbox_code'  => $on && \CVM\Guide\Service::code_visible( $b ) ? \CVM\Secrets::get( 'lockbox_code' ) : '',
+			'lockbox_code'  => $code ? \CVM\Secrets::get( 'lockbox_code' ) : '',
 			'wifi_name'     => $ok ? (string) \CVM\Guide\Store::get()['settings']['wifi_name'] : '',
 			'wifi_password' => $ok ? \CVM\Secrets::get( 'wifi_password' ) : '',
 		);
 	}
 
-	/** Il testo di questo modello contiene il codice della cassetta? @param array<string,mixed> $b */
-	public static function has_code( string $key, array $b ): bool {
+	/** Il testo di questo modello, nella lingua dell'ospite, usa il segnaposto? @param array<string,mixed> $b */
+	public static function uses( string $key, array $b, string $var ): bool {
 		$l = self::lang( $b );
-		return str_contains( (string) Settings::get( "messages.{$key}_{$l}", self::defaults()[ $key ][ $l ] ?? Translations::get( $key, $l ) ), '{lockbox_code}' );
+		return str_contains( (string) Settings::get( "messages.{$key}_{$l}", self::defaults()[ $key ][ $l ] ?? Translations::get( $key, $l ) ), $var );
 	}
 
 	/**

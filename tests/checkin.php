@@ -51,7 +51,8 @@ Settings::update( array( 'checkin' => $def, 'modules' => array( 'checkin' => tru
 Secrets::set( 'stripe_test_secret', 'sk_test_x' );
 Secrets::set( 'stripe_test_webhook', 'whsec_t' );
 Secrets::set( 'lockbox_code', '9341' );
-update_option( GuideStore::OPTION, array( 'settings' => array( 'show_weather' => false ), 'sections' => array( array( 'id' => 'a', 'icon' => '🔑', 'title' => 'Accesso', 'body' => 'Codice {lockbox_code}', 'when' => array( 'before', 'during', 'after' ), 'active' => true, 'tr' => array() ) ) ), false );
+Secrets::set( 'wifi_password', 'segreta1' );
+update_option( GuideStore::OPTION, array( 'settings' => array( 'show_weather' => false, 'wifi_name' => 'Rete' ), 'sections' => array( array( 'id' => 'a', 'icon' => '🔑', 'title' => 'Accesso', 'body' => 'Codice {lockbox_code}', 'when' => array( 'before', 'during', 'after' ), 'active' => true, 'tr' => array() ) ) ), false );
 
 $GLOBALS['st'] = array();
 $GLOBALS['calls'] = 0;
@@ -214,7 +215,7 @@ check( 1 === count( $before ) && str_contains( $before[0]['subject'], 'Documenti
 check( ! Guide::unlocked( $b4 ) && str_contains( Page::html( $b4, $tk, 'it' ), 'Non devi fare altro' ) && ! str_contains( GuidePage::html( $b4, $tk, 'it' ), '9341' ), 'in attesa: guida chiusa, l\'ospite sa che non deve fare altro' );
 check( 401 !== $do( $b4, 'identify' )->get_status() && Guide::unlocked( $b4 ), 'accettato: guida aperta' );
 $m2 = end( $GLOBALS['mails'] );
-check( 2 === count( $GLOBALS['mails'] ) && str_contains( wp_json_encode( $m2['to'] ), 'a@example.com' ) && str_contains( $m2['message'], 'cvm_guide' ) && ! str_contains( $m2['message'], '{' ) && ! str_contains( $m2['message'], '9341' ), 'accettato: parte il messaggio con tutte le informazioni', $m2['message'] ?? '' );
+check( 2 === count( $GLOBALS['mails'] ) && str_contains( wp_json_encode( $m2['to'] ), 'a@example.com' ) && str_contains( $m2['message'], 'cvm_guide' ) && ! str_contains( $m2['message'], '{' ) && str_contains( $m2['message'], '9341' ), 'accettato: parte il messaggio con tutte le informazioni', $m2['message'] ?? '' );
 Service::advance( $b4 );
 check( 2 === count( $GLOBALS['mails'] ), 'le informazioni non partono due volte' );
 check( Guide::code_visible( $b4 ) && str_contains( GuidePage::html( $b4, $tk, 'it' ), '9341' ), 'codice nella guida a ridosso dell\'arrivo, senza altri clic' );

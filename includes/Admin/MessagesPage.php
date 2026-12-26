@@ -248,13 +248,12 @@ final class MessagesPage {
 			'documents'  => 'Solo se il check-in non è ancora completo.',
 			'documents2' => 'Solo se il check-in non è ancora completo.',
 			'documents3' => 'Solo se il check-in non è ancora completo.',
-			'guide'      => 'Solo se la guida è sbloccata, cioè dopo che hai accettato i documenti.',
-			'welcome'    => 'Solo se la guida è sbloccata, cioè dopo che hai accettato i documenti.',
+			'info'       => 'Contiene il codice della cassetta. Se cambi il codice, rimandalo a chi lo ha già ricevuto: Ospiti, apri la prenotazione, "Rimanda le informazioni".',
 			'confirm'    => 'Chi prenota dal tuo sito riceve già l\'email di conferma: a loro non si ripete.',
 		);
 		Form::open( 'messages', $paths, 'cvm-messages&tab=modelli' );
 		$on = (bool) Settings::get( 'messages.auto_enabled', false );
-		echo '<section class="cvm-card cvm-section"><h2>Messaggi automatici</h2>' . ( $on ? '' : '<p class="cvm-tpl-off">Ora sono spenti: niente parte a orario. Prepara testi e orari con calma e accendili quando Smoobu e MyVikey non scrivono più. "Check-in completato" e "Documenti accettati" rispondono solo a chi usa il check-in di questo plugin.</p>' );
+		echo '<section class="cvm-card cvm-section"><h2>Messaggi automatici</h2>' . ( $on ? '' : '<p class="cvm-tpl-off">Ora sono spenti: niente parte a orario. Prepara testi e orari con calma e accendili quando Smoobu e MyVikey non scrivono più. "Check-in completato" e "Istruzioni per il soggiorno" rispondono solo a chi usa il check-in di questo plugin.</p>' );
 		Form::table( array( 'messages.auto_enabled', 'messages.quiet_from', 'messages.quiet_to', 'messages.signature' ) );
 		echo '<details><summary>Altre opzioni</summary>';
 		Form::table( array( 'messages.notify_email', 'messages.guide_url', 'messages.checkin_url', 'messages.retention_months' ) );

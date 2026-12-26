@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.36.1
+- Meno messaggi: quando accetti i documenti ne parte uno solo, con accesso, parcheggio, Wi-Fi e guida. Uno solo anche prima della partenza.
+
 ## 0.36.0
 - Messaggi rifatti sui testi già usati con MyVikey e Smoobu. Il giorno prima dell'arrivo l'ospite riceve indirizzo, orari, codice, parcheggio e Wi-Fi.
 - Codice e Wi-Fi entrano nei messaggi solo a documenti accettati e a ridosso dell'arrivo.

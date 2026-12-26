@@ -325,10 +325,10 @@ final class Service {
 				if ( str_starts_with( $key, 'documents' ) && \CVM\Checkin\Module::done( $b ) ) {
 					continue; // Ha già fatto tutto.
 				}
-				if ( in_array( $key, array( 'guide', 'welcome' ), true ) && \CVM\Guide\Module::waiting( $b ) ) {
+				if ( Templates::uses( $key, $b, '{guide_link}' ) && \CVM\Guide\Module::waiting( $b ) ) {
 					continue; // Documenti o tassa mancanti: se ne riparla al prossimo giro.
 				}
-				if ( Templates::has_code( $key, $b ) && ! \CVM\Guide\Service::code_visible( $b, $now ) ) {
+				if ( Templates::uses( $key, $b, '{lockbox_code}' ) && ! \CVM\Guide\Service::code_visible( $b, $now ) ) {
 					continue; // Il codice si dà solo a ridosso dell'arrivo.
 				}
 				$dedupe = "auto:{$key}:{$b['id']}";

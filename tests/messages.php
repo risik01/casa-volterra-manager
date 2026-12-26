@@ -149,12 +149,12 @@ foreach ( Templates::defaults() as $k => $t ) {
 }
 $keep = get_option( Settings::OPTION );
 $o    = $keep;
-$o['messages'] = array( 'guide_it' => "Buongiorno {name},\r\noggi si parte! Qui trovi la guida della casa, con tutto quello che serve e i nostri consigli su Volterra:\n{guide_link}\n\nBuon viaggio!", 'confirm_it' => 'Testo mio', 'guide_days' => 0, 'guide_time' => '09:00' ) + $o['messages'];
+$o['messages'] = array( 'guide_it' => "Buongiorno {name},\r\noggi si parte! Qui trovi la guida della casa, con tutto quello che serve e i nostri consigli su Volterra:\n{guide_link}\n\nBuon viaggio!", 'confirm_it' => 'Testo mio', 'guide_days' => 0, 'guide_time' => '09:00', 'checkout_it' => "Ciao {name},\nspero che il soggiorno stia andando bene. Ti ricordo che domani il check-out è entro le {checkout_time}.\n\nGrazie e buona serata!" ) + $o['messages'];
 update_option( Settings::OPTION, $o );
 update_option( 'cvm_db_version', CVM_DB_VERSION - 1 );
 CVM\Installer::maybe_upgrade();
 $n = get_option( Settings::OPTION )['messages'];
-check( ! isset( $n['guide_it'], $n['guide_days'] ) && ! isset( $n['guide_it'] ) && 'Testo mio' === $n['confirm_it'] && str_contains( (string) Settings::get( 'messages.guide_it' ), 'stai per arrivare' ), 'aggiornamento: testi vecchi sostituiti, i tuoi restano' );
+check( ! isset( $n['guide_it'] ) && ! isset( $n['guide_days'] ) && ! isset( $n['checkout_it'] ) && 'Testo mio' === $n['confirm_it'] && str_contains( (string) Settings::get( 'messages.checkout_it' ), 'grazie per aver scelto' ), 'aggiornamento: testi vecchi sostituiti, i tuoi restano' );
 update_option( Settings::OPTION, $keep );
 Settings::flush_cache();
 check( 200 === rest( 'template-test', array( 'lang' => 'it', 'body' => 'Ciao {name}, {guide_link}' ) )->get_status() && 400 === rest( 'template-test', array( 'lang' => 'it', 'body' => '{boh}' ) )->get_status(), 'prova per email' );
@@ -164,7 +164,7 @@ $wpdb->query( $wpdb->prepare( 'DELETE FROM ' . Bookings::table() . ' WHERE id = 
 $wpdb->query( 'DELETE FROM ' . Messages::table() );
 $GLOBALS['posts'] = array();
 $b = book( '102', Util::add_days( $today, 2 ), Util::add_days( $today, 5 ) );
-$m = array( 'arrival_mode' => 'auto', 'arrival_days' => -2, 'arrival_time' => '10:00' );
+$m = array( 'documents3_mode' => 'auto', 'documents3_days' => -2, 'documents3_time' => '10:00', 'documents3_it' => 'Ciao {name}, {directions}', 'documents3_en' => 'Hi {name}, {directions}', 'documents3_de' => '' );
 Settings::update( array( 'messages' => $m + array( 'auto_enabled' => false ) ) );
 check( 0 === array_sum( Service::automate( $noon ) ), 'interruttore generale spento: non prepara nulla' );
 Settings::update( array( 'messages' => array( 'auto_enabled' => true ) ) );
@@ -183,7 +183,7 @@ Service::automate( $noon + 600 );
 check( 1 === count( $GLOBALS['posts'] ), 'mai inviato due volte' );
 $c = book( '103', Util::add_days( $today, 1 ), Util::add_days( $today, 4 ), array( 'lang' => 'de', 'booked_at' => Util::ts_to_mysql( $noon - 1200 ) ) );
 $r = Service::automate( $noon );
-check( 1 === $r['sent'] && str_contains( end( $GLOBALS['posts'] )[0]['message'], 'Ring number 28.' ), 'prenotazione dell\'ultimo minuto: istruzioni subito, in inglese', $r );
+check( 0 === array_sum( $r ) && str_contains( Templates::render( 'documents3', $c )['body'], 'Ring number 28.' ), 'ultimo minuto: niente promemoria; lingua senza testo: inglese', $r );
 book( '104', Util::add_days( $today, 1 ), Util::add_days( $today, 6 ) );
 check( 0 === array_sum( Service::automate( $noon ) ), 'prenotazione importata col momento già passato: nessun arretrato' );
 Settings::update( array( 'messages' => array( 'confirm_mode' => 'auto' ) ) );
