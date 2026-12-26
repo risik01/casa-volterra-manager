@@ -31,6 +31,7 @@ final class Module {
 	}
 
 	public static function plan(): void {
+		Shelf::sweep();
 		Shield::close_log(); // I plugin caricati prima di questo possono ricrearlo.
 		$s    = self::state();
 		$full = '1' === wp_date( 'N' ) || empty( $s['steps'] );
@@ -111,6 +112,15 @@ final class Module {
 		if ( 'usage' === $do ) {
 			self::save( array( 'usage' => Usage::map(), 'usage_at' => time() ) );
 			return new \WP_REST_Response( array( 'ok' => true ) );
+		}
+		if ( preg_match( '/^(via|torna):(.+)$/s', $do, $m ) ) { // via:plugin/nome, via:file/nome, torna:copia
+			if ( function_exists( 'set_time_limit' ) ) {
+				@set_time_limit( 180 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			}
+			ignore_user_abort( true );
+			$p  = explode( '/', $m[2], 2 );
+			$ok = 'torna' === $m[1] ? Shelf::back( $m[2] ) : Shelf::away( 'file' === $p[0] ? 'file' : 'plugin', (string) ( $p[1] ?? '' ) );
+			return is_wp_error( $ok ) ? $ok : new \WP_REST_Response( array( 'ok' => true ) );
 		}
 		if ( ! isset( Checks::STEPS[ $do ] ) ) {
 			return new \WP_Error( 'cvm_error', 'Controllo sconosciuto.', array( 'status' => 400 ) );

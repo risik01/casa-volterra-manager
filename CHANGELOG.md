@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.40.0
+- Controllo sito: plugin spenti e file dimenticati si tolgono dal sito tenendone una copia chiusa, da rimettere con un clic. Impostazioni e dati restano.
+
 ## 0.39.4
 - La mappa per Google di Rank Math non usa più la copia conservata.
 

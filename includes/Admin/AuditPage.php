@@ -3,6 +3,7 @@ namespace CVM\Admin;
 
 use CVM\Audit\Checks;
 use CVM\Audit\Module;
+use CVM\Audit\Shelf;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -33,8 +34,38 @@ final class AuditPage {
 			}
 			echo '</section>';
 		}
+		self::shelf();
 		self::plugins( $s );
 		echo '</div>';
+	}
+
+	private static function shelf(): void {
+		$rows = array();
+		foreach ( Shelf::idle() as $slug => $p ) {
+			$rows[] = array( 'via:plugin/' . $slug, $p['name'] . ' ' . $p['version'], 'Plugin spento', ! str_starts_with( $slug, 'casa-volterra-tv' ) );
+		}
+		foreach ( Shelf::strays() as $f ) {
+			$rows[] = array( 'via:file/' . $f, $f, 'File nella cartella principale', true );
+		}
+		$kept = Shelf::all();
+		if ( ! $rows && ! $kept ) {
+			return;
+		}
+		echo '<section class="cvm-card cvm-section"><h2>Plugin e file da togliere</h2><p>Li tolgo dal sito e ne tengo una copia che dal web non si apre. Impostazioni e dati restano: puoi rimetterli quando vuoi.</p>';
+		if ( $rows ) {
+			echo '<div data-audit-list>';
+			foreach ( $rows as $r ) {
+				echo '<p><label><input type="checkbox" value="' . esc_attr( $r[0] ) . '"' . checked( $r[3], true, false ) . '> ' . esc_html( $r[1] ) . ' <span class="cvm-muted">' . esc_html( $r[2] ) . '</span></label></p>';
+			}
+			echo '<p><button type="button" class="button button-primary" data-audit-run="scelti">Togli quelli scelti</button> <span class="cvm-result" aria-live="polite"></span></p></div>';
+		}
+		if ( $kept ) {
+			echo '<h3>Copie conservate</h3>';
+			foreach ( $kept as $id => $x ) {
+				echo '<p>' . esc_html( $x['title'] ) . ' <span class="cvm-muted">' . esc_html( wp_date( 'j M Y', (int) $x['at'] ) . ', ' . size_format( (int) $x['size'] ) ) . '</span> <button type="button" class="button button-small" data-audit-run="torna:' . esc_attr( $id ) . '">Rimetti</button></p>';
+			}
+		}
+		echo '</section>';
 	}
 
 	/** @param array<string,mixed> $s */

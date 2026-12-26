@@ -60,7 +60,7 @@ final class Checks {
 		$o[] = version_compare( PHP_VERSION, '8.3', '<' ) ? self::row( 'php', 'warn', 'PHP ' . PHP_VERSION . ' è vecchio', 'Dal pannello di Aruba passa almeno alla 8.3.' ) : self::row( 'php', 'ok', 'PHP ' . PHP_VERSION );
 		$off = array_filter( $all, static fn( $p ) => ! $p['active'] );
 		if ( $off ) {
-			$o[] = self::row( 'inactive', 'warn', count( $off ) . ' plugin spenti ma ancora sul server', "Il loro codice resta raggiungibile: quelli che non servono più vanno eliminati.\n" . implode( ', ', array_column( $off, 'name' ) ) );
+			$o[] = self::row( 'inactive', 'warn', count( $off ) . ' plugin spenti ma ancora sul server', "Il loro codice resta raggiungibile: quelli che non servono più vanno tolti, qui sotto.\n" . implode( ', ', array_column( $off, 'name' ) ) );
 		}
 		return $o;
 	}
