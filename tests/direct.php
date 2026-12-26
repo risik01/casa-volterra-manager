@@ -749,7 +749,9 @@ Settings::update( array( 'direct' => array( 'extra_guest_unit' => 'pct', 'extra_
 check( abs( GuestExtra::euro() - round( GuestExtra::typical() / 10 ) ) < 0.01 && GuestExtra::advice()['eur'] >= 10, 'percentuale tradotta in euro, consiglio calcolato', array( GuestExtra::euro(), GuestExtra::advice() ) );
 ob_start();
 GuestExtra::box();
-check( str_contains( ob_get_clean(), 'Consiglio:' ), 'riquadro del consiglio' );
+$bx = ob_get_clean();
+check( str_contains( $bx, 'Consiglio:' ) && str_contains( $bx, 'Prezzi per ospite' ), 'riquadro del consiglio e istruzioni per i portali' );
+check( array( \CVM\Pricing\ChannelPricing::base_slot() ) === array_keys( GuestExtra::slots() ), 'il supplemento non va nei prezzi di Airbnb e Booking' );
 Settings::update( array( 'direct' => array( 'extra_guest_from' => 0, 'extra_guest_fee' => 0 ) ) );
 echo "\n{$GLOBALS['cvm_passed']} superati, {$GLOBALS['cvm_failed']} falliti\n";
 exit( $GLOBALS['cvm_failed'] > 0 ? 1 : 0 );

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.32.0
+
+- Prenotazioni: quando una prenotazione arriva da Beds24, la copia di Smoobu non compare più nell'elenco e non torna se la prenotazione viene spostata o cancellata. Resta salvata.
+- Supplemento ospiti: per Airbnb e Booking.com la pagina spiega dove impostarlo nel portale, senza più toccare i loro prezzi giornalieri.
+
 ## 0.31.0
 
 - Prezzi: copia da Smoobu dei prezzi attuali, con confronto prima di sostituirli.

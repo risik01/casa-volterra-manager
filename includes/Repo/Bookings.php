@@ -162,13 +162,22 @@ final class Bookings {
 	}
 
 	/**
+	 * Condizione SQL: lascia fuori la copia di Smoobu di una prenotazione arrivata anche da Beds24 con lo stesso
+	 * riferimento. Da quel momento fa fede Beds24, anche se la prenotazione viene spostata o cancellata. La copia resta salvata.
+	 */
+	private static function current_copy(): string {
+		$t = self::table();
+		return "NOT ({$t}.source = 'smoobu' AND {$t}.channel_ref <> '' AND EXISTS (SELECT 1 FROM {$t} bx WHERE bx.source = 'beds24' AND bx.channel_ref = {$t}.channel_ref))";
+	}
+
+	/**
 	 * Prenotazioni che toccano l'intervallo [from, to) di notti.
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
 	public static function in_range( string $from, string $to, bool $include_cancelled = false, int $unit_id = 0 ): array {
 		global $wpdb;
-		$sql    = 'SELECT * FROM ' . self::table() . ' WHERE departure > %s AND arrival < %s';
+		$sql    = 'SELECT * FROM ' . self::table() . ' WHERE departure > %s AND arrival < %s AND ' . self::current_copy();
 		$params = array( $from, $to );
 		if ( ! $include_cancelled ) {
 			$sql .= " AND status <> 'cancelled'";
@@ -387,7 +396,7 @@ final class Bookings {
 		global $wpdb;
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT * FROM ' . self::table() . " WHERE arrival >= %s AND status IN ('confirmed','request') ORDER BY arrival ASC LIMIT 5", // phpcs:ignore
+				'SELECT * FROM ' . self::table() . " WHERE arrival >= %s AND status IN ('confirmed','request') AND " . self::current_copy() . ' ORDER BY arrival ASC LIMIT 5', // phpcs:ignore
 				$from_day
 			),
 			ARRAY_A
@@ -478,6 +487,8 @@ final class Bookings {
 		if ( ! empty( $f['source'] ) ) {
 			$where[]  = 'source = %s';
 			$params[] = $f['source'];
+		} else {
+			$where[] = self::current_copy();
 		}
 		if ( ! empty( $f['search'] ) ) {
 			$like     = '%' . $wpdb->esc_like( $f['search'] ) . '%';

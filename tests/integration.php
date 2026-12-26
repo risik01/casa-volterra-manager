@@ -480,6 +480,20 @@ ob_start();
 $html = ob_get_clean();
 check( str_contains( $html, 'Note interne' ) && str_contains( $html, esc_html( (string) $target['last_name'] ) ), 'scheda prenotazione' );
 
+/* ---------- Copia Smoobu di una prenotazione passata a Beds24 ---------- */
+$mk = static fn( string $src, string $st, string $a, string $d ) => Bookings::upsert( array( 'uid' => $src . ':twin', 'source' => $src, 'channel' => 'booking', 'channel_ref' => 'TWIN123', 'status' => $st, 'arrival' => $a, 'departure' => $d, 'first_name' => 'Gemello' ) );
+$seen = static fn( array $f = array() ) => array_column( Bookings::search( $f + array( 'search' => 'TWIN123' ) )['items'], 'source' );
+$near = static fn() => array_column( array_filter( Bookings::in_range( '2031-03-01', '2031-04-01' ), static fn( $b ) => 'TWIN123' === $b['channel_ref'] ), 'arrival' );
+$mk( 'smoobu', 'confirmed', '2031-03-10', '2031-03-12' );
+check( array( 'smoobu' ) === $seen() && 1 === count( $near() ), 'solo Smoobu: si vede' );
+$mk( 'beds24', 'confirmed', '2031-03-15', '2031-03-17' );
+check( array( 'beds24' ) === $seen() && array( '2031-03-15' ) === array_values( $near() ), 'spostata su Beds24: vale solo quella nuova' );
+$mk( 'beds24', 'cancelled', '2031-03-15', '2031-03-17' );
+check( ! $near() && array( 'smoobu' ) === $seen( array( 'source' => 'smoobu' ) ), 'cancellata su Beds24: la copia Smoobu non torna, ma resta salvata' );
+foreach ( array( 'smoobu:twin', 'beds24:twin' ) as $u ) {
+	Bookings::delete( (int) Bookings::find_by_uid( $u )['id'] );
+}
+
 /* ---------- Simulazione disattivata ---------- */
 $sim_count = Bookings::purge_simulated();
 check( $sim_count > 0 && 0 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Bookings::table() . ' WHERE is_simulated = 1' ), 'dati di prova eliminabili' );

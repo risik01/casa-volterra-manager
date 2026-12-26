@@ -79,13 +79,13 @@ final class GuestExtra {
 		return 'upToPerson' === ( $for['type'] ?? '' ) && $from === (int) ( $for['upToPersonValue'] ?? 0 ) && abs( (float) ( $rule['extraPerson'] ?? 0 ) - $eur ) < 0.005;
 	}
 
-	/** Prezzi giornalieri usati dal plugin. @return array<int,string> */
+	/**
+	 * Solo il prezzo base. Airbnb e Booking.com hanno il supplemento nelle loro impostazioni: i loro prezzi giornalieri
+	 * devono restare senza supplemento, altrimenti Beds24 manda a tutti il prezzo della casa piena.
+	 * @return array<int,string>
+	 */
 	public static function slots(): array {
-		$s = array( ChannelPricing::base_slot() => 'Prezzo base' );
-		foreach ( ChannelPricing::rules() as $r ) {
-			$s[ $r['slot'] ] = $r['label'];
-		}
-		return $s;
+		return array( ChannelPricing::base_slot() => 'Prezzo base' );
 	}
 
 	/** Legge da Beds24 cosa ricevono i portali. @return array{at:int,ok:bool,eur:float,from:int,wrong:string[]} */
@@ -170,13 +170,8 @@ final class GuestExtra {
 			echo '</tbody></table>';
 		}
 		if ( Modules::enabled( 'beds24' ) ) {
-			$s = get_option( self::STATE, array() );
-			echo '<h3>Portali</h3><p>' . ( $from < 1 ? 'Adesso sui portali nessuno paga di più: indica quanti ospiti sono compresi.' : 'Ai portali va: prezzo per ' . (int) $from . ' ospiti, poi <strong>' . esc_html( Util::money( self::euro() ) ) . '</strong> a notte a testa.' . ( $pct ? ' Beds24 accetta solo una cifra fissa: è la tua percentuale sul prezzo di mezzo dell\'anno.' : '' ) ) . '</p>';
-			if ( is_array( $s ) && ! empty( $s['at'] ) ) {
-				$same = $s['ok'] && abs( $s['eur'] - self::euro() ) < 0.005 && $from === $s['from'];
-				echo '<p class="' . ( $same ? 'cvm-ok' : '' ) . '">' . ( $same ? 'Ricevuto da Beds24, controllato il ' : 'Da rimandare. Ultimo controllo il ' ) . esc_html( wp_date( 'j M Y, H:i', (int) $s['at'] ) ) . '</p>';
-			}
-			echo '<div class="cvm-actions"><button type="button" class="button button-primary" data-cvm-post="guest-extra?do=push" data-reload="1">Invia il supplemento ai portali</button> <button type="button" class="button" data-cvm-post="guest-extra?do=check">Controlla</button></div><div class="cvm-result" aria-live="polite"></div>';
+			$e = self::euro();
+			echo '<h3>Portali</h3><p>Se cambi la cifra qui sopra, cambiala anche lì: Beds24 non può passarla ai portali da solo.</p><ul style="list-style:disc;padding-left:1.4em"><li><strong>Airbnb:</strong> Beds24 → Channel Manager → Airbnb → Specific Content: "Guests Included" ' . (int) max( 1, $from ) . ', "Extra Person Price" ' . esc_html( $num( $e ) ) . '. Poi Mapping → Update.</li><li><strong>Booking.com:</strong> extranet → Tariffe e disponibilità → Prezzi per ospite: ' . esc_html( $num( $e ) ) . ' € con un ospite in più, ' . esc_html( $num( 2 * $e ) ) . ' € con due.</li><li><strong>Vrbo:</strong> nelle tariffe dell\'annuncio.</li></ul>';
 			$age = self::free_age();
 			if ( $age > 0 ) {
 				echo '<h3>Bambini sotto i ' . (int) $age . ' anni</h3><ul style="list-style:disc;padding-left:1.4em"><li><strong>Sito:</strong> non pagano, lo calcola da solo.</li><li><strong>Booking.com:</strong> l\'età gratuita si imposta nella extranet, tra le regole e le tariffe dei bambini.</li><li><strong>Airbnb:</strong> conta i bambini dai 2 anni come adulti e non si può cambiare. Per una famiglia puoi togliere tu il supplemento con un\'offerta speciale.</li><li><strong>Vrbo:</strong> controlla come li conta quando lo colleghi.</li></ul>';
