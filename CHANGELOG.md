@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.35.6
+- Messaggi agli ospiti più completi: vigilia, partenza e ringraziamento, in sei lingue.
+
 ## 0.35.5
 - Pagina privacy: si pubblica con un pulsante, in italiano e inglese, e si collega da sola.
 

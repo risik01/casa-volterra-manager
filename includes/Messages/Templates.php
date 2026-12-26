@@ -79,8 +79,8 @@ final class Templates {
 				'anchor' => 'arrival',
 				'days'   => -1,
 				'time'   => '11:00',
-				'it'     => "Ciao {name},\nstai per arrivare a Volterra!\n\nQuesto messaggio è per darti alcune informazioni che potrebbero esserti utili durante il tuo soggiorno a {property}.\n\n{guide_link}",
-				'en'     => "Hi {name},\nyou are about to arrive in Volterra!\n\nHere is some information that may be useful during your stay at {property}.\n\n{guide_link}",
+				'it'     => "Ciao {name},\nstai per arrivare a Volterra!\n\nQuesto messaggio è per darti alcune informazioni che potrebbero esserti utili durante il tuo soggiorno a {property}. Nella tua guida trovi come entrare, Wi-Fi, parcheggio e dove mangiare:\n{guide_link}\n\nBuono a sapersi:\n• La casa è su tre piani, con scale interne. Le camere sono in alto e il bagno al piano di mezzo.\n• In auto non si arriva alla porta. I parcheggi più vicini sono a 150-200 metri, a pagamento di giorno.\n• D'estate trovi i ventilatori: non c'è l'aria condizionata.\n\nTi aspettiamo {countdown} dalle {checkin_time}. A che ora pensi di arrivare?\n\nA presto,\n{host}",
+				'en'     => "Hi {name},\nyou are about to arrive in Volterra!\n\nHere is some information that may be useful during your stay at {property}. In your guide you will find how to get in, Wi-Fi, parking and where to eat:\n{guide_link}\n\nGood to know:\n• The house is on three floors, with stairs inside. The bedrooms are at the top and the bathroom is on the middle floor.\n• You cannot drive up to the door. The nearest car parks are 150-200 metres away and you pay during the day.\n• In summer there are fans: there is no air conditioning.\n\nWe look forward to seeing you {countdown}, from {checkin_time}. What time do you expect to arrive?\n\nSee you soon,\n{host}",
 			),
 			'welcome' => array(
 				'label'  => 'Benvenuto, il giorno dell\'arrivo',
@@ -95,16 +95,16 @@ final class Templates {
 				'anchor' => 'departure',
 				'days'   => -1,
 				'time'   => '17:00',
-				'it'     => "Ciao {name},\nspero che il soggiorno stia andando bene. Ti ricordo che domani il check-out è entro le {checkout_time}.\n\nGrazie e buona serata!",
-				'en'     => "Hi {name},\nI hope you are enjoying your stay. A quick reminder that check-out tomorrow is by {checkout_time}.\n\nThank you and have a lovely evening!",
+				'it'     => "Ciao {name},\nspero che il soggiorno stia andando bene! Ti ricordo che domani il check-out è entro le {checkout_time}.\n\nPrima di uscire, per favore:\n• Spegni luci, televisore, fornelli ed elettrodomestici.\n• Chiudi le finestre e la porta d'ingresso.\n• Per i rifiuti segui le indicazioni della guida.\n• Rimetti le chiavi nella cassetta e cambia la combinazione visualizzata.\n• Controlla di avere tutto: caricabatterie, documenti, cose in bagno.\n\nQuando esci, un messaggio qui mi aiuta con le pulizie.\n\nGrazie e buona serata,\n{host}",
+				'en'     => "Hi {name},\nI hope you are enjoying your stay! A quick reminder that check-out tomorrow is by {checkout_time}.\n\nBefore you leave, please:\n• Turn off the lights, TV, hob and appliances.\n• Close the windows and the front door.\n• For the rubbish, follow the instructions in the guide.\n• Put the keys back in the box and scramble the code.\n• Check you have everything: chargers, documents, things in the bathroom.\n\nA quick message here once you have left helps me with the cleaning.\n\nThank you and have a lovely evening,\n{host}",
 			),
 			'thanks'   => array(
 				'label'  => 'Ringraziamento e recensione',
 				'anchor' => 'departure',
 				'days'   => 1,
 				'time'   => '11:00',
-				'it'     => "Ciao {name},\ngrazie per essere stati a {property}! Se vi siete trovati bene, una recensione ci aiuta molto.\n\nSperiamo di rivedervi a Volterra!",
-				'en'     => "Hi {name},\nthank you for staying at {property}! If you enjoyed it, a review would help us a lot.\n\nWe hope to see you again in Volterra!",
+				'it'     => "Ciao {name},\ngrazie per aver soggiornato a {property}! Spero che tu abbia fatto buon viaggio.\n\nSe ti va, una recensione ci aiuta molto. E se qualcosa si può migliorare, scrivimelo pure qui: lo leggo volentieri.\n\nSperiamo di rivederti a Volterra!\n{host}",
+				'en'     => "Hi {name},\nthank you for staying at {property}! I hope you had a good trip.\n\nIf you have a moment, a review helps us a lot. And if anything could be better, please tell me here: I am glad to read it.\n\nWe hope to see you again in Volterra!\n{host}",
 			),
 		);
 	}
@@ -177,8 +177,8 @@ final class Templates {
 		) + self::vars( $b, $lang );
 	}
 
-	/** Impronte dei testi di partenza fino alla 0.32: chi non li aveva cambiati riceve quelli nuovi. */
-	private const OLD = array( '14c0359b2bbf', '4a3d5fe1976d', 'fada2ccedc9a', 'faee73ca8c07', '9d18f87aa45a', '528be5eaf281', '4727478a0ea9', '88ab886e227b', '9064f90b93df', '85b7fb989ca4', '4058c5bfebb3', 'b8257beaaad9', '22563ebc7eff', '25f6bbcc62b4', 'fb74910c246c', '55450d93238a', '1a3d2043502d', '9d4d123bfdc7' );
+	/** Impronte dei testi di partenza fino alla 0.35: chi non li aveva cambiati riceve quelli nuovi. */
+	private const OLD = array( '14c0359b2bbf', '4a3d5fe1976d', 'fada2ccedc9a', 'faee73ca8c07', '9d18f87aa45a', '528be5eaf281', '4727478a0ea9', '88ab886e227b', '9064f90b93df', '85b7fb989ca4', '4058c5bfebb3', 'b8257beaaad9', '22563ebc7eff', '25f6bbcc62b4', 'fb74910c246c', '55450d93238a', '1a3d2043502d', '9d4d123bfdc7', 'f765fe87268a', '39dc0bcb1fb1', '9c0d99ee310c', '61f3d221872a', '25966cd048db', '86c5690b11cd', '98b405a79fb4', 'b3d7a8268098', '9e474978f30b', 'c2f127065c7d', '72425f1e4d8e', '871cba7b8696', 'e3abd6eb72db', '291183c8c88c', '1c7de4cb4b16', '642c97dc57c4', 'f4b9a3c44e0c', '253897b5ee63' );
 
 	public static function migrate(): void {
 		$o = get_option( Settings::OPTION, array() );
@@ -186,7 +186,7 @@ final class Templates {
 			return;
 		}
 		$m = $o['messages'];
-		foreach ( array( 'confirm', 'documents', 'guide' ) as $k ) {
+		foreach ( array( 'confirm', 'documents', 'guide', 'checkout', 'thanks' ) as $k ) {
 			foreach ( array( 'it', 'en', 'de', 'fr', 'es', 'nl' ) as $l ) {
 				$t = (string) preg_replace( '/\s+/', ' ', trim( (string) ( $m[ "{$k}_{$l}" ] ?? '' ) ) );
 				if ( '' !== $t && in_array( substr( md5( $t ), 0, 12 ), self::OLD, true ) ) {
