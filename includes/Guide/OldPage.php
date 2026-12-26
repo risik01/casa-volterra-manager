@@ -67,6 +67,9 @@ final class OldPage {
 	}
 
 	public static function notice(): void {
+		if ( \CVM\Site\Routes::on() ) {
+			return; // Il sito nuovo ha la sua pagina a questo indirizzo.
+		}
 		$path = trim( rawurldecode( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ) ), '/' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		if ( ! preg_match( '#(?:^|/)(en/)?' . preg_quote( self::SLUG, '#' ) . '$#', $path, $m ) || current_user_can( Installer::CAP_MANAGE ) ) {
 			return;

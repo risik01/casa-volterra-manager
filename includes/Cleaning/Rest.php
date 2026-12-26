@@ -37,7 +37,7 @@ final class Rest {
 		}
 		$from = '' !== $month ? $month . '-01' : Util::add_days( $t, -7 );
 		$to   = '' !== $month ? gmdate( 'Y-m-t', (int) strtotime( $from . ' UTC' ) ) : Util::add_days( $t, 120 );
-		return self::ok( array( 'today' => $t, 'manage' => $manage, 'jobs' => array_map( static fn( $j ) => Service::view( $j, $manage ), Service::jobs( $from, $to ) ) ) );
+		return self::ok( array( 'today' => $t, 'manage' => $manage, 'push' => '' !== \CVM\App\Push::mine(), 'jobs' => array_map( static fn( $j ) => Service::view( $j, $manage ), Service::jobs( $from, $to ) ) ) );
 	}
 
 	/** Fatto, annulla, problema: li usa chi pulisce. @return \WP_REST_Response|\WP_Error */

@@ -75,7 +75,8 @@ foreach ( array( 'it', 'en' ) as $l ) {
 check( ! $bad, 'ogni indirizzo torna alla sua pagina, in due lingue', $bad );
 check( $H . '/en/' . $slug . '/' === Routes::url( 'en', 'articolo', $ids[1] ) && $H . '/dotazioni/' === Routes::url( 'it', 'servizi' ) && $H . '/en/contact-us/' === Routes::url( 'en', 'contatti' ), 'indirizzi di oggi mantenuti' );
 check( $H . '/en/la-casa/#cucina' === ( Routes::match( '/en/casa-volterra-la-cucina/' )['to'] ?? '' ) && $H . '/la-casa/' === Routes::match( '/accommodation/casa-volterra/' )['to'] && $H . '/news/' === Routes::match( '/category/eventi/' )['to'], 'pagine sparite: rimando a quella giusta' );
-check( null === Routes::match( '/tv-games/' ) && null === Routes::match( '/tv/' ) && null === Routes::match( '/wp-login.php' ) && null === Routes::match( '/english-breakfast/' ) && null === Routes::match( '/category/eventi/feed/' ) && null === Routes::match( '/zz-segreta/' ), 'TV, pulizie e altre pagine non si toccano' );
+check( $H . '/welcome/' === ( Routes::match( '/tv-games/' )['to'] ?? '' ) && 'ospiti' === Routes::match( '/welcome-guest/' )['page'] && 'guida' === Routes::match( '/en/la-tua-guida-personale/' )['page'] && ! str_contains( Routes::sitemap(), '/welcome' ), 'pagine dei QR: indirizzi stampati validi, fuori dalla mappa' );
+check( null === Routes::match( '/calendario-pulizie/' ) && null === Routes::match( '/tv/' ) && null === Routes::match( '/wp-login.php' ) && null === Routes::match( '/english-breakfast/' ) && null === Routes::match( '/category/eventi/feed/' ) && null === Routes::match( '/zz-segreta/' ), 'TV, pulizie e altre pagine non si toccano' );
 // Inglese: TranslatePress finto.
 $GLOBALS['tr'] = static fn( $x, $html ) => str_replace( array( 'ZZ guida sempre buona', 'Ciao', 'Vedi', 'la guida' ), array( 'ZZ evergreen guide', 'Hello', 'See', 'the guide' ), $html );
 add_filter( 'cvm_site_translate', $GLOBALS['tr'], 10, 2 );

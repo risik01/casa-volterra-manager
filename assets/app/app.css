@@ -1,6 +1,6 @@
-/* Casa Volterra — app. Pietra chiara, inchiostro verde scuro, il mattone del sito solo dove si agisce. */
-:root{--bg:#F3F4F1;--card:#fff;--ink:#1E2522;--soft:#5C6660;--line:#DDE0DA;--accent:#8B4A2B;--on-accent:#fff;--mine:#E6EDE9;--ok:#2B6B4F;--warn:#8A5A00;--warn-bg:#FFF4DC;--bad:#A8322A;--bad-bg:#FBE9E7;--r:14px;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#161A18;--card:#1F2522;--ink:#ECEFEB;--soft:#A3ADA7;--line:#333B37;--accent:#DB9470;--on-accent:#1B120D;--mine:#2A3631;--ok:#7CC3A1;--warn:#F0C267;--warn-bg:#352B14;--bad:#F09A92;--bad-bg:#3A1F1C}}
+/* Casa Volterra — app. I colori del sito: petrolio del logo in testata, verde dove si agisce. */
+:root{--bg:#F3F4F1;--card:#fff;--ink:#1E2522;--soft:#5C6660;--line:#DDE0DA;--accent:#00752D;--on-accent:#fff;--head:#234B5E;--mine:#E6EDE9;--ok:#2B6B4F;--warn:#8A5A00;--warn-bg:#FFF4DC;--bad:#A8322A;--bad-bg:#FBE9E7;--r:14px;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#161A18;--card:#1F2522;--ink:#ECEFEB;--soft:#A3ADA7;--line:#333B37;--accent:#5CC98A;--on-accent:#07210F;--head:#1B3A49;--mine:#2A3631;--ok:#7CC3A1;--warn:#F0C267;--warn-bg:#352B14;--bad:#F09A92;--bad-bg:#3A1F1C}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;min-height:100dvh;padding:calc(58px + env(safe-area-inset-top)) 0 calc(74px + env(safe-area-inset-bottom));overscroll-behavior-y:none}
@@ -12,7 +12,7 @@ a{color:var(--accent)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 main:focus{outline:0}
 
-#bar{position:fixed;inset:0 0 auto;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) 6px 0;display:flex;align-items:center;min-height:calc(56px + env(safe-area-inset-top))}
+#bar{position:fixed;inset:0 0 auto;z-index:5;background:var(--head);color:#fff;padding:env(safe-area-inset-top) 6px 0;display:flex;align-items:center;min-height:calc(56px + env(safe-area-inset-top))}
 #bar h1{flex:1;min-width:0;font-size:19px;font-weight:680;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #bar button{border:0;background:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center}
 svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -111,3 +111,20 @@ dd{margin:0;text-align:right;overflow-wrap:anywhere}
 #toast.bad{background:var(--bad);color:var(--card)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:350px){.two{grid-template-columns:1fr}.row .tag{white-space:normal}}
+
+@font-face{font-family:Oswald;src:url(../site/oswald.woff2) format('woff2');font-weight:200 700;font-display:swap}
+#bar h1{font:500 21px/1.3 Oswald,system-ui,sans-serif}
+#bar button:focus-visible{outline-color:#fff}
+.row svg.lead{flex:none;color:var(--accent);width:26px;height:26px}
+#tabs path[d^="M5 12h"]{stroke-width:3.4}
+.note .acts{margin:10px 0 0}.note .acts .btn{margin:0;flex:0 1 auto}
+.sum{display:grid;grid-template-columns:1.5fr .8fr 1.1fr;gap:10px}
+.sum small{display:block;color:var(--soft);font-size:14px}.sum strong{font:600 23px/1.3 Oswald,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.bars .row b{font-variant-numeric:tabular-nums;font-weight:620}.bars .now{background:var(--mine)}
+.bar{display:block;height:6px;margin-top:7px;border-radius:3px;background:var(--bg);overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.fold{margin:0 0 14px}.fold summary{display:flex;align-items:center;justify-content:space-between;padding:14px 2px;min-height:48px;cursor:pointer;list-style:none}.fold summary::-webkit-details-marker{display:none}
+.price span{flex:1}.price small{color:var(--soft)}.price span small{display:block;font-size:14px}.price b{font-variant-numeric:tabular-nums}.price .up{color:var(--ok)}.price .down{color:var(--warn)}
+.read img{width:100%;border-radius:10px;margin-bottom:12px}.read h3{font-size:20px;line-height:1.3}.read h4{margin:18px 0 6px;font-size:17px}.read p{margin:0 0 10px;overflow-wrap:anywhere}
+.rev .head{display:flex;gap:12px;align-items:start;justify-content:space-between;margin-bottom:8px}.rev .head small{display:block;color:var(--soft)}.rev p{margin:0 0 8px;overflow-wrap:anywhere}.rev .note{padding:8px 12px}
+.pre{white-space:pre-line;overflow-wrap:anywhere;color:var(--soft);font-size:15px}
+.month button:disabled{opacity:.35}

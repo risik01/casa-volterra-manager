@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.41.0
+- Pagine dei QR in casa (benvenuto, guida) con la grafica del sito nuovo, in italiano e inglese, fuori da menu e Google. Testi in Casa Volterra → Sito nuovo.
+- Chat di Sofia dal QR della TV con la grafica del sito.
+- Il codice sconto può arrivare già scritto nel modulo di prenotazione.
+- App: nuova scheda Altro con incassi, prezzi e articoli da approvare, recensioni, controllo sito; ospiti passati; colori del sito.
+- App: le notifiche non si richiedono più a ogni apertura e lo stesso telefono compare una volta sola.
+
 ## 0.40.2
 - News: al posto dei loghi minuscoli ingranditi, una foto di Volterra. I codici di plugin tolti non compaiono più nelle pagine.
 

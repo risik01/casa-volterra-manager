@@ -322,11 +322,17 @@
 			infants: 0,
 			pets: 0,
 			extras: {},
-			promo: ''
+			promo: promoFromUrl(cfg)
 		};
 		this.quote = null;
 		this.quoteSeq = 0;
 		this.build();
+	}
+
+	/* Codice sconto nell'indirizzo, dal QR in casa o da un'email. */
+	function promoFromUrl(cfg) {
+		var m = /[?&]cvm_promo=([A-Za-z0-9_-]{2,40})/.exec(window.location.search);
+		return cfg.promos && m ? m[1].toUpperCase() : '';
 	}
 
 	Booking.prototype.build = function () {
@@ -380,6 +386,7 @@
 		var promo = null;
 		if (cfg.promos) {
 			this.promoInput = el('input', { type: 'text', class: 'cvm-bw-input', autocomplete: 'off', 'aria-label': t.promo_label, placeholder: t.promo_label });
+			this.promoInput.value = this.state.promo;
 			this.promoMsg = el('span', { class: 'cvm-bw-field-msg' });
 			promo = el('div', { class: 'cvm-bw-promo' },
 				el('div', { class: 'cvm-bw-row' }, this.promoInput, el('button', { type: 'button', class: 'cvm-bw-btn cvm-bw-btn-ghost', onclick: function () { self.state.promo = self.promoInput.value.trim().toUpperCase(); self.requote(); } }, t.promo_apply)),

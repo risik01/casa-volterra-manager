@@ -84,6 +84,30 @@ check( 1 === count( $a['devices'] ) && ! str_contains( $a['devices'][0]['label']
 rest( 'POST', 'app/device', array( 'do' => 'add', 'sub' => $sub( 'https://web.push.apple.com/abc' ), 'label' => 'iPhone' ) );
 check( 1 === count( Push::devices() ), 'stesso telefono: una sola riga' );
 
+$_COOKIE['cvm_phone'] = str_repeat( 'a', 32 );
+rest( 'POST', 'app/device', array( 'do' => 'add', 'sub' => $sub( 'https://web.push.apple.com/abc' ), 'label' => 'iPhone' ) );
+$_COOKIE['cvm_phone'] = str_repeat( 'b', 32 );
+rest( 'POST', 'app/device', array( 'do' => 'add', 'sub' => $sub( 'https://web.push.apple.com/altro' ), 'label' => 'iPhone' ) );
+$two = count( Push::devices() );
+$z   = rest( 'POST', 'app/device', array( 'do' => 'add', 'sub' => $sub( 'https://web.push.apple.com/altro2' ), 'label' => 'iPhone' ) )->get_data();
+check( 2 === $two && 2 === count( Push::devices() ) && $z['id'] === Push::mine() && true === rest( 'GET', 'app/home' )->get_data()['push'], 'iscrizione rinnovata da iPhone: lo stesso telefono non si raddoppia, due telefoni restano due', array( $two, Push::devices() ) );
+Push::remove( $z['id'] );
+check( '' === Push::mine() && false === rest( 'GET', 'app/home' )->get_data()['push'], 'telefono tolto: il sito non lo conosce più' );
+$v = Push::devices();
+unset( $v[ $a['id'] ]['phone'] );
+update_option( 'cvm_push', $v );
+$z = rest( 'POST', 'app/device', array( 'do' => 'add', 'sub' => $sub( 'https://web.push.apple.com/nuovo' ), 'label' => 'iPhone' ) )->get_data();
+check( 1 === count( Push::devices() ), 'doppioni salvati prima del segno: spariscono' );
+Push::remove( $z['id'] );
+$a = rest( 'POST', 'app/device', array( 'do' => 'add', 'sub' => $sub( 'https://web.push.apple.com/abc' ), 'label' => 'iPhone' ) )->get_data();
+foreach ( array( 'more', 'money', 'money?year=2025', 'prices', 'articles', 'reviews', 'site' ) as $s ) {
+	$q = explode( '?year=', $s );
+	$x = new WP_REST_Request( 'GET', '/cvm/v1/admin/app/' . $q[0] );
+	$x->set_query_params( isset( $q[1] ) ? array( 'year' => $q[1] ) : array() );
+	$x = rest_do_request( $x );
+	check( 200 === $x->get_status() && ( 'money' !== $q[0] || 12 === count( $x->get_data()['rows'] ) ), "schermata {$s}", $x->get_data() );
+}
+
 /* Cifratura e firma */
 $t = rest( 'POST', 'app/device', array( 'do' => 'test', 'id' => $a['id'] ) );
 [ $url, $req ] = $GLOBALS['out'][0];

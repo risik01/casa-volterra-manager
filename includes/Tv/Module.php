@@ -31,6 +31,7 @@ final class Module {
 		require_once CVM_DIR . 'tv/launcher.php';
 		self::$loaded = true;
 		Source::init();
+		Look::init();
 		add_action( 'wp_loaded', array( self::class, 'heal_rewrite' ), 99 );
 	}
 

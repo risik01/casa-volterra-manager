@@ -50,6 +50,7 @@ final class Page {
 		if ( ! current_user_can( Installer::CAP_MANAGE ) && ! ( Modules::enabled( 'cleaning' ) && Cleaning::can() ) ) {
 			wp_die( 'Il tuo utente non può usare questa app.', 403 );
 		}
+		Push::mark_phone();
 		header( 'Content-Type: text/html; charset=utf-8' );
 		header( 'Referrer-Policy: same-origin' );
 		$src = "'self'"; // I file del plugin e l'area admin possono stare su un indirizzo diverso da quello del sito.
@@ -80,7 +81,7 @@ final class Page {
 			'display'          => 'standalone',
 			'orientation'      => 'portrait',
 			'background_color' => '#F3F4F1',
-			'theme_color'      => '#F3F4F1',
+			'theme_color'      => '#234B5E',
 			'icons'            => array( $i( 'icon-192.png', '192x192', 'any' ), $i( 'icon-512.png', '512x512', 'any' ), $i( 'icon-mask.png', '512x512', 'maskable' ) ),
 		);
 	}
@@ -103,7 +104,7 @@ final class Page {
 			'version' => CVM_VERSION,
 		);
 		return '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( $name ) . '</title>'
-			. '<meta name="theme-color" content="#F3F4F1" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#161A18" media="(prefers-color-scheme: dark)">'
+			. '<meta name="theme-color" content="#234B5E" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1B3A49" media="(prefers-color-scheme: dark)">'
 			. '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="' . esc_attr( $name ) . '">'
 			. '<link rel="manifest" href="' . esc_url( home_url( '/?cvm_app=manifest' ) ) . '"><link rel="icon" href="' . esc_url( CVM_URL . 'assets/app/icon-192.png' ) . '"><link rel="apple-touch-icon" href="' . esc_url( CVM_URL . 'assets/app/icon-180.png' ) . '">'
 			. '<link rel="stylesheet" href="' . esc_url( CVM_URL . 'assets/app/app.css' . $v ) . '"></head>'

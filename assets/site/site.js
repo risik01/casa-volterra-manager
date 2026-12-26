@@ -47,6 +47,12 @@
 		each('[data-in]', function (e) { var n = Array.prototype.indexOf.call(e.parentElement.children, e); e.style.setProperty('--n', Math.min(n, 5)); io.observe(e); });
 	} else { each('[data-in]', function (e) { e.classList.add('in'); }); }
 
+	/* Copia codice */
+	each('[data-copy]', function (b) {
+		var old = b.textContent;
+		b.addEventListener('click', function () { navigator.clipboard.writeText(b.dataset.copy).then(function () { b.textContent = b.dataset.done; setTimeout(function () { b.textContent = old; }, 2500); }, function () {}); });
+	});
+
 	/* Menu */
 	var burger = document.querySelector('.s-burger'), menu = document.getElementById('menu');
 	burger.addEventListener('click', function () { burger.setAttribute('aria-expanded', String(menu.classList.toggle('open'))); });

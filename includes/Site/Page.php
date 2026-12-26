@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 /** Le pagine del sito nuovo, complete e senza tema. Niente caratteri, foto o script da altri siti. */
 final class Page {
 
-	public const PAGES = array( 'home', 'casa', 'servizi', 'dintorni', 'zona', 'eventi', 'news', 'articolo', 'contatti', 'testo' );
+	public const PAGES = array( 'home', 'casa', 'servizi', 'dintorni', 'zona', 'eventi', 'news', 'articolo', 'contatti', 'testo', 'ospiti', 'guida' );
 	private const MENU = array( 'home', 'casa', 'servizi', 'dintorni', 'eventi', 'news', 'contatti' );
 
 	private const UI = array(
@@ -33,6 +33,21 @@ final class Page {
 		'guests'   => array( 'Ospiti', 'Guests' ),
 		'check'    => array( 'Cerca', 'Search' ),
 		'close'    => array( 'Chiudi', 'Close' ),
+		'ospiti'   => array( 'Benvenuti', 'Welcome' ),
+		'guida'    => array( 'La vostra guida è personale', 'Your guide is personal' ),
+		'g_text'   => array( 'Ogni ospite ha la sua: con il codice per entrare, il Wi-Fi e le istruzioni della casa. Il link è nei messaggi della prenotazione. Se non lo trovate, scriveteci e ve lo rimandiamo.', 'Every guest has their own, with the entry code, the Wi-Fi and the house instructions. The link is in your booking messages. If you cannot find it, write to us and we will send it again.' ),
+		'q_guide'  => array( 'La vostra guida', 'Your guide' ),
+		'q_park'   => array( 'Dove parcheggiare', 'Where to park' ),
+		'q_map'    => array( 'Mappa di Volterra', 'Map of Volterra' ),
+		'q_write'  => array( 'Scriveteci', 'Write to us' ),
+		'q_story'  => array( 'Storia di Volterra', 'History of Volterra' ),
+		'q_home'   => array( 'Volterra, mappe e consigli', 'Volterra, maps and tips' ),
+		'do'       => array( 'Volterra, da vicino', 'Volterra, up close' ),
+		'off'      => array( 'di sconto sul soggiorno', 'off your stay' ),
+		'off_n'    => array( 'Si aggiunge allo sconto che il sito applica già. Le pulizie sono escluse.', 'On top of the discount already applied on this website. Cleaning is not included.' ),
+		'copy'     => array( 'Copia il codice', 'Copy the code' ),
+		'copied'   => array( 'Copiato', 'Copied' ),
+		'dates'    => array( 'Scegliete le date', 'Choose your dates' ),
 		'prev'     => array( 'Precedente', 'Previous' ),
 		'next'     => array( 'Successiva', 'Next' ),
 		'pause'    => array( 'Ferma le foto', 'Pause the photos' ),
@@ -148,6 +163,12 @@ final class Page {
 				$body = $ok ? self::plain( $p ) : self::home();
 				$page = $ok ? $page : 'home';
 				break;
+			case 'ospiti':
+				$body = self::inhouse();
+				break;
+			case 'guida':
+				$body = self::personal();
+				break;
 			case 'contatti':
 				$body = self::banner( self::t( 'contatti' ), 'hero' ) . self::contact() . self::faq();
 				break;
@@ -169,7 +190,7 @@ final class Page {
 		}
 		$hero = Content::photos( 'hero' );
 		$h    = '<!doctype html><html lang="' . esc_attr( self::$l ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . esc_html( $title ) . '</title><meta name="description" content="' . esc_attr( $desc ) . '">';
-		if ( $preview ) {
+		if ( $preview || isset( Routes::HIDDEN[ $page ] ) ) {
 			$h .= '<meta name="robots" content="noindex,nofollow">';
 		} else {
 			// Senza traduzione, la versione inglese rimanda a quella italiana.
@@ -468,6 +489,66 @@ final class Page {
 		$h    .= '' !== $mail ? '<li data-in="up">' . Icons::get( 'mail' ) . '<strong>Email</strong><a href="mailto:' . esc_attr( $mail ) . '">' . esc_html( $mail ) . '</a></li>' : '';
 		$h    .= '' !== $addr ? '<li data-in="up">' . Icons::get( 'pin' ) . '<strong>' . esc_html( $addr ) . '</strong><a href="' . esc_url( self::map( $addr ) ) . '" target="_blank" rel="noopener">' . self::t( 'map' ) . '</a></li>' : '';
 		return $h . '</ul></section>';
+	}
+
+	/** Riquadri grandi, da toccare col pollice. @param array<int,array{0:string,1:string,2:string}> $x icona, testo, indirizzo */
+	private static function quick( array $x ): string {
+		$h = '<nav class="s-quick" aria-label="' . self::t( 'q_home' ) . '">';
+		foreach ( $x as [ $i, $k, $u ] ) {
+			$out = ! str_starts_with( $u, untrailingslashit( (string) get_option( 'home' ) ) ) || str_ends_with( $u, '.pdf' );
+			$h  .= '<a href="' . esc_url( $u ) . '"' . ( $out ? ' target="_blank" rel="noopener"' : '' ) . '>' . Icons::get( $i ) . '<span>' . self::t( $k ) . '</span></a>';
+		}
+		return $h . '</nav>';
+	}
+
+	/** Pagina del QR stampato in casa: niente dati riservati, si apre senza accesso. */
+	private static function inhouse(): string {
+		$up  = wp_get_upload_dir();
+		$pdf = static fn( string $f ): string => is_file( $up['basedir'] . '/2026/02/' . $f ) ? $up['baseurl'] . '/2026/02/' . $f : '';
+		$art = static function ( string $slug ): ?\WP_Post {
+			$p = get_page_by_path( $slug, OBJECT, 'post' );
+			return $p && 'publish' === $p->post_status && ! post_password_required( $p ) ? $p : null;
+		};
+		$park = $art( 'dove-parcheggiare-a-volterra' );
+		$map  = $pdf( 'Cartina_Volterra-2024.pdf' );
+		$tale = $pdf( '2017-Volterra-A4-VC-IT-EN-Web.pdf' );
+		$wa   = self::wa( (string) Settings::get( 'property.phone', '' ) );
+		$pic  = Content::photos( 'hero' );
+		$h    = '<header class="s-banner s-inhouse">' . ( $pic ? Images::tag( $pic[0], '100vw', '', true ) : '' ) . '<div><h1>' . self::c( 'inhouse' ) . '</h1><p>' . self::c( 'inhouse_text' ) . '</p></div></header>';
+		$h   .= self::quick( array_values( array_filter( array( array( 'key', 'q_guide', ( self::$url )( self::$l, 'guida', 0 ) ), $park ? array( 'car', 'q_park', ( self::$url )( self::$l, 'articolo', $park->ID ) ) : null, '' !== $map ? array( 'pin', 'q_map', $map ) : null, $wa ? array( 'chat', 'q_write', $wa ) : null ) ) ) );
+		$h   .= '<section class="s-near">' . self::title( self::t( 'do' ) ) . '<div class="s-four">';
+		foreach ( array( '7-luoghi-curiosi-di-una-volterra-sotterranea', '8-consigli-su-cosa-vedere-a-volterra', '5-enoteche-dove-bere-di-qualita', '20-tappe-per-scoprire-volterra-in-2-giorni' ) as $slug ) {
+			$p = $art( $slug );
+			if ( $p ) {
+				$img = self::cover( $p ) ?: ( Content::photos( 'cultura' )[0] ?? 0 );
+				$w   = self::words( $p );
+				$h  .= '<a class="s-place" data-in="up" href="' . self::link( 'articolo', $p->ID ) . '">' . ( $img ? Images::tag( $img, '(min-width: 1080px) 25vw, 50vw' ) : '' ) . '<div class="s-place-in"><strong lang="' . $w['lang'] . '">' . esc_html( $w['title'] ) . '</strong></div></a>';
+			}
+		}
+		$h .= '</div><p class="s-center s-pages"><a class="s-btn s-line" href="' . self::link( 'dintorni' ) . '">' . self::t( 'dintorni' ) . '</a>' . ( '' !== $tale ? '<a class="s-btn s-line" href="' . esc_url( $tale ) . '" target="_blank" rel="noopener">' . self::t( 'q_story' ) . '</a>' : '' ) . '</p></section>';
+		return $h . self::events( 6 ) . self::gift() . self::contact();
+	}
+
+	private static function gift(): string {
+		$code  = strtoupper( trim( Content::text( 'gift_code', self::$l ) ) );
+		$promo = '' !== $code ? \CVM\Direct\Quote::find_promo( $code ) : null;
+		if ( ! $promo || ( '' !== (string) $promo['valid_until'] && $promo['valid_until'] < Util::today() ) ) {
+			return ''; // Mai promettere uno sconto che al pagamento non c'è.
+		}
+		$off = 'percent' === $promo['type'] ? rtrim( rtrim( number_format( (float) $promo['value'], 1, ',', '' ), '0' ), ',' ) . '%' : Util::money( (float) $promo['value'] );
+		$pic = Content::photos( 'soggiorno' );
+		$h   = '<section class="s-gift"><div class="s-gift-in">' . self::title( self::c( 'gift' ) ) . '<p class="s-sub">' . self::c( 'gift_text' ) . '</p><div class="s-ticket" data-in="up">' . ( $pic ? Images::tag( $pic[0], '(min-width: 760px) 420px, 100vw' ) : '' ) . '<div><p class="s-off"><strong>−' . esc_html( $off ) . '</strong> ' . self::t( 'off' ) . '</p><p class="s-code">' . esc_html( $code ) . '</p><p class="s-ticket-go"><a class="s-btn" href="' . esc_url( ( self::$url )( self::$l, 'home', 0 ) . '?cvm_promo=' . rawurlencode( $code ) . '#prenota' ) . '">' . self::t( 'dates' ) . '</a><button type="button" class="s-btn s-line" data-copy="' . esc_attr( $code ) . '" data-done="' . self::t( 'copied' ) . '">' . self::t( 'copy' ) . '</button></p><small>' . self::t( 'off_n' ) . '</small></div></div><ul>';
+		foreach ( self::rows( 'gift_list', 3 ) as [ $i, $t, $x ] ) {
+			$h .= '<li data-in="up">' . Icons::get( $i ) . '<div><strong>' . esc_html( $t ) . '</strong><p>' . esc_html( $x ) . '</p></div></li>';
+		}
+		return $h . '</ul></div></section>';
+	}
+
+	/** Il vecchio indirizzo della guida: quella vera è privata e arriva a ogni ospite. */
+	private static function personal(): string {
+		$pic = Content::photos( 'cucina' );
+		$wa  = self::wa( (string) Settings::get( 'property.phone', '' ) );
+		return '<header class="s-banner s-inhouse s-tall">' . ( $pic ? Images::tag( $pic[0], '100vw', '', true ) : '' ) . '<div><h1>' . self::t( 'guida' ) . '</h1><p>' . self::t( 'g_text' ) . '</p></div></header>' . self::quick( array_values( array_filter( array( $wa ? array( 'chat', 'q_write', $wa ) : null, array( 'tower', 'q_home', ( self::$url )( self::$l, 'ospiti', 0 ) ) ) ) ) );
 	}
 
 	private static function know(): string {

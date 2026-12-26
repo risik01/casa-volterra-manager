@@ -28,6 +28,12 @@ final class Routes {
 		'contatti' => 'contact-us',
 	);
 
+	/** Pagine dei QR stampati in casa: si aprono dal loro indirizzo, ma non stanno nei menu né su Google. */
+	public const HIDDEN = array(
+		'ospiti' => 'welcome',
+		'guida'  => 'la-tua-guida-personale',
+	);
+
 	/** Vecchio indirizzo → pagina nuova, punto della pagina. */
 	public const MOVED = array(
 		'accommodation'                            => array( 'casa', '' ),
@@ -91,7 +97,7 @@ final class Routes {
 
 	/** Indirizzo pubblico di una pagina, usato in menu, link e canonical. */
 	public static function url( string $l, string $p = 'home', int $id = 0 ): string {
-		$path = self::PATHS[ $p ] ?? '';
+		$path = self::PATHS[ $p ] ?? ( self::HIDDEN[ $p ] ?? '' );
 		if ( 'zona' === $p ) {
 			$path = array_values( Content::AREA )[ $id ][0] ?? 'cosa-vedere';
 		} elseif ( 'articolo' === $p || 'testo' === $p ) {
@@ -119,6 +125,13 @@ final class Routes {
 		$k   = array_search( $s, self::PATHS, true );
 		if ( false !== $k ) {
 			return $hit( $k );
+		}
+		$k = 'welcome-guest' === $s ? 'ospiti' : array_search( $s, self::HIDDEN, true ); // welcome-guest è l'indirizzo stampato sui QR.
+		if ( false !== $k ) {
+			return $hit( $k );
+		}
+		if ( str_starts_with( $s, 'tv-game' ) && in_array( $s, self::PRIVATE_PAGES, true ) && ! shortcode_exists( 'cv_tv_games_hub' ) ) {
+			return array( 'to' => self::url( $l, 'ospiti' ), 'soft' => true ); // I giochi della TV sono spenti: resterebbe un codice al posto della pagina.
 		}
 		if ( preg_match( '#^news/page/(\d{1,4})$#', $s, $m ) ) {
 			return $hit( 'news', max( 1, (int) $m[1] ) );
@@ -182,7 +195,7 @@ final class Routes {
 			header( 'X-Robots-Tag: noindex, nofollow' );
 		}
 		if ( isset( $m['to'] ) ) {
-			wp_safe_redirect( $m['to'], $try ? 302 : 301 );
+			wp_safe_redirect( $m['to'], $try || ! empty( $m['soft'] ) ? 302 : 301 );
 			exit;
 		}
 		// Un solo indirizzo per pagina: con la barra finale.
@@ -194,6 +207,9 @@ final class Routes {
 		}
 		status_header( 200 );
 		header( 'Content-Type: text/html; charset=utf-8' );
+		if ( isset( self::HIDDEN[ $m['page'] ] ) ) {
+			header( 'X-Robots-Tag: noindex, nofollow' );
+		}
 		echo Page::html( $m['lang'], array( self::class, 'url' ), $try, $m['page'], $m['id'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		exit;
 	}

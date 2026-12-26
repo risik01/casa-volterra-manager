@@ -16,6 +16,7 @@ final class Push {
 	private const OPTION = 'cvm_push';
 	private const RETRY  = 'cvm_push_retry';
 	private const MAX    = 10;
+	private const COOKIE = 'cvm_phone';
 	/** Solo i servizi di notifica dei browser: l'indirizzo arriva dal telefono, il server non deve chiamarne altri. */
 	private const HOSTS  = '/^(fcm\.googleapis\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com)$/';
 
@@ -100,6 +101,32 @@ final class Push {
 		return is_array( $d ) ? $d : array();
 	}
 
+	/** Segno di questo telefono, in un cookie: l'iscrizione di iPhone cambia da sola, questo no. */
+	public static function phone(): string {
+		$c = $_COOKIE[ self::COOKIE ] ?? ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		return is_string( $c ) && preg_match( '/^[a-f0-9]{32}$/', $c ) ? $c : '';
+	}
+
+	/** Lo scrive o lo rinnova a ogni apertura dell'app. */
+	public static function mark_phone(): void {
+		$c = self::phone() ?: bin2hex( random_bytes( 16 ) );
+		$_COOKIE[ self::COOKIE ] = $c;
+		if ( ! headers_sent() ) {
+			setcookie( self::COOKIE, $c, array( 'expires' => time() + 390 * DAY_IN_SECONDS, 'path' => '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
+		}
+	}
+
+	/** Il dispositivo collegato da questo telefono, se c'è. */
+	public static function mine(): string {
+		$p = self::phone();
+		foreach ( '' !== $p ? self::devices() : array() as $id => $d ) {
+			if ( ( $d['phone'] ?? '' ) === $p && (int) $d['user'] === get_current_user_id() ) {
+				return (string) $id;
+			}
+		}
+		return '';
+	}
+
 	/** @param array<string,mixed> $s Iscrizione così come la dà il browser. */
 	public static function subscribe( array $s, string $label ): string {
 		$url = is_string( $s['endpoint'] ?? null ) ? $s['endpoint'] : '';
@@ -111,10 +138,19 @@ final class Push {
 		self::encrypt( 'x', (string) ( $k['p256dh'] ?? '' ), (string) ( $k['auth'] ?? '' ) );
 		$all = self::devices();
 		$id  = substr( hash( 'sha256', $url ), 0, 16 );
+		$me  = self::phone();
+		$label = mb_substr( sanitize_text_field( $label ), 0, 60 );
+		foreach ( '' !== $me ? $all : array() as $k2 => $d ) {
+			// Lo stesso telefono con un'iscrizione vecchia. Quelle salvate prima del segno si riconoscono da utente e modello.
+			$old = (string) ( $d['phone'] ?? '' );
+			if ( (string) $k2 !== $id && (int) $d['user'] === get_current_user_id() && ( $old === $me || ( '' === $old && $d['label'] === $label ) ) ) {
+				unset( $all[ $k2 ] );
+			}
+		}
 		if ( ! isset( $all[ $id ] ) && count( $all ) >= self::MAX ) {
 			throw new \InvalidArgumentException( 'Ci sono già ' . self::MAX . ' dispositivi: togline uno.' );
 		}
-		$all[ $id ] = array( 'endpoint' => $url, 'p256dh' => (string) $k['p256dh'], 'auth' => (string) $k['auth'], 'user' => get_current_user_id(), 'label' => mb_substr( sanitize_text_field( $label ), 0, 60 ), 'since' => $all[ $id ]['since'] ?? time() );
+		$all[ $id ] = array( 'endpoint' => $url, 'p256dh' => (string) $k['p256dh'], 'auth' => (string) $k['auth'], 'user' => get_current_user_id(), 'label' => $label, 'phone' => $me, 'since' => $all[ $id ]['since'] ?? time() );
 		update_option( self::OPTION, $all, false );
 		return $id;
 	}

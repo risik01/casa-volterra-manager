@@ -3,11 +3,14 @@ namespace CVM\App;
 
 use CVM\Admin\Admin;
 use CVM\Admin\CheckinPage;
+use CVM\Articles\Service as Articles;
+use CVM\Audit\Module as Audit;
 use CVM\Channels;
 use CVM\Checkin\Documents;
 use CVM\Checkin\Service as Checkin;
 use CVM\Checkin\Store;
 use CVM\GoLive;
+use CVM\Guests\Reviews;
 use CVM\Guide\Chat;
 use CVM\Installer;
 use CVM\Messages\Assistant;
@@ -15,6 +18,7 @@ use CVM\Messages\Service;
 use CVM\Messages\Templates;
 use CVM\Modules;
 use CVM\Pricing\Claude;
+use CVM\Pricing\Engine;
 use CVM\Repo\Bookings;
 use CVM\Repo\Messages;
 use CVM\Settings;
@@ -27,7 +31,7 @@ defined( 'ABSPATH' ) || exit;
 final class Rest {
 
 	public static function register(): void {
-		foreach ( array( 'home' => 'GET', 'threads' => 'GET', 'thread/(?P<id>\d+)' => 'GET', 'chat/(?P<id>\d+)' => 'GET', 'guests' => 'GET', 'guest/(?P<id>\d+)' => 'GET', 'device' => 'POST', 'prefs' => 'POST' ) as $path => $m ) {
+		foreach ( array( 'home' => 'GET', 'threads' => 'GET', 'thread/(?P<id>\d+)' => 'GET', 'chat/(?P<id>\d+)' => 'GET', 'guests' => 'GET', 'guest/(?P<id>\d+)' => 'GET', 'device' => 'POST', 'prefs' => 'POST', 'more' => 'GET', 'money' => 'GET', 'prices' => 'GET', 'articles' => 'GET', 'article/(?P<id>\d+)' => 'GET', 'reviews' => 'GET', 'site' => 'GET' ) as $path => $m ) {
 			register_rest_route( 'cvm/v1', '/admin/app/' . $path, array( 'methods' => $m, 'callback' => array( self::class, (string) strtok( $path, '/' ) ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) || ( 'device' === $path && current_user_can( Installer::CAP_CLEAN ) ) ) );
 		}
 	}
@@ -84,6 +88,9 @@ final class Rest {
 		if ( Modules::enabled( 'checkin' ) && 'confirmed' === $b['status'] ) {
 			$c['step']       = CheckinPage::step( $b, Checkin::state( $b ) );
 			$c['step_label'] = CheckinPage::STEPS[ $c['step'] ];
+			if ( 'todo' === $c['step'] && ! GoLive::allows( $b ) ) {
+				$c['step'] = $c['step_label'] = ''; // Prima della messa in servizio il check-in si fa altrove: "non ha iniziato" sarebbe falso.
+			}
 		}
 		return $c;
 	}
@@ -120,7 +127,7 @@ final class Rest {
 				'todo'  => $todo,
 				'clean' => Modules::enabled( 'cleaning' ) ? array_map( static fn( $j ) => \CVM\Cleaning\Service::view( $j, true ), array_slice( array_values( array_filter( \CVM\Cleaning\Service::jobs( $t, Util::add_days( $t, 60 ) ), static fn( $j ) => 'skipped' !== $j['row']['status'] ) ), 0, 2 ) ) : array(),
 				'count' => Module::count(),
-				'push'  => count( Push::devices() ),
+				'push'  => '' !== Push::mine(),
 			)
 		);
 	}
@@ -197,7 +204,12 @@ final class Rest {
 		return self::ok( array( 'booking' => self::card( $b ), 'flow' => $flow, 'write' => Modules::enabled( 'messages' ) && null !== Service::route( $b ), 'phone' => (string) $b['phone'] ) );
 	}
 
-	public static function guests(): \WP_REST_Response {
+	public static function guests( ?\WP_REST_Request $req = null ): \WP_REST_Response {
+		if ( $req && $req->get_param( 'past' ) ) {
+			$t    = Util::today();
+			$rows = array_reverse( array_values( array_filter( Bookings::dedupe( Bookings::in_range( Util::add_days( $t, -180 ), $t ) ), static fn( $b ) => 'confirmed' === $b['status'] && $b['departure'] < $t ) ) );
+			return self::ok( array( 'guests' => array_map( static fn( $b ) => array( 'step' => '', 'step_label' => '' ) + self::card( $b ), $rows ), 'past' => true ) );
+		}
 		$rows = self::upcoming( 540 );
 		$test = Modules::enabled( 'checkin' ) ? Checkin::test_booking() : null;
 		if ( $test && 'submitted' === Store::get( (int) $test['id'] )['status'] && ! in_array( (int) $test['id'], array_map( static fn( $b ) => (int) $b['id'], $rows ), true ) ) {
@@ -258,6 +270,107 @@ final class Rest {
 		return self::ok( $out );
 	}
 
+	/* ---------- Altro ---------- */
+
+	/** Proposte di prezzo da approvare. @return array<string,array<string,mixed>> */
+	private static function proposals(): array {
+		$t = Util::today();
+		return Modules::enabled( 'pricing' ) ? Engine::changes( Engine::stored( $t, Util::add_days( $t, max( 30, (int) Settings::get( 'pricing.horizon_days', 365 ) ) ) ) ) : array();
+	}
+
+	private static function editor(): bool {
+		return current_user_can( 'publish_posts' );
+	}
+
+	public static function more(): \WP_REST_Response {
+		$t = Util::today();
+		$m = Bookings::occupancy( substr( $t, 0, 7 ) . '-01', gmdate( 'Y-m-01', (int) strtotime( substr( $t, 0, 7 ) . '-01 +1 month UTC' ) ) );
+		return self::ok(
+			array(
+				'month'    => ucfirst( wp_date( 'F' ) ) . ': ' . Util::money( $m['revenue'] ),
+				'prices'   => Modules::enabled( 'pricing' ) ? count( self::proposals() ) : null,
+				'articles' => self::editor() ? count( Articles::drafts() ) : null,
+				'reviews'  => Modules::enabled( 'guests' ) ? count( Reviews::all() ) : null,
+				'site'     => current_user_can( 'manage_options' ) ? count( Audit::bad() ) : null,
+				'cleaning' => Modules::enabled( 'cleaning' ),
+			)
+		);
+	}
+
+	/** Notti e incassi mese per mese. */
+	public static function money( \WP_REST_Request $req ): \WP_REST_Response {
+		$now  = (int) substr( Util::today(), 0, 4 );
+		$year = min( $now + 1, max( 2015, (int) ( $req->get_param( 'year' ) ?: $now ) ) );
+		$rows = array();
+		$sum  = array( 'nights' => 0, 'available' => 0, 'revenue' => 0.0 );
+		for ( $i = 1; $i <= 12; $i++ ) {
+			$a = sprintf( '%04d-%02d-01', $year, $i );
+			$o = Bookings::occupancy( $a, 12 === $i ? ( $year + 1 ) . '-01-01' : sprintf( '%04d-%02d-01', $year, $i + 1 ) );
+			foreach ( $sum as $k => $v ) {
+				$sum[ $k ] = $v + $o[ $k ];
+			}
+			$rows[] = array( 'month' => ucfirst( wp_date( 'F', (int) strtotime( $a . ' 12:00 UTC' ) ) ), 'nights' => $o['nights'], 'pct' => (int) round( 100 * $o['occupancy'] ), 'raw' => $o['revenue'], 'revenue' => Util::money( $o['revenue'] ), 'now' => substr( Util::today(), 0, 7 ) === substr( $a, 0, 7 ) );
+		}
+		return self::ok( array( 'year' => $year, 'last' => $now + 1, 'rows' => $rows, 'total' => Util::money( $sum['revenue'] ), 'nights' => $sum['nights'], 'pct' => (int) round( 100 * $sum['nights'] / max( 1, $sum['available'] ) ) ) );
+	}
+
+	public static function prices(): \WP_REST_Response {
+		$out = array();
+		foreach ( self::proposals() as $d => $r ) {
+			$ts    = (int) strtotime( $d . ' 12:00 UTC' );
+			$out[] = array( 'day' => $d, 'month' => ucfirst( wp_date( 'F Y', $ts ) ), 'label' => ucfirst( wp_date( 'D j', $ts ) ), 'now' => null === $r['current'] ? '' : Util::money( (float) $r['current'] ), 'price' => Util::money( (float) $r['price'] ), 'up' => null !== $r['current'] ? (float) $r['price'] <=> (float) $r['current'] : 0, 'min' => (int) $r['min_stay'], 'min_now' => (int) ( $r['current_min_stay'] ?? 0 ) );
+		}
+		return self::ok( array( 'days' => $out, 'mode' => Engine::mode() ) );
+	}
+
+	public static function articles(): \WP_REST_Response {
+		return self::ok( array( 'drafts' => array_map( static fn( $p ) => array( 'id' => $p->ID, 'title' => wp_strip_all_tags( $p->post_title ), 'at' => wp_date( 'j M', (int) strtotime( $p->post_modified_gmt . ' UTC' ) ), 'words' => count( preg_split( '/\s+/u', trim( wp_strip_all_tags( $p->post_content ) ) ) ?: array() ) ), self::editor() ? Articles::drafts() : array() ) ) );
+	}
+
+	/** Testo dell'articolo a blocchi, senza HTML. @return \WP_REST_Response|\WP_Error */
+	public static function article( \WP_REST_Request $req ) {
+		$p = get_post( (int) $req['id'] );
+		if ( ! self::editor() || ! $p || 'draft' !== $p->post_status || ! get_post_meta( $p->ID, Articles::META, true ) ) {
+			return self::error( 'Bozza non trovata.', 404 );
+		}
+		$out = array();
+		preg_match_all( '#<(h[2-4]|p|li|figcaption)\b[^>]*>(.*?)</\1>#is', $p->post_content, $m, PREG_SET_ORDER );
+		foreach ( $m as $x ) {
+			$s = trim( html_entity_decode( wp_strip_all_tags( $x[2] ), ENT_QUOTES, 'UTF-8' ) );
+			if ( '' !== $s ) {
+				$out[] = array( strtolower( $x[1] ), $s );
+			}
+		}
+		return self::ok( array( 'id' => $p->ID, 'title' => wp_strip_all_tags( $p->post_title ), 'image' => (string) get_the_post_thumbnail_url( $p, 'medium_large' ), 'body' => $out, 'edit' => admin_url( 'post.php?post=' . $p->ID . '&action=edit' ) ) );
+	}
+
+	public static function reviews(): \WP_REST_Response {
+		$out = array();
+		foreach ( Modules::enabled( 'guests' ) ? array_slice( Reviews::all(), 0, 60 ) : array() as $r ) {
+			$out[] = array( 'who' => (string) ( $r['name'] ?: $r['guest'] ?: 'Ospite' ), 'channel' => Channels::label( (string) $r['channel'] ), 'color' => (string) Settings::get( "channels.{$r['channel']}.color", '#7A6F8F' ), 'score' => null === $r['score'] ? '' : rtrim( rtrim( number_format( (float) $r['score'], 1, ',', '' ), '0' ), ',' ), 'low' => null !== $r['score'] && (float) $r['score'] < 8, 'title' => (string) $r['title'], 'good' => (string) $r['good'], 'bad' => (string) $r['bad'], 'at' => $r['reviewed_at'] ? wp_date( 'j M Y', (int) strtotime( $r['reviewed_at'] . ' UTC' ) ) : '' );
+		}
+		return self::ok( array( 'reviews' => $out ) );
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public static function site() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return self::error( 'Serve un amministratore.', 403 );
+		}
+		$s   = Audit::state();
+		$out = array( 'bad' => array(), 'warn' => array(), 'ok' => 0 );
+		foreach ( (array) ( $s['steps'] ?? array() ) as $x ) {
+			foreach ( (array) $x['items'] as $i ) {
+				if ( 'ok' === $i['level'] ) {
+					++$out['ok'];
+				} else {
+					$out[ $i['level'] ][] = array( 'title' => $i['title'], 'text' => mb_substr( (string) $i['text'], 0, 400 ) );
+				}
+			}
+		}
+		return self::ok( $out + array( 'at' => empty( $s['at'] ) ? '' : wp_date( 'j M, H:i', (int) $s['at'] ), 'steps' => array_keys( \CVM\Audit\Checks::STEPS ) ) );
+	}
+
 	/** @return \WP_REST_Response|\WP_Error */
 	public static function device( \WP_REST_Request $req ) {
 		$do  = (string) $req->get_param( 'do' );
@@ -268,7 +381,7 @@ final class Rest {
 		}
 		try {
 			if ( 'key' === $do ) {
-				return self::ok( array( 'key' => Push::public_key() ) + self::settings() );
+				return self::ok( array( 'key' => Push::public_key(), 'mine' => Push::mine() ) + self::settings() );
 			}
 			if ( 'add' === $do ) {
 				$id = Push::subscribe( (array) $req->get_param( 'sub' ), (string) $req->get_param( 'label' ) );
