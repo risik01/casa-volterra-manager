@@ -20,6 +20,8 @@
 		var l = document.querySelector('details.langs[open]');
 		if (l && !l.contains(e.target)) { l.open = false; }
 	});
+	// La mappa si muove solo dopo un tocco: altrimenti cattura lo scorrimento della pagina.
+	if (map) { map.addEventListener('click', function () { map.classList.add('live'); }); }
 	var box = home.querySelector('input'), plain = function (s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
 	box.addEventListener('input', function () {
 		var q = plain(box.value.trim()), n = 0;

@@ -113,3 +113,4 @@ input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline
 .chat form{display:flex;gap:8px;align-items:flex-end}
 .chat textarea{flex:1;min-width:0;min-height:48px;padding:10px 12px;border:1px solid #a8b0b8;border-radius:12px;background:#fff;color:inherit;font:inherit;resize:none}
 .chat textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.js .map:not(.live) iframe{pointer-events:none}

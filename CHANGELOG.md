@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.33.1
+- Guida: la mappa non cattura più lo scorrimento della pagina.
+
 ## 0.33.0
 - Guida ospiti rifatta: testata con mappa e lingua, foto con benvenuto e meteo, ricerca, riquadri con icone, sezioni a tutta pagina, mappa e indicazioni. Colore modificabile.
 - Messaggi automatici: elenco in ordine di invio, giorni e ora scelti da te, sei lingue, anteprima, prova per email.
