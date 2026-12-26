@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.39.2
+- Registro errori spostato in un file che dal web non mostra nulla, anche sui server che ignorano .htaccess.
+
 ## 0.39.1
 - La pagina dell'appartamento del sito attuale resta anche senza Hotel Booking. Registro errori chiuso al pubblico con un pulsante. XML-RPC chiuso quando non c'è Jetpack.
 

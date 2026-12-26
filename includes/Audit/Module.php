@@ -31,6 +31,7 @@ final class Module {
 	}
 
 	public static function plan(): void {
+		Shield::close_log(); // I plugin caricati prima di questo possono ricrearlo.
 		$s    = self::state();
 		$full = '1' === wp_date( 'N' ) || empty( $s['steps'] );
 		self::save( array( 'queue' => $full ? array_keys( Checks::STEPS ) : self::DAILY, 'auto' => true ) );
@@ -105,7 +106,7 @@ final class Module {
 		if ( 'log' === $do ) {
 			$ok = Shield::close_log();
 			self::step( 'access' );
-			return $ok ? new \WP_REST_Response( array( 'ok' => true ) ) : new \WP_Error( 'cvm_error', 'Il server non accetta il blocco: ho rimesso tutto com\'era.', array( 'status' => 409 ) );
+			return $ok ? new \WP_REST_Response( array( 'ok' => true ) ) : new \WP_Error( 'cvm_error', 'Non riesco a spostare il file: la cartella non è scrivibile.', array( 'status' => 409 ) );
 		}
 		if ( 'usage' === $do ) {
 			self::save( array( 'usage' => Usage::map(), 'usage_at' => time() ) );

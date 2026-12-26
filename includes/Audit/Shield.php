@@ -19,6 +19,7 @@ final class Shield {
 			exit( 'Non consentito.' );
 		}
 		register_shutdown_function( array( self::class, 'last_error' ) );
+		self::log_to();
 	}
 
 	public static function init(): void {
@@ -36,22 +37,39 @@ final class Shield {
 		}
 	}
 
-	/** Il registro degli errori di WordPress non si deve leggere dal web. Si prova subito: se il server non gradisce, si torna indietro. */
+	/** Il registro degli errori di WordPress si legge dal web se resta debug.log: qui finisce in un file PHP che al browser non mostra nulla. */
+	private static function log_file(): string {
+		return WP_CONTENT_DIR . '/cvm-errori.php';
+	}
+
+	private static function log_ready(): bool {
+		return is_file( self::log_file() ) || false !== @file_put_contents( self::log_file(), "<?php exit; ?>\n" ); // phpcs:ignore
+	}
+
+	/** Da qui in poi gli errori si scrivono nel file protetto. */
+	private static function log_to(): void {
+		if ( defined( 'WP_DEBUG_LOG' ) && true === WP_DEBUG_LOG && WP_CONTENT_DIR . '/debug.log' === (string) ini_get( 'error_log' ) && self::log_ready() ) {
+			ini_set( 'error_log', self::log_file() ); // phpcs:ignore WordPress.PHP.IniSet
+		}
+	}
+
+	/** Sposta quello che c'è in debug.log. Tiene gli ultimi 2 MB. */
 	public static function close_log(): bool {
-		require_once ABSPATH . 'wp-admin/includes/misc.php';
-		$f    = WP_CONTENT_DIR . '/.htaccess';
-		$was  = is_file( $f ) ? file_get_contents( $f ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions
-		$code = static fn( string $u ): int => (int) wp_remote_retrieve_response_code( wp_remote_get( add_query_arg( 'cvm', time(), $u ), array( 'timeout' => 10 ) ) );
-		$ok   = insert_with_markers( $f, 'Casa Volterra Manager', array( '<Files "debug.log">', '<IfModule mod_authz_core.c>', 'Require all denied', '</IfModule>', '<IfModule !mod_authz_core.c>', 'Deny from all', '</IfModule>', '</Files>' ) );
-		if ( $ok && 200 === $code( CVM_URL . 'assets/css/admin.css' ) && 200 !== $code( content_url( 'debug.log' ) ) ) {
+		$old = WP_CONTENT_DIR . '/debug.log';
+		if ( ! is_file( $old ) ) {
 			return true;
 		}
-		if ( null === $was ) {
-			@unlink( $f ); // phpcs:ignore
-		} else {
-			file_put_contents( $f, $was ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		if ( ! self::log_ready() ) {
+			return false;
 		}
-		return false;
+		// phpcs:disable WordPress.WP.AlternativeFunctions
+		$size = (int) filesize( $old );
+		$body = (string) file_get_contents( $old, false, null, max( 0, $size - 2 * MB_IN_BYTES ) );
+		if ( (int) filesize( self::log_file() ) > 5 * MB_IN_BYTES ) {
+			file_put_contents( self::log_file(), "<?php exit; ?>\n" );
+		}
+		return false !== file_put_contents( self::log_file(), $body, FILE_APPEND ) && unlink( $old );
+		// phpcs:enable
 	}
 
 	/** @param mixed $e @return mixed */
