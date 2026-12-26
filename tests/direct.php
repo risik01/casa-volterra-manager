@@ -698,6 +698,22 @@ check( $tu['updated'] && str_contains( get_post( $tp['id'] )->post_content, 'Vie
 wp_update_post( array( 'ID' => $tp['id'], 'post_content' => 'Mia versione. Cancellazione' ) );
 check( ! CVM\Direct\LegalPages::draft( 'terms' )['updated'] && str_starts_with( get_post( $tp['id'] )->post_content, 'Mia versione' ), 'bozza ritoccata a mano: mai sovrascritta' );
 check( $d1['id'] === $d2['id'] && 'draft' === get_post_status( $d1['id'] ) && str_contains( get_post( $d1['id'] )->post_content, 'Alloggiati Web' ) && str_contains( get_post( $d1['id'] )->post_content, 'dopo 7 giorni' ) && str_contains( get_post( $tp['id'] )->post_content, 'Cancellazione' ), 'bozze di privacy e condizioni, mai doppie' );
+$pu = CVM\Direct\LegalPages::draft( 'privacy' )['id'];
+$oo = array( Settings::get( 'property.owner', '' ), Settings::get( 'property.owner_email', '' ), Settings::get( 'direct.privacy_url', '' ) );
+Settings::update( array( 'property' => array( 'owner' => '', 'owner_email' => '' ) ) );
+$no = false;
+try {
+	CVM\Direct\LegalPages::publish_privacy();
+} catch ( RuntimeException $e ) {
+	$no = 'draft' === get_post_status( $pu );
+}
+check( $no, 'privacy con parti da scrivere: non si pubblica' );
+Settings::update( array( 'property' => array( 'owner' => 'Mario Prova', 'owner_email' => 'mario@example.com', 'name' => 'Casa Prova', 'address' => 'Via Prova 1' ) ) );
+$pp = CVM\Direct\LegalPages::publish_privacy();
+$pp = CVM\Direct\LegalPages::publish_privacy();
+$pc = get_post( $pp['id'] )->post_content;
+check( $pu === $pp['id'] && 'publish' === get_post_status( $pu ) && 1 === substr_count( $pc, 'English version</h2>' ) && str_contains( $pc, 'Mario Prova' ) && str_contains( $pc, 'State Police' ) && Settings::get( 'direct.privacy_url' ) === $pp['url'] && ! str_contains( CVM\Site\English::get( $pu )['content'], 'Titolare' ), 'privacy pubblicata in due lingue e collegata' );
+Settings::update( array( 'property' => array( 'owner' => $oo[0], 'owner_email' => $oo[1] ), 'direct' => array( 'privacy_url' => $oo[2] ) ) );
 wp_delete_post( $d1['id'], true );
 wp_delete_post( $tp['id'], true );
 // Pubblicazione al posto delle vecchie condizioni.

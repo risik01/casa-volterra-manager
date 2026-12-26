@@ -49,6 +49,7 @@ final class Rest {
 			array( '/admin/direct/legal-privacy', 'POST', 'admin_legal_privacy' ),
 			array( '/admin/direct/legal-terms', 'POST', 'admin_legal_terms' ),
 			array( '/admin/direct/legal-terms-publish', 'POST', 'admin_publish_terms' ),
+			array( '/admin/direct/legal-privacy-publish', 'POST', 'admin_publish_privacy' ),
 			array( '/admin/direct/test-email', 'POST', 'admin_test_email' ),
 			array( '/admin/direct/bookings/(?P<id>\d+)/cancel', 'POST', 'admin_cancel' ),
 			array( '/admin/direct/bookings/(?P<id>\d+)/refund', 'POST', 'admin_refund' ),
@@ -408,6 +409,15 @@ final class Rest {
 		try {
 			$d = LegalPages::publish_terms();
 			return new \WP_REST_Response( array( 'ok' => true, 'message' => 'Condizioni pubblicate su ' . $d['url'] . ( $d['archive'] ? '. Le vecchie sono in Pagine, private.' : '.' ), 'edit' => admin_url( 'post.php?post=' . $d['id'] . '&action=edit' ) ) );
+		} catch ( \Throwable $e ) {
+			return self::admin_error( $e->getMessage(), 422 );
+		}
+	}
+
+	public static function admin_publish_privacy() {
+		try {
+			$d = LegalPages::publish_privacy();
+			return new \WP_REST_Response( array( 'ok' => true, 'message' => 'Privacy pubblicata su ' . $d['url'] . ', in italiano e inglese. È già collegata a check-in e prenotazione.', 'edit' => admin_url( 'post.php?post=' . $d['id'] . '&action=edit' ) ) );
 		} catch ( \Throwable $e ) {
 			return self::admin_error( $e->getMessage(), 422 );
 		}

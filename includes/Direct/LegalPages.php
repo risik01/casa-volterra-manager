@@ -80,6 +80,30 @@ final class LegalPages {
 		return array( 'id' => $id, 'url' => (string) get_permalink( $id ), 'archive' => $kept );
 	}
 
+	/** Pubblica la privacy con la versione inglese e la collega a check-in e prenotazione. @return array{id:int,url:string} */
+	public static function publish_privacy(): array {
+		$p    = get_post( self::draft( 'privacy' )['id'] );
+		$mine = ! self::untouched( $p );
+		$text = $mine ? (string) $p->post_content : self::privacy();
+		$en   = self::privacy_en();
+		if ( str_contains( $text . $en, '[DA SCRIVERE' ) ) {
+			throw new \RuntimeException( 'Nella bozza ci sono ancora parti da scrivere.' );
+		}
+		if ( ! str_contains( $text, 'id="english"' ) ) { // Leggibile da tutti anche dove il sito non ha la versione inglese.
+			$text = '<p lang="en"><a href="#english">English version below</a></p>' . "\n" . $text . "\n" . '<div lang="en" id="english">' . "\n<h2>English version</h2>\n" . $en . '</div>';
+		}
+		wp_update_post( wp_slash( array( 'ID' => $p->ID, 'post_status' => 'publish', 'post_name' => 'privacy-ospiti', 'post_content' => $text ) ) );
+		if ( ! $mine ) {
+			update_post_meta( $p->ID, '_cvm_legal_hash', md5( (string) get_post( $p->ID )->post_content ) );
+		}
+		\CVM\Site\English::set( $p->ID, 'Guest privacy notice', $en );
+		$url = (string) get_permalink( $p->ID );
+		Settings::update( array( 'direct' => array( 'privacy_url' => $url ) ) );
+		do_action( 'litespeed_purge_all' );
+		Log::info( 'direct', 'Pagina privacy pubblicata', array( 'pagina' => $p->ID ) );
+		return array( 'id' => (int) $p->ID, 'url' => $url );
+	}
+
 	/** Una bozza ritoccata a mano non si sovrascrive mai. */
 	private static function untouched( \WP_Post $p ): bool {
 		$h = (string) get_post_meta( $p->ID, '_cvm_legal_hash', true );
@@ -121,6 +145,26 @@ final class LegalPages {
 				array( 'I tuoi diritti', 'Puoi chiedere accesso, correzione, cancellazione, limitazione e copia dei tuoi dati, oppure opporti, scrivendo a ' . self::v( 'property.owner_email', 'email per la privacy' ) . '. Alcuni dati non si possono cancellare finché la legge ci obbliga a tenerli. Puoi anche presentare reclamo al Garante per la protezione dei dati personali (garanteprivacy.it).' ),
 				array( 'Aggiornamenti', 'Versione del ' . wp_date( 'j F Y' ) . '.' ),
 			) )
+		);
+	}
+
+	private static function privacy_en(): string {
+		$cam = (int) Settings::get( 'property.camera_days', 0 );
+		$ai  = 'off' !== Settings::get( 'messages.ai_mode', 'off' );
+		$ch  = \CVM\Modules::enabled( 'guide' ) && ! empty( \CVM\Guide\Store::get()['settings']['show_chat'] );
+		return self::html(
+			array_values( array_filter( array(
+				array( 'Who handles your data', 'Data controller: ' . self::owner() . '. The controller runs the holiday rental ' . self::v( 'property.name', 'nome' ) . '.' ),
+				array( 'What we collect', array( 'Booking: name, contact details, dates, number of guests and amounts, received from you or from the website where you booked.', 'Online check-in: for every guest, first and last name, sex, date and place of birth, citizenship and residence; for the main guest, also the type, number and place of issue of the ID document.', 'Photos of the main guest\'s ID document, front and back.', 'Tourist tax: amount, payment result and any reason for exemption. Card details are handled only by Stripe: we never see them.', 'Messages we exchange.' ) ),
+				array( 'Why we use it', array( 'To manage your booking and stay: this is necessary to perform the contract.', 'To report guests to the Italian State Police (article 109 of the TULPS): this is a legal obligation.', 'For tourism statistics and the tourist tax: this is a legal obligation.', 'To check that the details entered match the document, using the photos.', 'For tax and accounting obligations.', 'To send you offers by email, only if you asked for them and confirmed. To choose who to write to, we also look at the review you left us. You can unsubscribe from every email, with no effect on your stay.' ) ),
+				array( 'Is it mandatory?', 'The guest details required by law are mandatory: without them we cannot host you.' ),
+				array( 'Who receives it', array_values( array_filter( array( 'The Italian State Police, through the Alloggiati Web portal.', 'The Municipality of Volterra and the Tuscany Region, through the Motourist/Unicom platform: they receive statistics and tax data, without names or documents.', 'Stripe, for payments.', 'Beds24, which connects our calendar to the booking websites.', 'Aruba, which hosts this website.', $ai ? 'Anthropic, the provider of the artificial intelligence service that drafts replies to your messages. A person checks every reply before it is sent.' : null, $ch ? 'Anthropic, also for the optional chat in your personal guide: the questions you write there get an automatic answer and we can read them. It makes no decisions about your booking.' : null, 'The website where you booked, which handles the data on its own behalf.', 'Our tax adviser and the authorities, when the law requires it.' ) ) ) ),
+				array( 'Transfers outside the European Union', 'Some providers, such as Stripe, may process data outside the European Union with the safeguards set out in articles 45 and 46 of the GDPR.' ),
+				array( 'How long we keep it', array( 'Photos of the document: until the Police receipt, and in any case no later than 7 days after departure.', 'Guest details for the Police: until the receipt of the report, then they are deleted.', 'Alloggiati Web receipts: 5 years.', 'Tax and tourist tax documents: 10 years.', 'Messages and guide chat: ' . (int) Settings::get( 'messages.retention_months', 24 ) . ' months after departure.', 'Offer subscription: until you unsubscribe.' ) ),
+				$cam ? array( 'Camera', 'There is only one camera, outside, and it films only the entrances. It is there for security and to check arrivals, in our legitimate interest. There are no cameras inside. Recordings are deleted after ' . $cam . ( 1 === $cam ? ' day' : ' days' ) . '.' ) : null,
+				array( 'Your rights', 'You can ask to access, correct, delete, restrict or receive a copy of your data, or object to its use, by writing to ' . self::v( 'property.owner_email', 'email per la privacy' ) . '. Some data cannot be deleted while the law requires us to keep it. You can also complain to the Italian data protection authority (garanteprivacy.it). If the two versions differ, the Italian one prevails.' ),
+				array( 'Updates', 'Version of ' . gmdate( 'j F Y' ) . '.' ),
+			) ) )
 		);
 	}
 

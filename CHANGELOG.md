@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.35.5
+- Pagina privacy: si pubblica con un pulsante, in italiano e inglese, e si collega da sola.
+
 ## 0.35.4
 - Storico della tassa di soggiorno da MyVikey, nel Registro tassa, con CSV.
 
