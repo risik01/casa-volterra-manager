@@ -49,6 +49,10 @@ final class Chat {
 	}
 
 	/** Riquadro nella pagina della guida. @param array<string,mixed> $b */
+	public static function title( string $lang ): string {
+		return self::text( 'title', $lang );
+	}
+
 	public static function html( array $b, string $token, string $lang, bool $preview ): string {
 		if ( ! self::available( $b, $preview ) ) {
 			return '';
@@ -62,7 +66,7 @@ final class Chat {
 			$t[ $k ] = self::text( $k, $lang );
 		}
 		$cfg = array( 'url' => rest_url( 'cvm/v1/guide/chat' ), 'token' => $token, 'lang' => $lang, 'log' => $log, 't' => $t, 'nonce' => $preview ? wp_create_nonce( 'wp_rest' ) : '', 'fase' => $preview ? Service::phase( $b ) : '' );
-		$h   = '<section class="card chat" id="chat" data-chat="' . esc_attr( (string) wp_json_encode( $cfg ) ) . '"><h2><span aria-hidden="true">💬</span> ' . esc_html( self::text( 'title', $lang ) ) . '</h2><p>' . esc_html( self::text( 'intro', $lang ) ) . '</p><div class="chat-log" role="log" aria-live="polite"></div><div class="chips">';
+		$h   = '<section class="chat" data-chat="' . esc_attr( (string) wp_json_encode( $cfg ) ) . '"><p>' . esc_html( self::text( 'intro', $lang ) ) . '</p><div class="chat-log" role="log" aria-live="polite"></div><div class="chips">';
 		foreach ( self::T[ $lang ]['chips'] ?? self::T['en']['chips'] as $c ) {
 			$h .= '<button type="button">' . esc_html( $c ) . '</button>';
 		}

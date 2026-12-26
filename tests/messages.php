@@ -17,6 +17,7 @@ require_once ABSPATH . 'wp-admin/includes/admin.php';
 use CVM\Messages\Module;
 use CVM\Messages\Service;
 use CVM\Messages\Templates;
+use CVM\Messages\Translations;
 use CVM\Repo\Bookings;
 use CVM\Repo\Messages;
 use CVM\Secrets;
@@ -131,6 +132,33 @@ Service::automate( $noon );
 check( 0 === count( $GLOBALS['posts'] ), 'i messaggi falliti o incerti non si ripetono da soli' );
 $id = (int) $last['id'];
 check( 200 === rest( "{$id}/send" )->get_status() && 409 === rest( "{$id}/send" )->get_status() && 1 === count( $GLOBALS['posts'] ), 'reinvio a mano una volta sola' );
+
+/* Promemoria e testi */
+$x = book( '900', Util::add_days( Util::today(), 7 ), Util::add_days( Util::today(), 9 ) );
+Settings::update( array( 'messages' => array( 'documents_days' => -7, 'documents_time' => '11:00', 'documents2_days' => -3, 'documents2_time' => '11:00' ) ) );
+check( Service::due_at( 'documents2', $x ) - Service::due_at( 'documents', $x ) >= 4 * DAY_IN_SECONDS - 3600, 'ogni promemoria ha il suo giorno' );
+check( null === Service::due_at( 'documents', array( 'booked_at' => Util::now_mysql() ) + array( 'arrival' => Util::add_days( Util::today(), 1 ) ) + $x ) && null === Service::due_at( 'completed', $x ), 'ultimo minuto: nessun promemoria doppio; "completato" non va a orario' );
+check( str_contains( Templates::render( 'documents', $x, 'it' )['body'], 'tra 7 giorni' ) && str_contains( Templates::render( 'documents3', $x, 'de' )['body'], 'in 7 Tagen' ) && 'domani' === Templates::countdown( Util::add_days( Util::today(), 1 ), 'it' ), 'quanto manca, nella lingua giusta' );
+foreach ( Templates::defaults() as $k => $t ) {
+	foreach ( array( 'it', 'en', 'de', 'fr', 'es', 'nl' ) as $l ) {
+		$r = Templates::fill( Templates::defaults()[ $k ][ $l ] ?? Translations::get( $k, $l ), array( 'directions' => 'x', 'address' => 'x', 'phone' => 'x' ) + Templates::sample( $l ) );
+		if ( $r['missing'] || mb_strlen( $r['body'] ) > 2500 ) {
+			check( false, "testo {$k}/{$l}", $r['missing'] );
+		}
+	}
+}
+$keep = get_option( Settings::OPTION );
+$o    = $keep;
+$o['messages'] = array( 'guide_it' => "Buongiorno {name},\r\noggi si parte! Qui trovi la guida della casa, con tutto quello che serve e i nostri consigli su Volterra:\n{guide_link}\n\nBuon viaggio!", 'confirm_it' => 'Testo mio', 'guide_days' => 0, 'guide_time' => '09:00' ) + $o['messages'];
+update_option( Settings::OPTION, $o );
+update_option( 'cvm_db_version', CVM_DB_VERSION - 1 );
+CVM\Installer::maybe_upgrade();
+$n = get_option( Settings::OPTION )['messages'];
+check( ! isset( $n['guide_it'], $n['guide_days'] ) && ! isset( $n['guide_it'] ) && 'Testo mio' === $n['confirm_it'] && str_contains( (string) Settings::get( 'messages.guide_it' ), 'stai per arrivare' ), 'aggiornamento: testi vecchi sostituiti, i tuoi restano' );
+update_option( Settings::OPTION, $keep );
+Settings::flush_cache();
+check( 200 === rest( 'template-test', array( 'lang' => 'it', 'body' => 'Ciao {name}, {guide_link}' ) )->get_status() && 400 === rest( 'template-test', array( 'lang' => 'it', 'body' => '{boh}' ) )->get_status(), 'prova per email' );
+$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . Bookings::table() . ' WHERE id = %d', $x['id'] ) );
 
 /* Automatismi */
 $wpdb->query( 'DELETE FROM ' . Messages::table() );

@@ -47,28 +47,32 @@ final class Page {
 	}
 
 	/** Testata comune a guida e check-in, con la scelta della lingua. */
-	public static function head( string $title, string $lang, string $param, string $token ): string {
+	public static function head( string $title, string $lang, string $param, string $token, bool $map = false ): string {
 		$s     = Store::get()['settings'];
 		$name  = (string) Settings::get( 'property.name', 'Casa Volterra' );
-		$color = (string) Settings::get( 'direct.color_primary', '#8B4A2B' );
-		$color = preg_match( '/^#[0-9a-fA-F]{6}$/', $color ) ? $color : '#8B4A2B';
+		$color = preg_match( '/^#[0-9a-fA-F]{6}$/', (string) $s['color'] ) ? (string) $s['color'] : '#1061FE';
 		$h     = '<!doctype html><html lang="' . esc_attr( $lang ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( $name . ' · ' . $title ) . '</title>';
 		$h    .= '<link rel="stylesheet" href="' . esc_url( CVM_URL . 'assets/front/guide.css?ver=' . CVM_VERSION ) . '"><style>:root{--accent:' . $color . '}</style></head><body>';
-		$h    .= '<header class="top"><strong>' . esc_html( $name ) . '</strong>';
+		$h    .= '<header class="top"><strong>' . esc_html( $name ) . '</strong>' . ( $map ? '<a class="pill" href="#mappa">' . Icons::svg( 'globe', 18 ) . esc_html( Texts::get( 'map2', $lang ) ) . '</a>' : '' );
 		if ( count( $s['langs'] ) ) {
-			$h .= '<nav class="langs" aria-label="' . esc_attr( Texts::get( 'language', $lang ) ) . '">';
+			$h .= '<details class="langs"><summary class="pill" aria-label="' . esc_attr( Texts::get( 'language', $lang ) ) . '">' . esc_html( strtoupper( $lang ) ) . '</summary><nav>';
 			foreach ( array_merge( array( $s['source'] ), $s['langs'] ) as $l ) {
-				$h .= '<a href="' . esc_url( add_query_arg( array( $param => $token, 'l' => $l ), home_url( '/' ) ) ) . '" lang="' . esc_attr( $l ) . '" title="' . esc_attr( Store::LANGS[ $l ] ) . '"' . ( $l === $lang ? ' aria-current="true"' : '' ) . '>' . esc_html( strtoupper( $l ) ) . '</a>';
+				$h .= '<a href="' . esc_url( add_query_arg( array( $param => $token, 'l' => $l ), home_url( '/' ) ) ) . '" lang="' . esc_attr( $l ) . '"' . ( $l === $lang ? ' aria-current="true"' : '' ) . '>' . esc_html( Store::LANGS[ $l ] ) . '</a>';
 			}
-			$h .= '</nav>';
+			$h .= '</nav></details>';
 		}
 		return $h . '</header><main>';
 	}
 
-	public static function whatsapp( string $lang ): string {
+	private static function whatsapp_url(): string {
 		$s  = Store::get()['settings'];
 		$wa = (string) preg_replace( '/\D/', '', '' !== $s['whatsapp'] ? $s['whatsapp'] : (string) Settings::get( 'property.phone', '' ) );
-		return $s['show_whatsapp'] && '' !== $wa ? '<a class="act" href="' . esc_url( 'https://wa.me/' . $wa ) . '" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">💬</span> ' . esc_html( Texts::get( 'whatsapp', $lang ) ) . '</a>' : '';
+		return $s['show_whatsapp'] && '' !== $wa ? 'https://wa.me/' . $wa : '';
+	}
+
+	public static function whatsapp( string $lang ): string {
+		$u = self::whatsapp_url();
+		return '' !== $u ? '<a class="act" href="' . esc_url( $u ) . '" target="_blank" rel="noopener noreferrer">' . Icons::svg( 'chat', 20 ) . ' ' . esc_html( Texts::get( 'whatsapp', $lang ) ) . '</a>' : '';
 	}
 
 	/** @return array<string,mixed> */
@@ -86,9 +90,26 @@ final class Page {
 		return (int) gmdate( 'j', $ts ) . ( 'de' === $lang ? '. ' : ' ' ) . explode( ' ', $m[ $lang ] ?? $m['en'] )[ (int) gmdate( 'n', $ts ) - 1 ] . ' ' . gmdate( 'Y', $ts );
 	}
 
+	/** "27 - 30 dic 2026" */
+	private static function span( string $from, string $to, string $lang ): string {
+		$a = explode( ' ', self::date( $from, $lang ) );
+		$z = self::date( $to, $lang );
+		$b = explode( ' ', $z );
+		return ( $a[2] !== $b[2] ? implode( ' ', $a ) : ( $a[1] !== $b[1] ? $a[0] . ' ' . $a[1] : $a[0] ) ) . ' - ' . $z;
+	}
+
+	/** Etichetta sulla foto: quanto manca, oppure a che punto è il soggiorno. @param array<string,mixed> $b */
+	private static function badge( array $b, string $phase, string $lang ): string {
+		if ( 'before' === $phase ) {
+			$n = max( 0, Util::nights( Util::today(), (string) $b['arrival'] ) );
+			return str_replace( '{n}', (string) $n, Texts::get( $n > 1 ? 'tn' : 't' . $n, $lang ) );
+		}
+		return Texts::get( 'after' === $phase ? 'bye' : ( Util::today() === (string) $b['departure'] ? 'out' : 'stay' ), $lang );
+	}
+
 	/** Temperatura e simbolo, chiesti dal server e tenuti per un'ora: il telefono dell'ospite non contatta altri siti. */
 	private static function weather( array $s ): string {
-		$key = 'cvm_guide_weather_' . md5( $s['lat'] . ',' . $s['lng'] );
+		$key = 'cvm_guide_meteo_' . md5( $s['lat'] . ',' . $s['lng'] );
 		$hit = get_transient( $key );
 		if ( false !== $hit ) {
 			return (string) $hit;
@@ -99,9 +120,9 @@ final class Page {
 		if ( isset( $j['current']['temperature_2m'], $j['current']['weather_code'] ) ) {
 			$c   = (int) $j['current']['weather_code'];
 			$i   = match ( true ) {
-				0 === $c => '☀️', $c <= 2 => '🌤️', 3 === $c => '☁️', $c <= 48 => '🌫️', $c <= 67 => '🌧️', $c <= 77 => '🌨️', $c <= 82 => '🌦️', $c <= 86 => '🌨️', default => '⛈️',
+				0 === $c => 'sun', $c <= 2 => 'cloudsun', 3 === $c => 'cloud', $c <= 48 => 'fog', $c <= 67 => 'rain', $c <= 77 => 'snow', $c <= 82 => 'rain', $c <= 86 => 'snow', default => 'storm',
 			};
-			$out = $i . ' ' . round( (float) $j['current']['temperature_2m'] ) . ' °C';
+			$out = $i . '|' . round( (float) $j['current']['temperature_2m'] ) . ' °C';
 		}
 		set_transient( $key, $out, '' !== $out ? HOUR_IN_SECONDS : 10 * MINUTE_IN_SECONDS );
 		return $out;
@@ -114,8 +135,10 @@ final class Page {
 		$lang = Service::lang( $b ?? array(), $asked, $browser );
 		$t    = static fn( string $k ): string => esc_html( Texts::get( $k, $lang ) );
 		$open = $b && ( $preview || Service::unlocked( $b ) );
-		$btn  = static fn( string $url, string $icon, string $k, string $class = '' ): string => '<a class="act ' . $class . '" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">' . $icon . '</span> ' . $t( $k ) . '</a>';
-		$h       = self::head( Texts::get( 'guide', $lang ), $lang, 'cvm_guide', $token );
+		$btn  = static fn( string $url, string $icon, string $k, string $class = '' ): string => '<a class="act ' . $class . '" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . Icons::svg( $icon, 20 ) . ' ' . $t( $k ) . '</a>';
+		$addr    = (string) Settings::get( 'property.address', '' );
+		$map     = $open && $s['show_map'] && '' !== $addr;
+		$h       = self::head( Texts::get( 'guide', $lang ), $lang, 'cvm_guide', $token, $map );
 		$contact = self::whatsapp( $lang );
 		if ( ! $b ) {
 			return $h . '<section class="card note"><h1>' . $t( 'missing' ) . '</h1><p>' . $t( 'missing2' ) . '</p>' . $contact . '</section></main></body></html>';
@@ -123,32 +146,35 @@ final class Page {
 
 		$first = trim( (string) $b['first_name'] );
 		$first = '' !== $first ? $first : trim( (string) $b['last_name'] );
-		$hero  = '' !== $s['hero'] ? ' has-img" style="background-image:url(\'' . esc_url( $s['hero'] ) . '\')' : '';
-		$h    .= '<section class="hero' . $hero . '"><div><h1>' . esc_html( str_replace( '{n}', $first, Texts::get( 'welcome', $lang ) ) ) . '</h1><dl><div><dt>' . $t( 'arrival' ) . '</dt><dd>' . esc_html( self::date( (string) $b['arrival'], $lang ) ) . '<small>' . $t( 'from' ) . ' ' . esc_html( (string) Settings::get( 'property.checkin_time', '15:00' ) ) . '</small></dd></div><div><dt>' . $t( 'departure' ) . '</dt><dd>' . esc_html( self::date( (string) $b['departure'], $lang ) ) . '<small>' . $t( 'by' ) . ' ' . esc_html( (string) Settings::get( 'property.checkout_time', '10:00' ) ) . '</small></dd></div></dl></div></section>';
+		$phase = Service::phase( $b );
+		$n     = Util::nights( (string) $b['arrival'], (string) $b['departure'] );
+		$w     = $open && $s['show_weather'] && 'after' !== $phase ? explode( '|', self::weather( $s ) ) : array();
+		$h    .= '<section class="hero"' . ( '' !== $s['hero'] ? ' style="background-image:url(\'' . esc_url( $s['hero'] ) . '\')"' : '' ) . '>' . ( 2 === count( $w ) ? '<p class="weather" title="' . $t( 'now' ) . '">' . Icons::svg( $w[0], 22 ) . ' ' . esc_html( $w[1] ) . '</p>' : '' );
+		$h    .= '<div class="glass"><span class="tag">' . esc_html( self::badge( $b, $phase, $lang ) ) . '</span><h1>' . esc_html( str_replace( '{n}', $first, Texts::get( 'welcome', $lang ) ) ) . '</h1><p class="when">' . esc_html( self::span( (string) $b['arrival'], (string) $b['departure'], $lang ) . ' · ' . $n . ' ' . Texts::get( 1 === $n ? 'night' : 'nights', $lang ) ) . '</p><p>' . $t( 'arrival' ) . ' ' . $t( 'from' ) . ' ' . esc_html( (string) Settings::get( 'property.checkin_time', '15:00' ) ) . ', ' . esc_html( mb_strtolower( Texts::get( 'departure', $lang ) ) ) . ' ' . $t( 'by' ) . ' ' . esc_html( (string) Settings::get( 'property.checkout_time', '10:00' ) ) . '</p><p>' . $t( 's_' . $phase ) . '</p></div></section>';
 
 		$checkin = (string) apply_filters( 'cvm_checkin_link', (string) Settings::get( 'messages.checkin_url', '' ), $b );
-		$ci      = $s['show_checkin'] && '' !== $checkin ? $btn( $checkin, '📝', 'checkin', 'main' ) : '';
+		$checkin = $s['show_checkin'] ? $checkin : '';
 		if ( ! $open ) {
-			return $h . '<section class="card note"><p>' . $t( 'locked' ) . '</p><div class="acts">' . $ci . $contact . '</div></section></main></body></html>';
+			return $h . '<section class="card note"><p>' . $t( 'locked' ) . '</p><div class="acts">' . ( '' !== $checkin ? $btn( $checkin, 'check', 'checkin', 'main' ) : '' ) . $contact . '</div></section></main></body></html>';
 		}
 
-		$phase = Service::phase( $b );
-		$code  = Service::code_visible( $b );
-		$acts  = 'before' === $phase ? $ci : '';
-		$addr  = (string) Settings::get( 'property.address', '' );
-		if ( $s['show_map'] && '' !== $addr ) {
-			$acts .= $btn( 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode( $addr ), '📍', 'map' );
-		}
-		$acts .= $contact;
-		if ( 'after' === $phase ) {
-			$acts .= $s['show_review'] && '' !== $s['review_url'] ? $btn( $s['review_url'], '⭐', 'review', 'main' ) : '';
-			$acts .= $s['show_rebook'] ? $btn( Service::rebook_url(), '📅', 'rebook' ) : '';
-		}
-		$w = $s['show_weather'] && 'after' !== $phase ? self::weather( $s ) : '';
-		$h .= ( '' !== $w ? '<p class="weather">' . $t( 'now' ) . ': <strong>' . esc_html( $w ) . '</strong></p>' : '' ) . ( '' !== $acts ? '<div class="acts">' . $acts . '</div>' : '' );
+		$tiles = array();
+		$views = '';
+		$tile  = static fn( string $url, string $icon, string $label, string $class = '', string $find = '' ): string => '<a class="tile ' . $class . '" href="' . esc_url( $url ) . '"' . ( str_starts_with( $url, '#' ) ? '' : ' target="_blank" rel="noopener noreferrer"' ) . ' data-find="' . esc_attr( mb_strtolower( $label . ' ' . $find ) ) . '">' . Icons::svg( $icon ) . '<span>' . esc_html( $label ) . '</span></a>';
+		$view  = static fn( string $id, string $icon, string $label, string $body ): string => '<article class="sec" id="' . esc_attr( $id ) . '" tabindex="-1"><a class="pill back" href="#guida">' . Icons::svg( 'back', 18 ) . $t( 'back' ) . '</a><h2>' . Icons::svg( $icon, 32 ) . esc_html( $label ) . '</h2>' . $body . '</article>';
 
-		$h .= Chat::html( $b, $token, $lang, $preview );
-		$h .= '<h2>' . $t( 'guide' ) . '</h2><div class="sections">';
+		if ( 'before' === $phase && '' !== $checkin ) {
+			$tiles[] = $tile( $checkin, 'check', Texts::get( 'checkin', $lang ), 'main' );
+		}
+		if ( 'after' === $phase && $s['show_review'] && '' !== $s['review_url'] ) {
+			$tiles[] = $tile( $s['review_url'], 'review', Texts::get( 'review', $lang ), 'main' );
+		}
+		$chat = Chat::html( $b, $token, $lang, $preview );
+		if ( '' !== $chat ) {
+			$tiles[] = $tile( '#chat', 'chat', Chat::title( $lang ) );
+			$views  .= $view( 'chat', 'chat', Chat::title( $lang ), $chat );
+		}
+		$code = Service::code_visible( $b );
 		foreach ( $g['sections'] as $x ) {
 			if ( empty( $x['active'] ) || ! in_array( $phase, $x['when'], true ) ) {
 				continue;
@@ -158,13 +184,25 @@ final class Page {
 			if ( str_contains( $x['body'], '{wifi_password}' ) && '' !== Secrets::get( 'wifi_password' ) ) {
 				$body .= '<button type="button" class="copy" data-copy="' . esc_attr( Secrets::get( 'wifi_password' ) ) . '" data-done="' . esc_attr( Texts::get( 'copied', $lang ) ) . '">' . $t( 'copy' ) . '</button>';
 			}
-			$h .= '<details class="card" id="' . esc_attr( $x['id'] ) . '"><summary><span class="ico" aria-hidden="true">' . esc_html( $x['icon'] ) . '</span>' . esc_html( $tr['title'] ) . '</summary><div class="body">' . $body . '</div></details>';
+			// Il testo per la ricerca è quello con i segnaposto: i codici non si ripetono nella pagina.
+			$tiles[] = $tile( '#s-' . $x['id'], (string) $x['icon'], (string) $tr['title'], '', (string) preg_replace( '/\{[a-z_]+\}|\s+/', ' ', wp_strip_all_tags( $tr['body'], true ) ) );
+			$views  .= $view( 's-' . $x['id'], (string) $x['icon'], (string) $tr['title'], '<div class="body">' . $body . '</div>' );
 		}
-		$h .= '</div>';
-		if ( '' !== $addr ) {
-			$h .= '<footer>' . esc_html( $addr ) . '</footer>';
+		if ( '' !== self::whatsapp_url() ) {
+			$tiles[] = $tile( self::whatsapp_url(), 'wa', Texts::get( 'whatsapp', $lang ) );
 		}
-		$h .= '</main><script>document.addEventListener("click",function(e){var b=e.target.closest("[data-copy]");if(b&&navigator.clipboard){navigator.clipboard.writeText(b.dataset.copy).then(function(){b.textContent=b.dataset.done})}})</script></body></html>';
-		return $h;
+		if ( 'after' === $phase && $s['show_rebook'] ) {
+			$tiles[] = $tile( Service::rebook_url(), 'book', Texts::get( 'rebook', $lang ) );
+		}
+
+		$h .= '<div id="guida"><div class="bar"><h2>' . $t( 'guide' ) . '</h2><span>' . count( $tiles ) . ' ' . $t( 'sections' ) . '</span></div>';
+		$h .= '<div class="find"><label>' . Icons::svg( 'search', 20 ) . '<input type="search" placeholder="' . $t( 'search' ) . '" aria-label="' . $t( 'search' ) . '"></label><button type="button" class="round" data-all aria-pressed="false" title="' . $t( 'all' ) . '" aria-label="' . $t( 'all' ) . '">' . Icons::svg( 'expand', 20 ) . '</button></div>';
+		$h .= '<div class="tiles">' . implode( '', $tiles ) . '</div><p class="none" hidden>' . $t( 'none' ) . '</p></div><div class="views">' . $views . '</div>';
+		if ( $map ) {
+			$la = (float) $s['lat'];
+			$ln = (float) $s['lng'];
+			$h .= '<section class="map" id="mappa"><iframe loading="lazy" title="' . $t( 'map2' ) . '" src="' . esc_url( sprintf( 'https://www.openstreetmap.org/export/embed.html?bbox=%F%%2C%F%%2C%F%%2C%F&layer=mapnik&marker=%F%%2C%F', $ln - 0.004, $la - 0.0018, $ln + 0.004, $la + 0.0018, $la, $ln ) ) . '"></iframe><div><p>' . Icons::svg( 'pin', 22 ) . esc_html( $addr ) . '</p><a class="act main" href="' . esc_url( 'https://www.google.com/maps/dir/?api=1&destination=' . rawurlencode( $addr ) ) . '" target="_blank" rel="noopener noreferrer">' . $t( 'go' ) . '</a></div></section>';
+		}
+		return $h . '<footer>' . esc_html( str_replace( '{p}', (string) Settings::get( 'property.name', 'Casa Volterra' ), Texts::get( 'foot', $lang ) ) ) . '</footer></main><script src="' . esc_url( CVM_URL . 'assets/front/guide.js?ver=' . CVM_VERSION ) . '"></script></body></html>';
 	}
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.33.0
+- Guida ospiti rifatta: testata con mappa e lingua, foto con benvenuto e meteo, ricerca, riquadri con icone, sezioni a tutta pagina, mappa e indicazioni. Colore modificabile.
+- Messaggi automatici: elenco in ordine di invio, giorni e ora scelti da te, sei lingue, anteprima, prova per email.
+- Nuovi messaggi: tre promemoria del check-in, "Check-in completato", benvenuto del giorno di arrivo. Riscritti prenotazione ricevuta e guida.
+- Nuovi segnaposto {countdown} e {host}. Email agli ospiti con testata e pulsanti.
+- Le prenotazioni Vrbo non compaiono più due volte.
+
 ## 0.32.2
 
 - ScreenTV: il confronto ignora l'etichetta invisibile di Really Simple SSL.

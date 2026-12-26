@@ -22,6 +22,7 @@ final class Store {
 			'source'         => 'it',
 			'langs'          => array( 'en', 'de', 'fr', 'es', 'nl' ),
 			'hero'           => '',
+			'color'          => '#1061FE',
 			'require_unlock' => true,
 			'code_hours'     => 24,
 			'after_days'     => 7,
@@ -84,6 +85,7 @@ final class Store {
 				'source' === $k           => isset( self::LANGS[ $v ] ) ? $v : 'it',
 				'langs' === $k            => array_values( array_intersect( array_keys( self::LANGS ), (array) $v ) ),
 				in_array( $k, array( 'hero', 'review_url' ), true ) => esc_url_raw( (string) $v, array( 'https', 'http' ) ),
+				'color' === $k            => sanitize_hex_color( (string) $v ) ?: '#1061FE',
 				'whatsapp' === $k         => (string) preg_replace( '/[^\d+ ]/', '', (string) $v ),
 				default                   => sanitize_text_field( (string) $v ),
 			};

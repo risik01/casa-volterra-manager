@@ -167,7 +167,8 @@ final class Bookings {
 	 */
 	private static function current_copy(): string {
 		$t = self::table();
-		return "NOT ({$t}.source = 'smoobu' AND {$t}.channel_ref <> '' AND EXISTS (SELECT 1 FROM {$t} bx WHERE bx.source = 'beds24' AND bx.channel_ref = {$t}.channel_ref))";
+		// Vrbo arriva a Beds24 da un calendario, con un riferimento diverso: lì valgono le date.
+		return "NOT ({$t}.source = 'smoobu' AND EXISTS (SELECT 1 FROM {$t} bx WHERE bx.source = 'beds24' AND (({$t}.channel_ref <> '' AND bx.channel_ref = {$t}.channel_ref) OR ({$t}.channel = 'vrbo' AND bx.channel = 'vrbo' AND bx.status = {$t}.status AND bx.arrival = {$t}.arrival AND bx.departure = {$t}.departure))))";
 	}
 
 	/**

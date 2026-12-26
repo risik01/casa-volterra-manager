@@ -101,4 +101,44 @@
 			box.className = 'cvm-result' + (d.missing.length ? ' cvm-result-error' : '');
 		}).catch(function (err) { box.textContent = err.message; box.className = 'cvm-result cvm-result-error'; });
 	});
+
+	/* Messaggi automatici: lingue, anteprima, orari, prova. */
+	var tpls = document.querySelector('.cvm-tpls');
+	if (tpls) {
+		var sample = JSON.parse(tpls.getAttribute('data-sample'));
+		var area = function (d) { return d.querySelector('textarea:not([hidden])'); };
+		var draw = function (d) {
+			var a = area(d), v = sample[a.dataset.l], out = d.querySelector('.cvm-tpl-bubble');
+			out.textContent = '';
+			a.value.trim().split(/(\{[a-z_]+\})/).forEach(function (part) {
+				var m = /^\{([a-z_]+)\}$/.exec(part), n;
+				if (!m) { out.append(part); return; }
+				n = document.createElement(v[m[1]] ? 'span' : 'mark');
+				if (/_link$/.test(m[1])) { n.className = 'is-link'; }
+				n.textContent = v[m[1]] || part;
+				out.append(n);
+			});
+		};
+		tpls.addEventListener('toggle', function (e) { if (e.target.open && e.target.hasAttribute('data-tpl')) { draw(e.target); } }, true);
+		tpls.addEventListener('input', function (e) {
+			var d = e.target.closest('[data-tpl]'), r = e.target.closest('[data-days]');
+			if (r) { r.querySelector('input[type=hidden]').value = Number(r.querySelector('input[type=number]').value || 0) * Number(r.querySelector('select').value); }
+			if (e.target.tagName === 'TEXTAREA') { draw(d); }
+		});
+		tpls.addEventListener('click', function (e) {
+			var b = e.target.closest('button'), d = b && b.closest('[data-tpl]'), a = d && area(d), box = d && d.querySelector('.cvm-result');
+			if (!d) { return; }
+			if (b.dataset.l) {
+				[].forEach.call(d.querySelectorAll('[role=tab]'), function (x) { x.setAttribute('aria-selected', String(x === b)); });
+				[].forEach.call(d.querySelectorAll('textarea'), function (x) { x.hidden = x.dataset.l !== b.dataset.l; });
+				draw(d);
+			}
+			if (b.dataset.var) { a.setRangeText(b.dataset.var, a.selectionStart, a.selectionEnd, 'end'); a.focus(); draw(d); }
+			if (b.hasAttribute('data-tpl-reset') && (a.value === a.dataset.default || window.confirm('Rimettere il testo di partenza in questa lingua? Vale quando salvi.'))) { a.value = a.dataset.default; draw(d); }
+			if (b.hasAttribute('data-tpl-test')) {
+				b.disabled = true; box.className = 'cvm-result'; box.textContent = 'Invio…';
+				post('messages/template-test', { lang: a.dataset.l, body: a.value }).then(function (r) { box.textContent = r.message; box.className = 'cvm-result cvm-result-ok'; }).catch(function (x) { box.textContent = x.message; box.className = 'cvm-result cvm-result-error'; }).then(function () { b.disabled = false; });
+			}
+		});
+	}
 }());

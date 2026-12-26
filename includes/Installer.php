@@ -42,6 +42,7 @@ final class Installer {
 			self::add_roles();
 			self::init_secrets();
 			update_option( 'cvm_db_version', CVM_DB_VERSION, false );
+			Messages\Templates::migrate();
 		}
 	}
 

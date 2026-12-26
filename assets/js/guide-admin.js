@@ -6,7 +6,7 @@
 	var D = JSON.parse(window.CVM_GUIDE.json), S = D.settings, dirty = false, open = null, lang = S.source, tab = 'contenuti', busy = false;
 	var EDITOR = 'cvm-guide-body';
 	var WHEN = { before: 'Prima', during: 'Durante', after: 'Dopo' };
-	var EXTRAS = [['show_chat', 'Chat con l\'assistente', 'Risponde da sola alle domande dell\'ospite'], ['show_checkin', 'Check-in online', 'Pulsante per i documenti, prima dell\'arrivo'], ['show_map', 'Mappa', 'Apre Google Maps sull\'indirizzo della casa'], ['show_weather', 'Meteo', 'Tempo e temperatura di adesso'], ['show_whatsapp', 'WhatsApp', 'Pulsante per scriverti'], ['show_review', 'Recensione', 'Dopo la partenza, serve il link qui sotto'], ['show_rebook', 'Prenota il prossimo soggiorno', 'Dopo la partenza']];
+	var EXTRAS = [['show_chat', 'Chat con l\'assistente', 'Risponde da sola alle domande dell\'ospite'], ['show_checkin', 'Check-in online', 'Pulsante per i documenti, prima dell\'arrivo'], ['show_map', 'Mappa', 'Mappa in fondo alla guida, con il pulsante per le indicazioni'], ['show_weather', 'Meteo', 'Tempo e temperatura di adesso'], ['show_whatsapp', 'WhatsApp', 'Pulsante per scriverti'], ['show_review', 'Recensione', 'Dopo la partenza, serve il link qui sotto'], ['show_rebook', 'Prenota il prossimo soggiorno', 'Dopo la partenza']];
 
 	function el(tag, props) {
 		var n = document.createElement(tag);
@@ -126,7 +126,7 @@
 			el('section', { className: 'cvm-card' }, el('h2', { text: 'Lingue' }), el('table', { className: 'form-table' }, el('tbody', {}, row('Lingua in cui scrivi', src), row('Traduci in', ls, 'La lingua giusta si sceglie da sola: portale, Paese, prefisso, browser. L\'ospite può cambiarla.')))),
 			el('section', { className: 'cvm-card' }, el('h2', { text: 'Pagina' }), el('table', { className: 'form-table' }, el('tbody', {},
 				row('Immagine di apertura', el('span', {}, hero, ' ', el('button', { type: 'button', className: 'button', text: 'Scegli', onclick: function () { var f = window.wp.media({ title: 'Immagine di apertura', multiple: false, library: { type: 'image' } }); f.on('select', function () { var a = f.state().get('selection').first().toJSON(); S.hero = hero.value = (a.sizes && a.sizes.large ? a.sizes.large.url : a.url); touch(); }); f.open(); } }))),
-				field('whatsapp', 'Numero WhatsApp', 'text', 'Con il prefisso. Vuoto = il telefono per gli ospiti delle Impostazioni.'), field('review_url', 'Link per la recensione', 'url'), field('after_days', 'Visibile dopo la partenza (giorni)', 'number'), field('lat', 'Latitudine per il meteo', 'number'), field('lng', 'Longitudine per il meteo', 'number')))));
+				field('color', 'Colore di icone e pulsanti', 'color'), field('whatsapp', 'Numero WhatsApp', 'text', 'Con il prefisso. Vuoto = il telefono per gli ospiti delle Impostazioni.'), field('review_url', 'Link per la recensione', 'url'), field('after_days', 'Visibile dopo la partenza (giorni)', 'number'), field('lat', 'Latitudine (meteo e mappa)', 'number'), field('lng', 'Longitudine (meteo e mappa)', 'number')))));
 	}
 
 	function guests() {

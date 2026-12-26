@@ -204,7 +204,7 @@ final class Service {
 		try {
 			if ( 'portal' === $route ) {
 				$ext = Beds24Adapter::make()->send_message( (string) $b['external_id'], (string) $m['body'] );
-			} elseif ( ! Mailer::plain( (string) $b['email'], (string) Settings::get( 'property.name', 'Casa Volterra' ), (string) $m['body'] ) ) {
+			} elseif ( ! Mailer::letter( (string) $b['email'], (string) Settings::get( 'property.name', 'Casa Volterra' ), (string) $m['body'] ) ) {
 				throw new \RuntimeException( 'WordPress non è riuscito a inviare l\'email.' );
 			}
 		} catch ( \Throwable $e ) {
@@ -262,8 +262,8 @@ final class Service {
 	 */
 	public static function due_at( string $key, array $b ): ?int {
 		$t      = Templates::defaults()[ $key ];
-		if ( 'accepted' === $t['anchor'] ) {
-			return null; // Parte quando accetti i documenti, non a orario.
+		if ( in_array( $t['anchor'], array( 'accepted', 'completed' ), true ) ) {
+			return null; // Parte quando succede qualcosa, non a orario.
 		}
 		$booked = ! empty( $b['booked_at'] ) ? Util::mysql_to_ts( (string) $b['booked_at'] ) : 0;
 		if ( 'booked' === $t['anchor'] ) {
@@ -272,6 +272,9 @@ final class Service {
 		$day = Util::add_days( (string) $b[ $t['anchor'] ], (int) Settings::get( "messages.{$key}_days", $t['days'] ) );
 		$due = self::ts( $day, (string) Settings::get( "messages.{$key}_time", $t['time'] ) );
 		// Prenotazione arrivata dopo il momento previsto (ultimo minuto): il messaggio parte poco dopo la prenotazione.
+		if ( str_starts_with( $key, 'documents' ) && $booked > $due ) {
+			return null; // Il link è già nella conferma appena mandata.
+		}
 		if ( 'arrival' === $t['anchor'] && $booked > $due ) {
 			$due = $booked + 10 * MINUTE_IN_SECONDS;
 		}
@@ -319,10 +322,10 @@ final class Service {
 				if ( 'arrival' === Templates::defaults()[ $key ]['anchor'] && $now > self::ts( (string) $b['departure'], '10:00' ) ) {
 					continue;
 				}
-				if ( 'documents' === $key && \CVM\Checkin\Module::done( $b ) ) {
+				if ( str_starts_with( $key, 'documents' ) && \CVM\Checkin\Module::done( $b ) ) {
 					continue; // Ha già fatto tutto.
 				}
-				if ( 'guide' === $key && \CVM\Guide\Module::waiting( $b ) ) {
+				if ( in_array( $key, array( 'guide', 'welcome' ), true ) && \CVM\Guide\Module::waiting( $b ) ) {
 					continue; // Documenti o tassa mancanti: se ne riparla al prossimo giro.
 				}
 				$dedupe = "auto:{$key}:{$b['id']}";

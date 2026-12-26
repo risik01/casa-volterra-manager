@@ -83,7 +83,7 @@ final class MessagesPage {
 		}
 		echo '<div class="cvm-msg-layout' . ( $open ? ' is-open' : '' ) . '"><aside class="cvm-card cvm-msg-list">';
 		if ( ! $threads ) {
-			echo '<p class="cvm-muted">Nessuna conversazione. Compariranno qui quando i portali saranno collegati a Beds24. Per scrivere tu per primo, apri una prenotazione e premi "Messaggi".</p>';
+			echo '<p class="cvm-muted">Ancora nessun messaggio. I nuovi messaggi di Airbnb e Booking.com compaiono qui da soli. Per scrivere tu per primo, apri una prenotazione e premi "Messaggi".</p>';
 		}
 		foreach ( $threads as $t ) {
 			echo '<a class="cvm-msg-thread' . ( (int) $t['id'] === $id ? ' is-active' : '' ) . ( (int) $t['unread'] ? ' is-unread' : '' ) . '" href="' . esc_url( self::url( array( 'booking' => (int) $t['id'] ) ) ) . '"><strong>' . esc_html( self::name( $t ) ) . '</strong>' . self::chip( (string) $t['channel'] ) . ( (int) $t['unread'] ? '<span class="cvm-count">' . (int) $t['unread'] . '</span>' : '' ) . '<small>' . esc_html( self::dates( $t ) ) . '</small><span class="cvm-msg-preview">' . esc_html( wp_html_excerpt( (string) $t['last_body'], 90, '…' ) ) . '</span></a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -224,26 +224,78 @@ final class MessagesPage {
 		echo '<details class="cvm-ai-card" data-card="' . esc_attr( (string) $c['id'] ) . '"' . ( $open ? ' open' : '' ) . '><summary><strong>' . esc_html( $c['title'] ?: 'Nuova scheda' ) . '</strong>' . ( empty( $c['active'] ) ? ' <span class="cvm-muted">spenta</span>' : '' ) . '</summary><p><label>Titolo<br><input type="text" class="regular-text" maxlength="80" data-f="title" value="' . esc_attr( (string) $c['title'] ) . '"></label></p><p><label>Testo<br><textarea class="large-text" rows="6" maxlength="4000" data-f="body">' . esc_textarea( (string) $c['body'] ) . '</textarea></label></p><p><label><input type="checkbox" data-f="active" ' . checked( ! empty( $c['active'] ), true, false ) . '> Accesa</label> &nbsp; <button type="button" class="button-link" data-card-del>Elimina</button></p></details>';
 	}
 
-	private static function templates(): void {
-		$paths = array_values( array_diff( array_keys( Templates::schema() ), array_keys( Assistant::schema() ) ) );
-		$gen   = array_slice( $paths, 0, 9 );
-		Form::open( 'messages', $paths, 'cvm-messages&tab=modelli' );
-		echo '<section class="cvm-card cvm-section"><h2>Generale</h2>';
-		Form::table( $gen );
-		echo '<details><summary>Come arrivare nelle altre lingue</summary><p class="description">Vuoto = si usa la guida, oppure il testo inglese.</p>';
-		Form::table( array_values( array_filter( $paths, static fn( $x ) => preg_match( '/directions_(de|fr|es|nl)$/', $x ) ) ) );
-		echo '</details></section>';
-		$when = array( 'booked' => 'Appena arriva la prenotazione', 'arrival' => 'Rispetto all\'arrivo', 'departure' => 'Rispetto alla partenza', 'accepted' => 'Appena accetti i documenti' );
-		foreach ( Templates::defaults() as $k => $t ) {
-			$p = array_values( array_filter( $paths, static fn( $x ) => str_starts_with( $x, "messages.{$k}_" ) ) );
-			echo '<details class="cvm-card cvm-section cvm-msg-tpl"><summary><strong>' . esc_html( $t['label'] ) . '</strong> <span class="cvm-muted">' . esc_html( $when[ $t['anchor'] ] ) . '</span></summary>';
-			$more = array_values( array_filter( $p, static fn( $x ) => preg_match( '/_(de|fr|es|nl)$/', $x ) ) );
-			Form::table( array_values( array_diff( $p, $more ) ) );
-			echo '<details><summary>Tedesco, francese, spagnolo, olandese</summary>';
-			Form::table( $more );
-			echo '</details></details>';
+	/** "7 giorni prima dell'arrivo, alle 11:00" @param array<string,mixed> $t */
+	private static function when( string $k, array $t ): string {
+		$fixed = array( 'booked' => 'Appena arriva la prenotazione', 'completed' => 'Appena l\'ospite finisce il check-in', 'accepted' => 'Appena accetti i documenti' );
+		if ( isset( $fixed[ $t['anchor'] ] ) ) {
+			return $fixed[ $t['anchor'] ];
 		}
-		echo '<p class="description">Segnaposto: {name} {property} {arrival} {departure} {nights} {guests} {checkin_time} {checkout_time} {address} {phone} {directions} {guide_link} {checkin_link} {code_from}. Se un segnaposto non ha valore il messaggio non parte da solo: resta in "Da inviare".</p>';
+		$d = (int) Settings::get( "messages.{$k}_days", $t['days'] );
+		$w = 'arrival' === $t['anchor'] ? 'arrivo' : 'partenza';
+		$x = 0 === $d ? 'Il giorno dell' . ( 'arrivo' === $w ? '\'' : 'a ' ) . $w : abs( $d ) . ( 1 === abs( $d ) ? ' giorno ' : ' giorni ' ) . ( $d < 0 ? 'prima dell' : 'dopo l' ) . ( 'arrivo' === $w ? '\'' : 'a ' ) . $w;
+		return $x . ', alle ' . Settings::get( "messages.{$k}_time", $t['time'] );
+	}
+
+	private static function templates(): void {
+		$schema = Templates::schema();
+		$paths  = array_values( array_diff( array_keys( $schema ), array_keys( Assistant::schema() ) ) );
+		$langs  = array( 'it' => 'Italiano', 'en' => 'English', 'de' => 'Deutsch', 'fr' => 'Français', 'es' => 'Español', 'nl' => 'Nederlands' );
+		$sample = array();
+		foreach ( $langs as $l => $x ) {
+			$sample[ $l ] = Templates::sample( $l );
+		}
+		$notes = array(
+			'documents'  => 'Solo se il check-in non è ancora completo.',
+			'documents2' => 'Solo se il check-in non è ancora completo.',
+			'documents3' => 'Solo se il check-in non è ancora completo.',
+			'guide'      => 'Solo se la guida è sbloccata, cioè dopo che hai accettato i documenti.',
+			'welcome'    => 'Solo se la guida è sbloccata, cioè dopo che hai accettato i documenti.',
+			'confirm'    => 'Chi prenota dal tuo sito riceve già l\'email di conferma: a loro non si ripete.',
+		);
+		Form::open( 'messages', $paths, 'cvm-messages&tab=modelli' );
+		$on = (bool) Settings::get( 'messages.auto_enabled', false );
+		echo '<section class="cvm-card cvm-section"><h2>Messaggi automatici</h2>' . ( $on ? '' : '<p class="cvm-tpl-off">Ora sono spenti: niente parte a orario. Prepara testi e orari con calma e accendili quando Smoobu e MyVikey non scrivono più. "Check-in completato" e "Documenti accettati" rispondono solo a chi usa il check-in di questo plugin.</p>' );
+		Form::table( array( 'messages.auto_enabled', 'messages.quiet_from', 'messages.quiet_to', 'messages.signature' ) );
+		echo '<details><summary>Altre opzioni</summary>';
+		Form::table( array( 'messages.notify_email', 'messages.guide_url', 'messages.checkin_url', 'messages.retention_months' ) );
+		echo '<p class="description">Come arrivare, al posto di {directions}. Vuoto = si usa la guida.</p>';
+		Form::table( array_map( static fn( $l ) => "messages.directions_{$l}", array_keys( $langs ) ) );
+		echo '</details></section><div class="cvm-tpls" data-sample="' . esc_attr( (string) wp_json_encode( $sample, JSON_UNESCAPED_UNICODE ) ) . '"><h2>Cosa riceve l\'ospite, in ordine</h2>';
+		foreach ( Templates::defaults() as $k => $t ) {
+			$has  = isset( $schema[ "messages.{$k}_mode" ] );
+			$mode = $has ? (string) Settings::get( "messages.{$k}_mode", $schema[ "messages.{$k}_mode" ]['default'] ) : 'auto';
+			echo '<details class="cvm-card cvm-tpl" data-tpl="' . esc_attr( $k ) . '"><summary><span class="cvm-tpl-dot is-' . esc_attr( $mode ) . '"></span><span><strong>' . esc_html( $t['label'] ) . '</strong><small>' . esc_html( self::when( $k, $t ) ) . '</small></span><em>' . esc_html( $has ? $schema[ "messages.{$k}_mode" ]['options'][ $mode ] : 'Sempre attivo' ) . '</em></summary><div class="cvm-tpl-in"><div>';
+			if ( $has ) {
+				echo '<p class="cvm-tpl-row"><label for="' . esc_attr( Form::id( "messages.{$k}_mode" ) ) . '">Invio</label> ';
+				Form::control( "messages.{$k}_mode", $schema[ "messages.{$k}_mode" ] );
+				echo '</p>';
+			}
+			if ( isset( $schema[ "messages.{$k}_days" ] ) ) {
+				$d = (int) Settings::get( "messages.{$k}_days", $t['days'] );
+				$w = 'arrival' === $t['anchor'] ? 'l\'arrivo' : 'la partenza';
+				echo '<p class="cvm-tpl-row" data-days><span>Quando</span> <input type="number" class="small-text" min="0" max="60" value="' . (int) abs( $d ) . '" aria-label="Giorni"> <select aria-label="Prima o dopo"><option value="-1">giorni prima del' . esc_html( $w ) . '</option><option value="1" ' . selected( $d > 0, true, false ) . '>giorni dopo ' . esc_html( $w ) . '</option></select> alle ';
+				Form::control( "messages.{$k}_time", $schema[ "messages.{$k}_time" ] );
+				echo '<input type="hidden" name="' . esc_attr( Form::name( "messages.{$k}_days" ) ) . '" value="' . (int) $d . '"></p><p class="description">0 = il giorno stesso.</p>';
+			}
+			if ( isset( $notes[ $k ] ) ) {
+				echo '<p class="description">' . esc_html( $notes[ $k ] ) . '</p>';
+			}
+			echo '<div class="cvm-tpl-langs" role="tablist">';
+			foreach ( $langs as $l => $x ) {
+				echo '<button type="button" role="tab" data-l="' . esc_attr( $l ) . '" aria-selected="' . ( 'it' === $l ? 'true' : 'false' ) . '">' . esc_html( $x ) . '</button>';
+			}
+			echo '</div>';
+			foreach ( $langs as $l => $x ) {
+				$def = $schema[ "messages.{$k}_{$l}" ];
+				echo '<textarea rows="14" data-l="' . esc_attr( $l ) . '" data-default="' . esc_attr( (string) $def['default'] ) . '" name="' . esc_attr( Form::name( "messages.{$k}_{$l}" ) ) . '" aria-label="' . esc_attr( $t['label'] . ', ' . $x ) . '"' . ( 'it' === $l ? '' : ' hidden' ) . '>' . esc_textarea( (string) Settings::get( "messages.{$k}_{$l}", $def['default'] ) ) . '</textarea>';
+			}
+			echo '<p class="cvm-tpl-vars"><span>Inserisci:</span> ';
+			foreach ( array( 'name' => 'nome', 'property' => 'casa', 'arrival' => 'arrivo', 'departure' => 'partenza', 'countdown' => 'tra quanto', 'nights' => 'notti', 'guests' => 'ospiti', 'checkin_time' => 'ora check-in', 'checkout_time' => 'ora check-out', 'address' => 'indirizzo', 'directions' => 'come arrivare', 'phone' => 'telefono', 'host' => 'firma', 'checkin_link' => 'link check-in', 'guide_link' => 'link guida', 'code_from' => 'codice visibile dal' ) as $v => $lab ) {
+				echo '<button type="button" data-var="{' . esc_attr( $v ) . '}">' . esc_html( $lab ) . '</button>';
+			}
+			echo '</p></div><div class="cvm-tpl-view"><div class="cvm-tpl-phone"><b>' . esc_html( (string) Settings::get( 'property.name', 'Casa Volterra' ) ) . '</b><div class="cvm-tpl-bubble"></div></div><p><button type="button" class="button" data-tpl-test>Mandami una prova per email</button> <button type="button" class="button-link" data-tpl-reset>Torna al testo di partenza</button></p><p class="cvm-result" aria-live="polite"></p></div></div></details>';
+		}
+		echo '</div><p class="description">Sui portali il messaggio arriva come testo semplice, con questi a capo ed emoji. Per email ha la testata e i pulsanti. Se manca un dato, per esempio il link, il messaggio non parte da solo e resta in "Da inviare".</p>';
 		Form::close( 'Salva i messaggi automatici' );
 	}
 }

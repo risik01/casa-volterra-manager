@@ -185,6 +185,9 @@ final class Service {
 		if ( 1 !== (int) $won ) {
 			return '';
 		}
+		if ( \CVM\Modules::enabled( 'messages' ) && 'off' !== Settings::get( 'messages.completed_mode', 'auto' ) ) {
+			\CVM\Messages\Service::send_template( 'completed', $b, (string) $s['row']['lang'] ); // Se non parte non è grave: tu vieni avvisato lo stesso.
+		}
 		$sum   = (array) json_decode( (string) $s['row']['summary'], true );
 		$lines = array( Util::format_date_it( (string) $b['arrival'] ) . ' → ' . Util::format_date_it( (string) $b['departure'] ), 'Persone registrate: ' . (int) ( $sum['guests'] ?? 0 ), 'Tassa di soggiorno: ' . Util::money( $s['due'] ) );
 		if ( array_diff_key( (array) ( $sum['exempt'] ?? array() ), array( 'child' => 1 ) ) ) {

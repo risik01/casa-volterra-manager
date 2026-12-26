@@ -4,6 +4,7 @@ namespace CVM\Messages;
 use CVM\Installer;
 use CVM\Repo\Bookings;
 use CVM\Repo\Messages;
+use CVM\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -15,6 +16,7 @@ final class Rest {
 			array( '/admin/messages/render', 'render' ),
 			array( '/admin/messages/booking/(?P<id>\d+)', 'reply' ),
 			array( '/admin/messages/booking/(?P<id>\d+)/suggest', 'suggest' ),
+			array( '/admin/messages/template-test', 'template_test' ),
 			array( '/admin/messages/ai-test', 'ai_test' ),
 			array( '/admin/messages/ai-cards', 'ai_cards' ),
 			array( '/admin/messages/(?P<id>\d+)/send', 'send' ),
@@ -96,6 +98,18 @@ final class Rest {
 			return self::error( $e->getMessage(), 422 );
 		}
 		return new \WP_REST_Response( array( 'ok' => true, 'message' => 'Schede salvate.', 'cards' => $c ) );
+	}
+
+	/** Prova di un modello con dati inventati, solo a chi gestisce. @return \WP_REST_Response|\WP_Error */
+	public static function template_test( \WP_REST_Request $req ) {
+		$lang = sanitize_key( (string) $req->get_param( 'lang' ) );
+		$r    = Templates::fill( self::body( $req ), Templates::sample( $lang ) );
+		$to   = (string) Settings::get( 'direct.email_admin', '' );
+		$to   = is_email( $to ) ? $to : (string) get_option( 'admin_email' );
+		if ( $r['missing'] ) {
+			return self::error( 'Manca il valore di ' . implode( ', ', $r['missing'] ) . '.' );
+		}
+		return \CVM\Direct\Mailer::letter( $to, 'Prova: ' . (string) Settings::get( 'property.name', 'Casa Volterra' ), $r['body'] ) ? new \WP_REST_Response( array( 'ok' => true, 'message' => 'Prova inviata a ' . $to . '.' ) ) : self::error( 'WordPress non è riuscito a inviare l\'email.', 502 );
 	}
 
 	private static function body( \WP_REST_Request $req ): string {
