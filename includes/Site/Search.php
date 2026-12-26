@@ -203,7 +203,22 @@ final class Search {
 		if ( isset( $_POST['ga'] ) ) {
 			$ga = strtoupper( trim( sanitize_text_field( wp_unslash( $_POST['ga'] ) ) ) );
 			if ( $ga !== Consent::id() ) {
+				$ga_new = true;
 				update_option( 'cvm_analytics', preg_match( '/^G-[A-Z0-9]{4,20}$/', $ga ) ? $ga : '', true );
+			}
+		}
+		$was = array( Consent::id(), Visits::on() );
+		$key = trim( sanitize_text_field( wp_unslash( $_POST['ga_key'] ?? '' ) ) );
+		if ( ! empty( $_POST['ga_key_off'] ) ) {
+			\CVM\Secrets::set( Visits::SECRET, '' );
+		} elseif ( preg_match( '/^[\w-]{12,80}$/', $key ) ) {
+			\CVM\Secrets::set( Visits::SECRET, $key );
+		}
+		if ( ( $was !== array( Consent::id(), Visits::on() ) || isset( $ga_new ) ) && get_page_by_path( 'privacy-ospiti' ) && 'publish' === get_post_status( get_page_by_path( 'privacy-ospiti' ) ) ) {
+			try { // Il testo pubblicato deve dire quello che il sito fa davvero.
+				\CVM\Direct\LegalPages::publish_privacy();
+			} catch ( \Throwable $e ) {
+				Log::warning( 'site', 'Privacy da ripubblicare a mano: ' . $e->getMessage() );
 			}
 		}
 		preg_match_all( '/[\w-]{20,100}/', sanitize_text_field( wp_unslash( $_POST['google'] ?? '' ) ), $m );
@@ -217,7 +232,8 @@ final class Search {
 		echo '<section class="cvm-card cvm-section" id="ricerca"><h2>Google e vecchi indirizzi</h2><p>Mappa del sito: <a href="' . esc_url( home_url( '/sitemap-casa.xml' ) ) . '" target="_blank" rel="noopener">sitemap-casa.xml</a>. ' . ( $d['sent'] ? 'Bing e gli altri motori sono stati avvisati l\'ultima volta il ' . esc_html( wp_date( 'j F Y, H:i', (int) $d['sent'] ) ) . ( in_array( $d['answer'] ?? 0, array( 200, 202 ), true ) ? '' : ', ma non hanno accettato' ) . '.' : 'I motori di ricerca verranno avvisati al prossimo giro.' ) . '</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cvm_search_save">';
 		wp_nonce_field( 'cvm_search' );
-		echo '<p><label><strong>Google Analytics</strong><br><input type="text" class="regular-text" name="ga" placeholder="G-XXXXXXXXXX" value="' . esc_attr( Consent::id() ) . '"></label></p><p class="description">Conta le visite solo di chi accetta i cookie nel banner. Vuoto: niente Analytics e niente banner. Se lo cambi, ripubblica la privacy da Prenotazione diretta → Condizioni.</p>';
+		echo '<p><label><strong>Google Analytics</strong><br><input type="text" class="regular-text" name="ga" placeholder="G-XXXXXXXXXX" value="' . esc_attr( Consent::id() ) . '"></label></p><p class="description">Vuoto: niente Analytics e niente banner.</p>';
+		echo '<p><label><strong>Chiave per contare tutte le visite</strong><br><input type="password" class="regular-text" name="ga_key" autocomplete="off" placeholder="' . esc_attr( Visits::on() ? \CVM\Secrets::masked( Visits::SECRET ) : 'Incolla la chiave' ) . '"></label>' . ( \CVM\Secrets::has( Visits::SECRET ) ? ' <label><input type="checkbox" name="ga_key_off" value="1"> Togli la chiave</label>' : '' ) . '</p><p class="description">' . ( Visits::on() ? 'Attiva: si contano tutte le visite, anche di chi non accetta i cookie.' : 'Senza chiave si contano solo le visite di chi accetta i cookie. Si crea in Google Analytics: Amministrazione → Stream di dati → il sito → Chiavi API Measurement Protocol → Crea.' ) . ' Quando salvi, la pagina privacy si aggiorna da sola.</p>';
 		echo '<p><label><strong>Codice di verifica di Search Console</strong><br><input type="text" class="large-text" name="google" value="' . esc_attr( implode( ' ', $d['google'] ) ) . '"></label></p>' . ( $d['files'] ? '<p class="description">Verifica anche con il file ' . esc_html( implode( ', ', $d['files'] ) ) . '.</p>' : '' );
 		$t = '';
 		foreach ( $d['redirects'] as $a => $b ) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.45.0
+- Google Analytics conta tutte le visite, anche di chi non accetta i cookie: le manda il server, senza cookie e senza indirizzo IP. Serve una chiave, in Sito nuovo → Google.
+- La pagina privacy si aggiorna da sola quando cambia Analytics.
+
 ## 0.44.0
 - Calendario Pulizie: la pagina di sempre, con lo stesso indirizzo, accesso e aspetto, ma con le prenotazioni di Casa Volterra Manager. Il vecchio plugin non serve più.
 - Analytics: clic sulle pagine degli ospiti e inizio di una prenotazione, con gli stessi nomi usati finora.

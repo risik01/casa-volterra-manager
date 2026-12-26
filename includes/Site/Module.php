@@ -26,6 +26,7 @@ final class Module {
 		Routes::init();
 		Search::init();
 		Consent::init();
+		Visits::init();
 	}
 
 	public static function preview_url( string $l = 'it', string $p = 'home', int $id = 0 ): string {

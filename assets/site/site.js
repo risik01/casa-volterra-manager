@@ -77,7 +77,7 @@
 			if (on) { return; } on = true;
 			window.dataLayer = window.dataLayer || []; window.gtag = function () { window.dataLayer.push(arguments); };
 			window.gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
-			window.gtag('js', new Date()); window.gtag('config', ck.dataset.ga, { page_location: clean(), allow_google_signals: false, allow_ad_personalization_signals: false });
+			window.gtag('js', new Date()); window.gtag('config', ck.dataset.ga, { send_page_view: had === 'si' || !ck.dataset.all, page_location: clean(), allow_google_signals: false, allow_ad_personalization_signals: false });
 			var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(ck.dataset.ga); document.head.appendChild(s);
 		};
 		var wipe = function () {
@@ -89,19 +89,25 @@
 			if (wasOpen) { wasOpen.focus(); }
 			if (v === 'si') { load(); } else { window['ga-disable-' + ck.dataset.ga] = true; wipe(); if (on) { location.reload(); } }
 		};
-		if (had === 'si') { load(); } else if (!had) { ck.hidden = false; }
+		/* Chi non ha accettato si conta lo stesso, dal nostro server e senza cookie. */
+		window.cvmVisit = function (n, p) {
+			if (typeof window.gtag === 'function') { p = p || {}; p.transport_type = 'beacon'; window.gtag('event', n, p); return; }
+			if (!ck.dataset.all || !navigator.sendBeacon) { return; }
+			navigator.sendBeacon(ck.dataset.all, new Blob([JSON.stringify({ e: n, u: clean(), t: document.title, r: document.referrer, l: navigator.language || '', p: p || {} })], { type: 'text/plain' }));
+		};
+		if (had === 'si') { load(); } else { window.cvmVisit('page_view'); if (!had) { ck.hidden = false; } }
 		ck.querySelector('[data-yes]').addEventListener('click', function () { choose('si'); });
 		ck.querySelector('[data-no]').addEventListener('click', function () { choose('no'); });
 		each('[data-cookie]', function (b) { b.addEventListener('click', function () { wasOpen = b; ck.hidden = false; ck.querySelector('h2').focus(); }); });
 	}
 
-	/* Clic sulle pagine degli ospiti e inizio di una prenotazione: stessi nomi di prima, così lo storico in Analytics continua. Senza consenso gtag non c'è. */
+	/* Clic sulle pagine degli ospiti e inizio di una prenotazione: stessi nomi di prima, così lo storico in Analytics continua. */
 	document.addEventListener('click', function (e) {
 		var a = e.target.closest('[data-ev]'), z = a ? null : e.target.closest('[data-ev-in]'), l = a || (z && e.target.closest('a'));
-		if (l && typeof window.gtag === 'function') { window.gtag('event', 'guest_button_click', { button_id: a ? a.dataset.ev : z.dataset.evIn, button_label: (l.getAttribute('aria-label') || l.textContent || '').trim().slice(0, 80), destination: l.href || '', transport_type: 'beacon' }); }
+		if (l && window.cvmVisit) { window.cvmVisit('guest_button_click', { button_id: a ? a.dataset.ev : z.dataset.evIn, button_label: (l.getAttribute('aria-label') || l.textContent || '').trim().slice(0, 80), destination: l.href || '' }); }
 	}, true);
 	var bk = document.querySelector('.cvm-bw'), begun = false;
-	if (bk) { bk.addEventListener('pointerdown', function () { if (!begun && typeof window.gtag === 'function') { begun = true; window.gtag('event', 'guest_smoobu_start', { component: 'cvm_booking' }); } }, true); }
+	if (bk) { bk.addEventListener('pointerdown', function () { if (!begun && window.cvmVisit) { begun = true; window.cvmVisit('guest_smoobu_start', { component: 'cvm_booking' }); } }, true); }
 
 	/* Foto a tutto schermo */
 	var box = document.querySelector('.s-photo');

@@ -171,6 +171,46 @@ check( ! str_contains( wp_remote_retrieve_body( $net( '/' ) ), 's-cookie' ), 'se
 update_option( 'googlesitekit_analytics-4_settings', array( 'measurementID' => 'G-PROVA12345', 'useSnippet' => true ) );
 $b = wp_remote_retrieve_body( $net( '/en/' ) );
 check( str_contains( $b, 'data-ga="G-PROVA12345"' ) && str_contains( $b, 'Cookie choice' ) && ! str_contains( $b, 'googletagmanager' ), 'Analytics: banner col codice di Site Kit, nulla verso Google prima del consenso' );
+use CVM\Site\Visits;
+CVM\Secrets::set( Visits::SECRET, 'chiave-di-prova-1234' );
+$sent = array();
+$cap  = static function ( $p, $a, $u ) use ( &$sent ) {
+	if ( str_contains( $u, 'google-analytics.com' ) ) {
+		$sent[] = array( $u, json_decode( $a['body'], true ), $a['body'] );
+		return array( 'response' => array( 'code' => 204 ), 'headers' => array(), 'cookies' => array(), 'body' => '' );
+	}
+	return $p;
+};
+add_filter( 'pre_http_request', $cap, 10, 3 );
+$_SERVER['REMOTE_ADDR']     = '203.0.113.77';
+$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605 Version/18.0 Mobile/15E148 Safari/604.1';
+$hit = static function ( array $x ) {
+	$r = new WP_REST_Request( 'POST', '/cvm/v1/visit' );
+	$r->set_body( wp_json_encode( $x ) );
+	return rest_do_request( $r )->get_status();
+};
+$hit( array( 'e' => 'page_view', 'u' => home_url( '/welcome/?cvm_token=SEGRETO&utm_source=qr' ), 't' => 'Benvenuti', 'r' => 'https://www.google.com/search?q=privato', 'l' => 'it-IT' ) );
+$hit( array( 'e' => 'guest_button_click', 'u' => home_url( '/welcome/' ), 't' => 'B', 'p' => array( 'button_id' => 'guest-guida', 'destination' => 'https://wa.me/39000?text=ciao', 'altro' => 'no' ) ) );
+$hit( array( 'e' => 'purchase', 'u' => home_url( '/' ) ) );
+$hit( array( 'e' => 'page_view', 'u' => 'https://altro.example/' ) );
+$ua = $_SERVER['HTTP_USER_AGENT'];
+$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+$hit( array( 'e' => 'page_view', 'u' => home_url( '/' ) ) );
+$_SERVER['HTTP_USER_AGENT'] = $ua;
+$e0 = $sent[0][1]['events'][0]['params'] ?? array();
+check( 2 === count( $sent ) && $sent[0][1]['client_id'] === $sent[1][1]['client_id'] && $e0['session_id'] === $sent[1][1]['events'][0]['params']['session_id'], 'visite senza cookie: stesso visitatore, stessa visita; robot, altri siti ed eventi sconosciuti esclusi', $sent );
+$raw = wp_json_encode( array_column( $sent, 2 ) );
+check( ! str_contains( $raw, 'SEGRETO' ) && ! str_contains( $raw, '203.0.113' ) && ! str_contains( $raw, 'privato' ) && ! str_contains( $raw, 'text=ciao' ) && ! str_contains( $raw, 'altro' ) && str_contains( $e0['page_location'], 'utm_source=qr' ) && 'mobile' === $sent[0][1]['device']['category'], 'visite senza cookie: niente IP, link personali o ricerche verso Google', $sent );
+$was = $sent[0][1]['client_id'];
+update_option( 'cvm_visit_salt', array( 'day' => '2000-01-01', 'salt' => 'x' ) );
+$hit( array( 'e' => 'page_view', 'u' => home_url( '/' ) ) );
+check( 3 === count( $sent ) && $was !== $sent[2][1]['client_id'], 'visite senza cookie: il giorno dopo il numero è un altro' );
+remove_filter( 'pre_http_request', $cap, 10 );
+wp_cache_flush();
+$b = wp_remote_retrieve_body( $net( '/' ) );
+check( str_contains( $b, 'data-all=' ) && str_contains( $b, 'Contiamo tutte le visite' ) && ! str_contains( $b, 'chiave-di-prova' ), 'banner: dice che si contano tutte, senza mostrare la chiave' );
+CVM\Secrets::set( Visits::SECRET, '' );
+delete_option( 'cvm_visit_salt' );
 delete_option( 'googlesitekit_analytics-4_settings' );
 delete_option( 'cvm_site_on' );
 delete_option( 'cvm_search' );

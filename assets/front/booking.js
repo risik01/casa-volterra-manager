@@ -84,7 +84,7 @@
 	}
 
 	function goTop(url, fallbackBox, t) {
-		if (typeof window.gtag === 'function' && /stripe\.com/.test(url)) { window.gtag('event', 'begin_checkout', { transport_type: 'beacon' }); }
+		if (window.cvmVisit && /stripe\.com/.test(url)) { window.cvmVisit('begin_checkout'); }
 		var inFrame = false;
 		try { inFrame = window.top !== window.self; } catch (e) { inFrame = true; }
 		try {

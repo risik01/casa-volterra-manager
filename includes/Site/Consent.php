@@ -16,6 +16,8 @@ final class Consent {
 	private const UI = array(
 		'title'  => array( 'Possiamo contare le visite?', 'May we count visits?' ),
 		'text'   => array( 'Con il tuo consenso usiamo Google Analytics, che salva dei cookie, per sapere quante persone visitano il sito. Senza, il sito funziona allo stesso modo.', 'With your consent we use Google Analytics, which stores cookies, to know how many people visit this website. Without it, the website works just the same.' ),
+		'title2' => array( 'Ricordiamo la tua visita?', 'May we remember your visit?' ),
+		'text2'  => array( 'Contiamo tutte le visite in forma anonima, senza cookie. Se accetti, Google Analytics salva anche dei cookie e sappiamo se torni.', 'We count every visit anonymously, without cookies. If you accept, Google Analytics also stores cookies, so we know when you come back.' ),
 		'yes'    => array( 'Accetta', 'Accept' ),
 		'no'     => array( 'Rifiuta', 'Decline' ),
 		'more'   => array( 'Leggi la privacy', 'Read the privacy notice' ),
@@ -55,6 +57,7 @@ final class Consent {
 		if ( '' === $id ) {
 			return '';
 		}
-		return '<section class="s-cookie" data-ga="' . esc_attr( $id ) . '" aria-labelledby="s-cookie-t" hidden><div><h2 id="s-cookie-t" tabindex="-1">' . self::t( 'title', $l ) . '</h2><p>' . self::t( 'text', $l ) . ( '' !== $privacy ? ' <a href="' . esc_url( $privacy ) . '">' . self::t( 'more', $l ) . '</a>' : '' ) . '</p></div><p class="s-cookie-b"><button type="button" class="s-btn s-line" data-no>' . self::t( 'no', $l ) . '</button><button type="button" class="s-btn s-line" data-yes>' . self::t( 'yes', $l ) . '</button></p></section>';
+		$all = Visits::on() ? '2' : '';
+		return '<section class="s-cookie" data-ga="' . esc_attr( $id ) . '"' . ( $all ? ' data-all="' . esc_url( Visits::url() ) . '"' : '' ) . ' aria-labelledby="s-cookie-t" hidden><div><h2 id="s-cookie-t" tabindex="-1">' . self::t( 'title' . $all, $l ) . '</h2><p>' . self::t( 'text' . $all, $l ) . ( '' !== $privacy ? ' <a href="' . esc_url( $privacy ) . '">' . self::t( 'more', $l ) . '</a>' : '' ) . '</p></div><p class="s-cookie-b"><button type="button" class="s-btn s-line" data-no>' . self::t( 'no', $l ) . '</button><button type="button" class="s-btn s-line" data-yes>' . self::t( 'yes', $l ) . '</button></p></section>';
 	}
 }
