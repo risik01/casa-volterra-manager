@@ -1,0 +1,127 @@
+<?php
+/** Test di ospiti, recensioni, offerte e garanzia di prezzo. Uso: php tests/guests.php /percorso/di/wp-load.php (dopo integration.php) */
+require $argv[1];
+use CVM\Direct\Guard;
+use CVM\Direct\Quote;
+use CVM\Guests\Importer;
+use CVM\Guests\Offers;
+use CVM\Guests\Page;
+use CVM\Guests\Reviews;
+use CVM\Guests\Store;
+use CVM\Repo\Bookings;
+use CVM\Repo\Rates;
+use CVM\Settings;
+use CVM\Util;
+
+$GLOBALS['p'] = 0;
+$GLOBALS['f'] = 0;
+function check( bool $c, string $n, $d = null ): void {
+	++$GLOBALS[ $c ? 'p' : 'f' ];
+	echo ( $c ? 'ok - ' : 'NOT OK - ' ) . $n . ( $c || null === $d ? '' : ' :: ' . wp_json_encode( $d, JSON_UNESCAPED_UNICODE ) ) . "\n";
+}
+global $wpdb;
+wp_set_current_user( 1 );
+$keep = get_option( 'cvm_settings' );
+foreach ( array( 'guests', 'guest_stays', 'reviews', 'offers', 'offer_sends' ) as $t ) {
+	$wpdb->query( 'DELETE FROM ' . Store::table( $t ) );
+}
+$wpdb->query( 'DELETE FROM ' . Bookings::table() );
+$GLOBALS['mails'] = array();
+add_filter( 'pre_wp_mail', static function ( $x, $a ) { $GLOBALS['mails'][] = $a; return true; }, 10, 2 );
+
+/* Garanzia di prezzo */
+$from = Util::add_days( Util::today(), 40 );
+$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . Rates::table() . ' WHERE day >= %s', Util::today() ) );
+for ( $i = 0; $i < 400; $i++ ) {
+	$wpdb->insert( Rates::table(), array( 'unit_id' => 1, 'day' => Util::add_days( Util::today(), $i ), 'price' => 100, 'min_stay' => 2, 'available' => 1, 'source' => 'manual', 'updated_at' => Util::now_mysql() ) );
+}
+$base = array( 'direct' => array( 'guard' => true, 'guard_margin' => 5, 'discount_pct' => 5, 'cleaning_fee' => 50, 'extra_guest_from' => 2, 'extra_guest_fee' => 15, 'extra_guest_unit' => 'eur', 'weekly_discount_pct' => 0, 'monthly_discount_pct' => 0, 'promos' => array( array( 'code' => 'TORNA10', 'type' => 'percent', 'value' => 10, 'min_nights' => 0, 'valid_until' => '', 'max_uses' => 0, 'active' => true ) ), 'arrival_days' => array( '0', '1', '2', '3', '4', '5', '6' ), 'departure_days' => array( '0', '1', '2', '3', '4', '5', '6' ), 'min_advance_days' => 0 ), 'property' => array( 'max_guests' => 4 ), 'modules' => array( 'guests' => true, 'direct' => true, 'checkin' => true ), 'guard' => array( 'airbnb_on' => true, 'airbnb_cleaning' => 40, 'airbnb_extra' => 15, 'airbnb_d3' => 5, 'airbnb_d5' => 10, 'airbnb_d7' => 18, 'airbnb_last_days' => 5, 'airbnb_last' => 10, 'booking_on' => false, 'vrbo_on' => false ) );
+Settings::update( $base );
+Settings::update( array( 'channels' => array( 'airbnb' => array( 'own_price' => false ) ) ) );
+$ask = static fn( int $n, int $g, string $promo = '' ) => Quote::calculate( Quote::input( array( 'arrival' => $from, 'departure' => Util::add_days( $from, $n ), 'adults' => $g, 'promo' => $promo ) ), 'it' );
+$q   = $ask( 7, 2 );
+check( $q['ok'] && abs( Guard::portals( array_fill( 0, 7, 100.0 ), $from, 2 )['airbnb'] - 614 ) < 0.01, 'totale Airbnb: notti, sconto settimana, pulizie', array( $q['errors'], Guard::portals( array_fill( 0, 7, 100.0 ), $from, 2 ) ) );
+check( 583.0 === $q['total'], '7 notti: il sito scende sotto Airbnb di almeno il 5%', $q['lines'] );
+check( abs( Guard::portals( array_fill( 0, 3, 100.0 ), Util::add_days( Util::today(), 2 ), 4 )['airbnb'] - ( ( 300 + 90 ) * 0.95 * 0.9 + 40 ) ) < 0.01, 'supplementi e ultimo minuto' );
+check( $ask( 7, 2, 'TORNA10' )['total'] < 583 - 60, 'il codice sconto si toglie in più', $ask( 7, 2, 'TORNA10' )['lines'] );
+$c = Guard::check();
+check( $c['checked'] > 60 && 0 === $c['bad'] && $c['helped'] > 0, 'controllo su un anno: il sito è sempre più economico', array( $c['checked'], $c['bad'] ) );
+Settings::update( array( 'direct' => array( 'guard' => false ) ) );
+check( Guard::check()['bad'] > 0, 'senza garanzia il controllo avvisa' );
+Settings::update( array( 'direct' => array( 'guard' => true ), 'guard' => array( 'vrbo_on' => true, 'vrbo_fixed' => 60 ) ) );
+check( $ask( 3, 2 )['total'] < 180, 'portale a prezzo fisso' );
+Settings::update( array( 'guard' => array( 'vrbo_on' => false ) ) );
+
+/* Importazione */
+$csv = "\xEF\xBB\xBFCodice;Arrivo;Partenza;Ospite;Email ospite;Email;Sorgente;Cancellata;Lingua;Numero documento\n";
+$csv .= "A1;13-09-2024;20-09-2024;Clara Vidal;L.1@GUEST.BOOKING.COM;Clara@Example.com;BOOKING;No;es;ZZ999\n";
+$csv .= "A2;01-02-2025;03-02-2025;Clara Vidal;x@guest.booking.com;clara@example.com;BOOKING;No;es;ZZ999\n";
+$csv .= "A3;05-03-2025;07-03-2025;\"Rossi; Mario\";m@guest.booking.com;;AIRBNB;No;it;\n";
+$csv .= "A4;05-04-2025;07-04-2025;Tolto Tizio;;t@example.com;BOOKING;Sì;it;\n";
+$csv .= 'A5;' . gmdate( 'd-m-Y', time() + 90 * DAY_IN_SECONDS ) . ";;Futura Ospite;;f@example.com;BOOKING;No;it;\n";
+$tmp = tempnam( sys_get_temp_dir(), 'x' );
+file_put_contents( $tmp, $csv );
+$r = Importer::run( Importer::read( $tmp, 'x.csv' ) );
+check( 5 === $r['rows'] && 2 === $r['new'] && 1 === $r['skipped'] && 1 === $r['future'], 'importa CSV di MyVikey', $r );
+$g = Store::by_email( 'clara@example.com' );
+check( $g && 2 === (int) $g['stays'] && 'es' === $g['lang'] && '' === $g['consent'] && ! str_contains( (string) wp_json_encode( $wpdb->get_results( 'SELECT * FROM ' . Store::table() ) ), 'ZZ999' ), 'un ospite, due soggiorni, email vera, niente documento' );
+$r = Importer::run( Importer::read( $tmp, 'x.csv' ) );
+check( 0 === $r['new'] && 0 === $r['updated'], 'ripetere non crea doppioni', $r );
+$x = new ZipArchive();
+$x->open( $tmp, ZipArchive::OVERWRITE );
+$x->addFromString( 'xl/sharedStrings.xml', '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Check-in</t></si><si><t>Nome ospite</t></si><si><t>E-mail</t></si><si><r><t>Eva </t></r><r><t>Klein</t></r></si></sst>' );
+$x->addFromString( 'xl/worksheets/sheet1.xml', '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c><c r="D1" t="s"><v>2</v></c></row><row><c r="A2"><v>45000</v></c><c r="C2" t="s"><v>3</v></c><c r="D2" t="inlineStr"><is><t>eva@example.com</t></is></c></row></sheetData></worksheet>' );
+$x->close();
+$r = Importer::run( Importer::read( $tmp, 'x.xlsx' ) );
+check( 1 === $r['new'] && '2023-03-15' === Store::by_email( 'eva@example.com' )['last_stay'], 'importa Excel', $r );
+
+/* Prenotazioni e recensioni */
+$up = static fn( string $id, string $arr, string $n, array $o = array() ) => Bookings::upsert( $o + array( 'uid' => "beds24:{$id}", 'source' => 'beds24', 'channel' => 'booking', 'channel_ref' => "R{$id}", 'external_id' => $id, 'status' => 'confirmed', 'arrival' => $arr, 'departure' => Util::add_days( $arr, 2 ), 'first_name' => $n, 'last_name' => 'Prova', 'adults' => 2 ) );
+$up( '1', '2025-03-05', 'Mario' ); // Il nome combacia solo in parte.
+$wpdb->update( Bookings::table(), array( 'last_name' => 'Rossi' ), array( 'uid' => 'beds24:1' ) );
+$up( '2', '2025-05-05', 'Nina' );
+Store::from_bookings();
+check( 4 === Store::counts()['tot'], 'lo stesso soggiorno da due fonti è un solo ospite', Store::counts() );
+Reviews::store( 'booking', array( 'review_id' => 'a', 'reservation_id' => 'R1', 'reviewer' => array( 'name' => 'Mario' ), 'scoring' => array( 'review_score' => 10 ), 'content' => array( 'headline' => 'Top', 'positive' => 'Tutto', 'negative' => '' ), 'created_timestamp' => '2025-03-10 10:00:00' ) );
+Reviews::store( 'airbnb', array( 'id' => 'b', 'reservation_confirmation_code' => 'R2', 'overall_rating' => 3, 'public_review' => 'Così così' ) );
+$sc = $wpdb->get_col( 'SELECT CONCAT(name, score) FROM ' . Store::table() . ' WHERE score IS NOT NULL ORDER BY score DESC' );
+check( 2 === count( $sc ) && str_contains( $sc[0], '10' ) && str_contains( $sc[1], '6' ), 'voti collegati agli ospiti, Airbnb su 10', $sc );
+
+/* Consenso */
+$GLOBALS['mails'] = array();
+check( Page::ask( 'eva@example.com', 'Eva', 'de', 'prova' ) && 1 === count( $GLOBALS['mails'] ) && str_contains( $GLOBALS['mails'][0]['message'], 'cvm_offers=si.' ) && '' === Store::by_email( 'eva@example.com' )['consent'], 'iscrizione: prima la conferma per email' );
+Page::ask( 'eva@example.com', 'Eva', 'de', 'prova' );
+check( 1 === count( $GLOBALS['mails'] ) && ! Page::ask( 'a@guest.booking.com', '', 'it', 'x' ), 'niente email a raffica, niente indirizzi finti' );
+$eva = Store::by_email( 'eva@example.com' );
+$net = static fn( string $k, string $m ) => wp_remote_request( untrailingslashit( get_option( 'home' ) ) . '/?cvm_offers=' . $k, array( 'method' => $m, 'timeout' => 20 ) );
+$net( 'si.' . $eva['token'], 'GET' );
+check( '' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT consent FROM ' . Store::table() . ' WHERE id = %d', $eva['id'] ) ), 'aprire il link non basta' );
+$net( 'si.' . $eva['token'], 'POST' );
+check( 'yes' === Store::find( (int) $eva['id'] )['consent'], 'il pulsante conferma' );
+check( ! CVM\Guests\Module::ask( array( 'channel' => 'airbnb' ) ) && CVM\Guests\Module::ask( array( 'channel' => 'booking' ) ), 'casella nel check-in: non agli ospiti Airbnb' );
+
+/* Offerte */
+Store::consent( (int) Store::by_email( 'clara@example.com' )['id'], true, 'prova' );
+$wpdb->update( Store::table(), array( 'score' => 5 ), array( 'email' => 'eva@example.com' ) );
+check( array( (int) Store::by_email( 'clara@example.com' )['id'] ) === Store::sendable( 9, false ) && array() === Store::sendable( 9, true ), 'solo chi ha detto sì e non si è trovato male' );
+$id = Offers::save( array( 'subject_it' => 'S', 'body_it' => 'Ciao {name} {code} {booking_link}', 'subject_en' => 'S', 'body_en' => 'Hi {name} {code}', 'code' => 'torna10', 'min_score' => 9 ) );
+Settings::update( array( 'direct' => array( 'stripe_mode' => 'test' ) ) );
+$err = '';
+try { Offers::start( $id ); } catch ( InvalidArgumentException $e ) { $err = $e->getMessage(); }
+check( str_contains( $err, 'pagamenti veri' ), 'bloccata finché il sito non incassa davvero', $err );
+Settings::update( array( 'direct' => array( 'stripe_mode' => 'live' ) ) );
+$GLOBALS['mails'] = array();
+check( 1 === Offers::start( $id ), 'partita', Offers::problems( Offers::find( $id ) ) );
+Offers::tick();
+Offers::tick();
+$m = $GLOBALS['mails'][0] ?? array( 'message' => '', 'headers' => array() );
+check( 1 === count( $GLOBALS['mails'] ) && str_contains( $m['message'], 'TORNA10' ) && str_contains( $m['message'], 'cvm_offers=no.' ) && str_contains( implode( $m['headers'] ), 'List-Unsubscribe-Post' ) && 'sent' === Offers::find( $id )['status'], 'una sola email, con codice e cancellazione', $m );
+$cla = Store::by_email( 'clara@example.com' );
+rest_do_request( new WP_REST_Request( 'POST', '/cvm/v1/offers/out/' . $cla['token'] ) );
+check( array() === Store::sendable( 0, false ) || ! in_array( (int) $cla['id'], Store::sendable( 0, false ), true ), 'cancellato: non riceve più' );
+wp_set_current_user( 0 );
+check( 401 === rest_do_request( new WP_REST_Request( 'POST', '/cvm/v1/admin/guests' ) )->get_status(), 'solo chi gestisce' );
+update_option( 'cvm_settings', $keep );
+unlink( $tmp );
+echo "\n{$GLOBALS['p']} superati, {$GLOBALS['f']} falliti\n";
+exit( $GLOBALS['f'] ? 1 : 0 );

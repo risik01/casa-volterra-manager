@@ -132,6 +132,8 @@ final class Settings {
 		$s += self::direct_schema();
 
 		$s += Messages\Templates::schema();
+		$s += Direct\Guard::schema();
+		$s += Guests\Module::schema();
 		$s += Checkin\Module::schema();
 		$s += Police\Module::schema();
 		$s += Motourist\Service::schema();

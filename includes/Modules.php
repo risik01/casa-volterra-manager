@@ -59,6 +59,11 @@ final class Modules {
 				'description' => 'Casella unica dei portali, modelli in italiano e inglese, invii da approvare o automatici.',
 				'default'     => true,
 			),
+			'guests'        => array(
+				'name'        => 'Ospiti e offerte',
+				'description' => 'Rubrica di chi ha già soggiornato, recensioni dei portali e offerte per email a chi ha detto sì.',
+				'default'     => true,
+			),
 			'guide'         => array(
 				'name'        => 'Guida ospiti',
 				'description' => 'Guida personale per ogni prenotazione, a sezioni da accendere e spegnere, tradotta con l\'IA, con il codice della cassetta visibile solo a ridosso dell\'arrivo.',

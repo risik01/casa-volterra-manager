@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.34.0
+- Garanzia di prezzo: il preventivo del sito resta sempre sotto ogni portale, pulizie e supplementi compresi. Confronto data per data in Prenotazione diretta.
+- Ospiti e offerte: rubrica di chi ha già soggiornato, importazione da MyVikey (CSV o Excel) e dalle prenotazioni.
+- Recensioni di Booking.com e Airbnb lette da Beds24 e collegate all'ospite.
+- Offerte per email solo a chi le ha chieste e confermate, con voto minimo, codice sconto e cancellazione con un clic.
+- Casella facoltativa nel check-in e pagina di iscrizione.
+
 ## 0.33.1
 - Guida: la mappa non cattura più lo scorrimento della pagina.
 

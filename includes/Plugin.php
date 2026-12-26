@@ -47,6 +47,9 @@ final class Plugin {
 		if ( Modules::enabled( 'guide' ) ) {
 			Guide\Module::init();
 		}
+		if ( Modules::enabled( 'guests' ) ) {
+			Guests\Module::init();
+		}
 		if ( Modules::enabled( 'checkin' ) ) {
 			Checkin\Module::init();
 			if ( Modules::enabled( 'compliance' ) ) {

@@ -171,6 +171,18 @@ final class Quote {
 			);
 		}
 
+		// Mai più caro di un portale. Si guarda il soggiorno con pulizie e supplementi, prima di animali ed extra.
+		if ( $n_nights > 0 ) {
+			$guard = Guard::discount( $in['arrival'], $in['departure'], array_values( $nightly ), \CVM\Pricing\GuestExtra::paying( $in['adults'], $in['children'] ), array_sum( array_column( array_filter( $lines, static fn( $l ) => 'promo' !== $l['key'] ), 'amount' ) ) ); // Il codice sconto si toglie in più.
+			if ( $guard['off'] > 0 ) {
+				$lines[] = array(
+					'key'    => 'guard',
+					'label'  => Texts::get( 'line_guard', $lang ),
+					'amount' => -$guard['off'],
+				);
+			}
+		}
+
 		$pet_fee = (float) Settings::get( 'direct.pet_fee', 0 );
 		if ( $in['pets'] > 0 && $pet_fee > 0 ) {
 			$lines[] = array(

@@ -39,6 +39,7 @@ final class Installer {
 		if ( $installed < CVM_DB_VERSION ) {
 			self::create_tables();
 			self::create_payments_table();
+			Guests\Store::create_tables();
 			self::add_roles();
 			self::init_secrets();
 			update_option( 'cvm_db_version', CVM_DB_VERSION, false );

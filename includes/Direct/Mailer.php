@@ -156,7 +156,7 @@ final class Mailer {
 	}
 
 	/** Email a un ospite: nome della casa in testa, i link da soli su una riga diventano pulsanti. */
-	public static function letter( string $to, string $subject, string $text ): bool {
+	public static function letter( string $to, string $subject, string $text, array $foot = array(), array $headers = array() ): bool {
 		$name  = (string) Settings::get( 'property.name', 'Casa Volterra' );
 		$color = preg_match( '/^#[0-9a-fA-F]{6}$/', (string) ( \CVM\Guide\Store::get()['settings']['color'] ?? '' ) ) ? \CVM\Guide\Store::get()['settings']['color'] : '#1061FE';
 		$html  = '';
@@ -170,20 +170,20 @@ final class Mailer {
 			}
 			$html .= '<p style="margin:0 0 16px">' . implode( '<br>', $lines ) . '</p>';
 		}
-		$html = '<div style="padding:24px 12px;background:#f2f5fa"><div style="max-width:560px;margin:0 auto;border-radius:20px;background:#ffffff;overflow:hidden;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#21272a"><div style="padding:20px 28px;border-bottom:1px solid #dde1e6;font-size:18px;font-weight:600">' . esc_html( $name ) . '</div><div style="padding:24px 28px 10px">' . $html . '</div></div></div>';
-		return self::send( $to, $subject, $html, $text );
+		$html = '<div style="padding:24px 12px;background:#f2f5fa"><div style="max-width:560px;margin:0 auto;border-radius:20px;background:#ffffff;overflow:hidden;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#21272a"><div style="padding:20px 28px;border-bottom:1px solid #dde1e6;font-size:18px;font-weight:600">' . esc_html( $name ) . '</div><div style="padding:24px 28px 10px">' . $html . '</div>' . ( $foot ? '<div style="padding:14px 28px 20px;border-top:1px solid #dde1e6;font-size:13px;color:#5b646c">' . nl2br( esc_html( $foot['text'] ) ) . '<a href="' . esc_url( $foot['link'] ) . '" style="color:#5b646c">' . esc_html( $foot['label'] ) . '</a></div>' : '' ) . '</div></div>';
+		return self::send( $to, $subject, $html, $text . ( $foot ? "\n\n" . $foot['text'] . $foot['link'] : '' ), $headers );
 	}
 
 	/** Scritta del pulsante: uguale in tutte le lingue. */
 	private static function button( string $url ): string {
-		return str_contains( $url, 'cvm_checkin=' ) ? 'Check-in online' : ( str_contains( $url, 'cvm_guide=' ) ? (string) Settings::get( 'property.name', 'Casa Volterra' ) . ' →' : (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		return str_contains( $url, 'cvm_checkin=' ) ? 'Check-in online' : ( str_contains( $url, 'cvm_offers=si' ) ? 'OK ✓' : ( str_contains( $url, 'cvm_guide=' ) ? (string) Settings::get( 'property.name', 'Casa Volterra' ) . ' →' : (string) wp_parse_url( $url, PHP_URL_HOST ) ) );
 	}
 
-	private static function send( string $to, string $subject, string $html, string $text ): bool {
+	private static function send( string $to, string $subject, string $html, string $text, array $extra = array() ): bool {
 		$from_name  = (string) Settings::get( 'direct.email_from_name', '' );
 		$from_name  = '' !== $from_name ? $from_name : (string) Settings::get( 'property.name', 'Casa Volterra' );
 		$from_email = (string) Settings::get( 'direct.email_from', '' );
-		$headers    = array( 'Content-Type: text/html; charset=UTF-8' );
+		$headers    = array_merge( array( 'Content-Type: text/html; charset=UTF-8' ), $extra );
 		if ( is_email( $from_email ) ) {
 			$headers[] = 'From: ' . str_replace( array( "\r", "\n", '"' ), '', $from_name ) . ' <' . $from_email . '>';
 		}

@@ -3,6 +3,7 @@ namespace CVM\Admin;
 
 use CVM\Direct\Availability;
 use CVM\Direct\Frontend;
+use CVM\Direct\Guard;
 use CVM\Direct\Mailer;
 use CVM\Direct\Quote;
 use CVM\Direct\Rest as DirectRest;
@@ -93,6 +94,7 @@ final class DirectPage {
 				break;
 			default:
 				self::section( 'Prezzi', 'Quanto paga chi prenota sul tuo sito. Si parte dal prezzo di ogni notte del calendario.', array( 'direct.discount_pct', 'direct.weekly_discount_pct', 'direct.monthly_discount_pct', 'direct.cleaning_fee', 'direct.extra_guest_from', 'direct.extra_guest_unit', 'direct.extra_guest_fee', 'direct.child_free_age', 'direct.cost_bed', 'direct.cost_towels', 'direct.fallback_price' ), $redirect, 'prices' );
+				self::guard( $redirect );
 				\CVM\Pricing\GuestExtra::box();
 				self::example();
 				self::section( 'Soggiorno', 'Il soggiorno minimo di ogni giorno arriva da Beds24 e dal calendario; qui c\'è quello di riserva.', array( 'direct.min_nights_default', 'direct.max_nights', 'direct.min_advance_days', 'direct.same_day_cutoff', 'direct.max_advance_days', 'direct.arrival_days', 'direct.departure_days' ), $redirect, 'stay' );
@@ -115,6 +117,48 @@ final class DirectPage {
 		} else {
 			Form::table( $paths );
 		}
+		Form::close();
+		echo '</section>';
+	}
+
+	/** Il sito costa meno dei portali? */
+	private static function guard( string $redirect ): void {
+		$c  = Guard::check();
+		$ch = Settings::channels();
+		echo '<section class="cvm-card cvm-section" id="confronto"><h2>Sito o portali: chi costa meno?</h2>';
+		if ( ! $c['checked'] ) {
+			echo '<p>Nessun soggiorno libero da confrontare.</p>';
+		} elseif ( $c['bad'] ) {
+			echo '<p class="cvm-tpl-off"><strong>Attenzione:</strong> in ' . (int) $c['bad'] . ' preventivi su ' . (int) $c['checked'] . ' il sito non è il più economico. Accendi la garanzia qui sotto.</p>';
+		} else {
+			echo '<p><strong>✓ Il sito costa meno in tutti i ' . (int) $c['checked'] . ' preventivi controllati</strong>, pulizie e supplementi compresi.' . ( $c['helped'] ? ' In ' . (int) $c['helped'] . ' casi è servito lo sconto automatico.' : '' ) . '</p>';
+		}
+		if ( $c['checked'] ) {
+			$cols = array_keys( $c['rows'][0]['portals'] );
+			echo '<details' . ( $c['bad'] ? ' open' : '' ) . '><summary>Vedi il confronto, data per data</summary><div class="cvm-table-scroll"><table class="widefat striped"><thead><tr><th>Arrivo</th><th>Notti</th><th>Ospiti</th><th>Sito</th>';
+			foreach ( $cols as $k ) {
+				echo '<th>' . esc_html( $ch[ $k ]['label'] ?? $k ) . '</th>';
+			}
+			echo '<th>Risparmio minimo</th></tr></thead><tbody>';
+			foreach ( $c['rows'] as $r ) {
+				echo '<tr><td>' . esc_html( Util::format_date_it( $r['from'] ) ) . '</td><td>' . (int) $r['nights'] . '</td><td>' . (int) $r['guests'] . '</td><td><strong>' . esc_html( Util::money( $r['site'] ) ) . '</strong>' . ( $r['off'] > 0 ? '<br><small>sconto automatico ' . esc_html( Util::money( $r['off'] ) ) . '</small>' : '' ) . '</td>';
+				foreach ( $cols as $k ) {
+					echo '<td>' . esc_html( Util::money( $r['portals'][ $k ] ) ) . '</td>';
+				}
+				$d = min( $r['portals'] ) - $r['site'];
+				echo '<td>' . ( $d > 0 ? '✓ ' : '✗ ' ) . esc_html( Util::money( $d ) ) . '</td></tr>';
+			}
+			echo '</tbody></table></div></details>';
+		}
+		$paths = array_keys( Guard::schema() );
+		Form::open( 'direct-guard', $paths, $redirect );
+		Form::table( array( 'direct.guard', 'direct.guard_margin' ) );
+		echo '<details><summary>Regole dei portali usate nel confronto</summary><p>Copiale da come sono impostate su ogni portale. Se le cambi là, cambiale anche qui.</p>';
+		foreach ( Guard::CHANNELS as $k ) {
+			echo '<h3>' . esc_html( $ch[ $k ]['label'] ?? $k ) . '</h3>';
+			Form::table( array_values( array_filter( $paths, static fn( $p ) => str_starts_with( $p, "guard.{$k}_" ) ) ) );
+		}
+		echo '</details>';
 		Form::close();
 		echo '</section>';
 	}

@@ -575,3 +575,6 @@ fieldset .cvm-check { display: flex; margin: 0 0 6px; }
 .cvm-ai-card > summary { padding: 11px 0; cursor: pointer; }
 
 .cvm-clean input.small-text { width: 84px; }
+.cvm-guest-counts { display: flex; flex-wrap: wrap; gap: 8px; }
+.cvm-guest-counts a { padding: 8px 14px; border: 1px solid var(--cvm-border); border-radius: 18px; color: inherit; text-decoration: none; }
+.cvm-guest-counts a[aria-current] { border-color: var(--cvm-accent); box-shadow: inset 0 0 0 1px var(--cvm-accent); }

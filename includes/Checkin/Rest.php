@@ -57,6 +57,10 @@ final class Rest {
 			return self::fail( 'invalid', 422, array( 'errors' => $err ) );
 		}
 		Service::submit( $b, $guests, self::lang( $req ) );
+		$mail = $req->get_param( 'offers' );
+		if ( is_string( $mail ) && '' !== $mail && \CVM\Guests\Module::ask( $b ) ) {
+			\CVM\Guests\Page::ask( $mail, (string) $b['first_name'], self::lang( $req ), 'casella nel check-in, prenotazione ' . $b['id'] );
+		}
 		return new \WP_REST_Response( array( 'ok' => true ) );
 	}
 
