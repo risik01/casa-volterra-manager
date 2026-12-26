@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.38.0
+- Il sito nuovo si accende e si spegne come un tema: Aspetto → Temi → Casa Volterra. Il tema di prima resta e si riattiva quando vuoi.
+
 ## 0.37.1
 - Storico della tassa: lo stesso soggiorno registrato due volte in MyVikey entra una volta sola.
 

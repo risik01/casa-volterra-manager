@@ -57,7 +57,7 @@ final class Routes {
 	}
 
 	public static function on(): bool {
-		return (bool) get_option( self::OPTION, false );
+		return Theme::active() || (bool) get_option( self::OPTION, false );
 	}
 
 	/** Per chi gestisce, solo nel suo browser. */

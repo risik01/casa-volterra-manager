@@ -5,11 +5,27 @@ use CVM\Site\Content;
 use CVM\Site\English;
 use CVM\Site\Module;
 use CVM\Site\Routes;
+use CVM\Site\Theme;
 
 defined( 'ABSPATH' ) || exit;
 
 /** Casa Volterra → Sito nuovo: anteprima, testi nelle due lingue, foto. */
 final class SitePage {
+
+	private static function online(): void {
+		$ok = Theme::install();
+		echo '<section class="cvm-card cvm-section"><h2>' . ( Theme::active() ? 'Il sito nuovo è online' : 'Mettere online' ) . '</h2>';
+		if ( ! $ok ) {
+			echo '<p>Non riesco a creare il tema: la cartella dei temi non è scrivibile.</p></section>';
+			return;
+		}
+		echo '<p>' . ( Theme::active() ? 'Per tornare al sito di prima, vai nei temi e riattiva quello vecchio. Testi, foto e articoli restano.' : 'Il sito nuovo è un tema di WordPress, "Casa Volterra": quando lo attivi va online subito, quando riattivi il vecchio torna tutto come prima.' ) . '</p>';
+		if ( ! Theme::active() ) {
+			$miss = array_filter( array( '' === (string) \CVM\Settings::get( 'direct.terms_url', '' ) ? 'pubblicare le condizioni di prenotazione' : '', \CVM\GoLive::live() ? '' : 'mettere in servizio il plugin: sul sito nuovo si prenota e si paga davvero' ) );
+			echo $miss ? '<div class="notice notice-warning inline"><p>Prima conviene ' . esc_html( implode( ' e ', $miss ) ) . '.</p></div>' : '';
+		}
+		echo '<p><a class="button button-primary" href="' . esc_url( admin_url( 'themes.php' ) ) . '">Vai ai temi</a></p></section>';
+	}
 
 	private static function addresses(): void {
 		$go = wp_nonce_url( admin_url( 'admin-post.php?action=cvm_site_try' ), 'cvm_site_try' );
@@ -40,11 +56,12 @@ final class SitePage {
 	}
 
 	public static function render(): void {
-		echo '<div class="wrap cvm-wrap cvm-site"><div class="cvm-head"><h1 class="cvm-title">Sito nuovo</h1><span class="cvm-subtitle">In preparazione: il sito pubblico non cambia</span></div><hr class="wp-header-end">';
+		echo '<div class="wrap cvm-wrap cvm-site"><div class="cvm-head"><h1 class="cvm-title">Sito nuovo</h1><span class="cvm-subtitle">' . ( Routes::on() ? 'Online: lo vedono tutti' : 'In preparazione: il sito pubblico non cambia' ) . '</span></div><hr class="wp-header-end">';
 		if ( isset( $_GET['salvato'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			echo '<div class="notice notice-success inline"><p>Salvato.</p></div>';
 		}
 		echo '<section class="cvm-card cvm-section"><h2>Anteprima</h2><p>La vedi solo tu, dopo l\'accesso.</p><p><a class="button button-primary" target="_blank" href="' . esc_url( Module::preview_url( 'it' ) ) . '">Apri in italiano</a> <a class="button" target="_blank" href="' . esc_url( Module::preview_url( 'en' ) ) . '">Apri in inglese</a></p><p class="description">Prezzi, date, regole, telefono, CIN ed eventi arrivano dal resto del plugin: non vanno riscritti qui.</p></section>';
+		self::online();
 		self::addresses();
 		self::english();
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cvm_site_save">';

@@ -119,6 +119,17 @@ $r = array( $get( '/casa-volterra-la-cucina/' ), $get( '/la-casa' ), $get( '/en'
 check( 301 === $r[0][0] && $H . '/la-casa/#cucina' === $r[0][1] && 301 === $r[1][0] && $H . '/en/' === $r[2][1], 'acceso: rimandi definitivi', array_map( static fn( $z ) => array_slice( $z, 0, 2 ), $r ) );
 check( ! str_contains( $get( '/?s=volterra' )[2], 'site.css' ) && ! str_contains( $get( '/tv-games/' )[2], 'site.css' ) && str_contains( $get( '/sitemap-casa.xml' )[2], '<urlset' ) && 404 === $get( '/zz-non-esiste/' )[0] && 302 === $get( '/?cvm_app=1' )[0], 'acceso: ricerca, TV, app e pagine inesistenti restano come prima' );
 delete_option( 'cvm_site_on' );
+// Come tema: si accende e si spegne da Aspetto → Temi.
+$was = get_option( 'stylesheet' );
+set_theme_mod( 'cvm_prova', 'x' );
+check( \CVM\Site\Theme::install() && wp_get_theme( 'casa-volterra' )->exists() && $was === wp_get_theme( 'casa-volterra' )->get_template() && ! \CVM\Site\Routes::on(), 'tema creato, sito ancora spento' );
+switch_theme( 'casa-volterra' );
+check( \CVM\Site\Routes::on() && 'x' === get_theme_mod( 'cvm_prova' ) && str_contains( $get( '/la-casa/' )[2], 'site.css' ) && ! str_contains( $get( '/?s=volterra' )[2], 'site.css' ) && 200 === $get( '/?s=volterra' )[0], 'tema attivato: sito nuovo online, le altre pagine restano' );
+\CVM\Site\Theme::install();
+check( str_contains( (string) file_get_contents( get_theme_root() . '/casa-volterra/style.css' ), "Template: {$was}\n" ), 'il tema figlio non diventa figlio di se stesso' );
+switch_theme( $was );
+remove_theme_mod( 'cvm_prova' );
+check( ! \CVM\Site\Routes::on() && ! str_contains( $get( '/la-casa/' )[2], 'site.css' ), 'tema di prima riattivato: torna tutto come prima' );
 foreach ( $pg as $x ) {
 	wp_delete_post( $x, true );
 }

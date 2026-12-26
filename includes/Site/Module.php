@@ -22,6 +22,7 @@ final class Module {
 				wp_send_json( English::run( 4 ) );
 			}
 		);
+		Theme::init();
 		Routes::init();
 	}
 
