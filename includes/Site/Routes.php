@@ -48,11 +48,17 @@ final class Routes {
 	public static function init(): void {
 		add_action( 'template_redirect', array( self::class, 'serve' ), 5 );
 		add_action( 'admin_post_cvm_site_try', array( self::class, 'toggle_try' ) );
+		// Le pagine di servizio non vanno su Google neanche col sito di prima.
+		add_filter( 'rank_math/sitemap/entry', array( self::class, 'old_sitemap' ), 10, 3 );
+		add_filter( 'wp_robots', static fn( $r ) => is_page( self::PRIVATE_PAGES ) ? array( 'noindex' => true ) : $r, 99 );
+		add_filter( 'rank_math/frontend/robots', static fn( $r ) => is_page( self::PRIVATE_PAGES ) ? array( 'index' => 'noindex' ) : $r, 99 );
+		add_action( 'template_redirect', static function (): void {
+			if ( is_page( self::PRIVATE_PAGES ) ) { // Vale anche per le pagine che non passano dal tema, come il calendario pulizie.
+				header( 'X-Robots-Tag: noindex, nofollow' );
+			}
+		}, 0 );
 		if ( self::on() ) {
 			add_filter( 'robots_txt', static fn( $t ) => $t . "\nSitemap: " . self::base() . '/' . self::SITEMAP . "\n", 99 );
-			add_filter( 'rank_math/sitemap/entry', array( self::class, 'old_sitemap' ), 10, 3 );
-			add_filter( 'wp_robots', static fn( $r ) => is_page( self::PRIVATE_PAGES ) ? array( 'noindex' => true ) : $r, 99 );
-			add_filter( 'rank_math/frontend/robots', static fn( $r ) => is_page( self::PRIVATE_PAGES ) ? array( 'index' => 'noindex' ) : $r, 99 );
 		}
 	}
 
@@ -241,6 +247,6 @@ final class Routes {
 		$loc = is_array( $url ) ? (string) ( $url['loc'] ?? '' ) : '';
 		$s   = trim( (string) wp_parse_url( $loc, PHP_URL_PATH ), '/' );
 		$s   = (string) preg_replace( '#^en/#', '', $s );
-		return isset( self::MOVED[ $s ] ) || in_array( $s, self::PRIVATE_PAGES, true ) ? false : $url;
+		return ( self::on() && isset( self::MOVED[ $s ] ) ) || in_array( $s, self::PRIVATE_PAGES, true ) ? false : $url;
 	}
 }

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.39.3
+- Calendario pulizie, guida, giochi TV e pagina di benvenuto fuori da Google anche col sito attuale.
+
 ## 0.39.2
 - Registro errori spostato in un file che dal web non mostra nulla, anche sui server che ignorano .htaccess.
 
