@@ -413,5 +413,6 @@ final class CheckinPage {
 			echo '</tbody><tfoot><tr><th colspan="4">Totale</th><th>' . esc_html( Util::money( $due ) ) . '</th><th>' . esc_html( Util::money( $paid ) ) . '</th></tr></tfoot></table></div>';
 		}
 		echo '</section>';
+		\CVM\Checkin\History::render();
 	}
 }

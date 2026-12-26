@@ -40,6 +40,7 @@ final class Installer {
 			self::create_tables();
 			self::create_payments_table();
 			Guests\Store::create_tables();
+			Checkin\History::create_table();
 			self::add_roles();
 			self::init_secrets();
 			update_option( 'cvm_db_version', CVM_DB_VERSION, false );

@@ -77,6 +77,14 @@ file_put_contents( $tmp, "resv_key;date_from;date_to;checkin_status;name;guest_e
 Store::put( array( 'name' => '민준 박', 'arrival' => '2022-05-01', 'source' => 'plugin' ) );
 $r = Importer::run( Importer::read( $tmp, 'x.csv' ) );
 check( 4 === $r['rows'] && 0 === $r['new'] && 1 === count( $r['clash'] ) && 1 === $r['skipped'] && ! Store::by_email( 'altra@example.com' ) && 3 === (int) Store::by_email( 'clara@example.com' )['stays'] && 1 === (int) Store::by_email( 'minjun@example.com' )['stays'], 'esportazione grezza di MyVikey senza doppioni', $r );
+\CVM\Checkin\History::create_table();
+$wpdb->query( 'DELETE FROM ' . \CVM\Checkin\History::table() );
+$hx = array( array( 'resv_key', 'date_from', 'date_to', 'name', 'channel', 'guests_num', 'iddoc', 'guests_num', 'num_paganti', 'num_esenti', 'nights_count', 'perperson_price', 'citytax_tot', 'citytax_tot_net' ), array( 'T1', '2025-07-01 15:00:00', '2025-07-04 11:00:00', '=Prova', 'BOOKING', '4', 'ZZ999', '3', '3', '1', '3', '2', '18.56', '18.0' ), array( 'T1', '2025-07-01 15:00:00', '2025-07-04 11:00:00', '=Prova', 'BOOKING', '4', '', '3', '3', '1', '3', '2', '18.56', '18.0' ), array( 'T2', '2024-07-01', '2024-07-02', 'Vuota Prova', 'AIRBNB', '2', '', '', '', '', '', '', '', '' ) );
+$n1 = \CVM\Checkin\History::import( $hx );
+\CVM\Checkin\History::import( $hx );
+$ha = \CVM\Checkin\History::all();
+check( 2 === $n1 && 2 === count( $ha ) && null === $ha[0]['amount'] && 18.0 === (float) $ha[1]['amount'] && 4 === (int) $ha[1]['guests'] && str_contains( \CVM\Checkin\History::csv(), "'=Prova;BOOKING;4;3;1;3;2,00;18,00" ) && ! str_contains( \CVM\Checkin\History::csv(), 'ZZ999' ) && 0 === \CVM\Checkin\History::import( array( array( 'resv_key', 'date_from' ) ) ), 'storico della tassa senza doppioni né documenti', $ha );
+$wpdb->query( 'DELETE FROM ' . \CVM\Checkin\History::table() );
 $x = new ZipArchive();
 $x->open( $tmp, ZipArchive::OVERWRITE );
 $x->addFromString( 'xl/sharedStrings.xml', '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Check-in</t></si><si><t>Nome ospite</t></si><si><t>E-mail</t></si><si><r><t>Eva </t></r><r><t>Klein</t></r></si></sst>' );

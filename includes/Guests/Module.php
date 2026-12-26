@@ -14,6 +14,7 @@ final class Module {
 		add_action( 'cvm_sync_tick', array( Offers::class, 'tick' ), 40 );
 		add_action( 'cvm_daily_tasks', array( self::class, 'daily' ), 40 );
 		add_action( 'admin_post_cvm_guests_import', array( self::class, 'import' ) );
+		\CVM\Checkin\History::init();
 	}
 
 	/** @return array<string,array<string,mixed>> */
@@ -111,10 +112,13 @@ final class Module {
 			if ( empty( $f['tmp_name'] ) || ! is_uploaded_file( $f['tmp_name'] ) || $f['size'] > 20 * MB_IN_BYTES ) {
 				throw new \InvalidArgumentException( 'Scegli il file da importare (al massimo 20 MB).' );
 			}
-			$r = Importer::run( Importer::read( $f['tmp_name'], (string) $f['name'] ) );
+			$x = Importer::read( $f['tmp_name'], (string) $f['name'] );
+			$r = Importer::run( $x );
+			$t = \CVM\Checkin\History::import( $x );
 			Reviews::relink();
 			$m = sprintf( 'Righe lette: %d. Ospiti nuovi: %d, completati: %d. Con email vera: %d. Saltate (cancellate o senza data): %d. Soggiorni futuri: %d, entreranno dopo la partenza.', $r['rows'], $r['new'], $r['updated'], $r['emails'], $r['skipped'], $r['future'] );
 			$m .= $r['clash'] ? ' Lasciate fuori, perché per quell\'arrivo c\'è già un altro ospite: ' . implode( ', ', array_slice( $r['clash'], 0, 20 ) ) . '.' : ' Nessun doppione.';
+			$m .= $t ? sprintf( ' Tassa di soggiorno: %d prenotazioni salvate in Ospiti, Registro tassa.', $t ) : '';
 		} catch ( \Throwable $e ) {
 			$m = 'Non importato. ' . $e->getMessage();
 		}

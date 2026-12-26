@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.35.4
+- Storico della tassa di soggiorno da MyVikey, nel Registro tassa, con CSV.
+
 ## 0.35.3
 - Importazione: legge anche il file grezzo di MyVikey e non crea doppioni (un solo ospite per arrivo).
 
