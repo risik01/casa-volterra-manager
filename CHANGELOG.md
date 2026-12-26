@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.36.2
+- Come arrivare, informazioni del giorno prima, benvenuto e ringraziamento restano nell'elenco, spenti: si riaccendono quando servono.
+
 ## 0.36.1
 - Meno messaggi: quando accetti i documenti ne parte uno solo, con accesso, parcheggio, Wi-Fi e guida. Uno solo anche prima della partenza.
 

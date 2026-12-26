@@ -66,6 +66,30 @@ final class Templates {
 				'it'     => "Ciao {name},\ni documenti sono a posto, grazie! Il tuo check-in è confermato. ✅\n\nEcco tutte le informazioni necessarie per il tuo soggiorno a {property}.\n\n📍 Indirizzo\n{address}\nhttps://www.google.com/maps/search/?api=1&query=Vicolo+Chinzica+28+Volterra\n\n🕒 Orari\n• Check-in: {arrival} dalle ore {checkin_time}\n• Check-out: {departure} entro le ore {checkout_time}\n\n🔑 Accesso all'appartamento\nAccanto alla porta d'ingresso troverai una cassetta di sicurezza contenente le chiavi.\nIl codice per aprirla è {lockbox_code}.\nUna volta ritirate le chiavi, ricordati di richiudere la cassetta e di modificare la combinazione.\n\n🚗 Parcheggio\nIn auto non si arriva alla porta. Ti consiglio il parcheggio Gioconovo, in Viale Franco Porretti, a pochi minuti a piedi dall'appartamento.\nhttps://www.google.com/maps/search/?api=1&query=Parcheggio+Gioconovo+Volterra\n\n📶 Wi-Fi\n• Rete: {wifi_name}\n• Password: {wifi_password}\n\n📖 La tua guida\n{guide_link}\n\n🌐 Sito web\nhttps://www.casa-volterra.it/\n\nPer qualsiasi necessità, prima o durante il soggiorno, rispondi qui o scrivimi su WhatsApp: {phone}\n\n{host}",
 				'en'     => "Hi {name},\nyour documents are in order, thank you! Your check-in is confirmed. ✅\n\nHere is all the information you need for your stay at {property}.\n\n📍 Address\n{address}\nhttps://www.google.com/maps/search/?api=1&query=Vicolo+Chinzica+28+Volterra\n\n🕒 Times\n• Check-in: {arrival} from {checkin_time}\n• Check-out: {departure} by {checkout_time}\n\n🔑 Getting into the apartment\nNext to the front door you will find a key box with the keys inside.\nThe code to open it is {lockbox_code}.\nOnce you have taken the keys, please close the box and scramble the code.\n\n🚗 Parking\nYou cannot drive up to the door. I recommend the Gioconovo car park, in Viale Franco Porretti, a few minutes' walk from the apartment.\nhttps://www.google.com/maps/search/?api=1&query=Parcheggio+Gioconovo+Volterra\n\n📶 Wi-Fi\n• Network: {wifi_name}\n• Password: {wifi_password}\n\n📖 Your guide\n{guide_link}\n\n🌐 Website\nhttps://www.casa-volterra.it/\n\nIf you need anything, before or during your stay, reply here or write to me on WhatsApp: {phone}\n\n{host}",
 			),
+			'arrival'  => array(
+				'label'  => 'Come arrivare',
+				'anchor' => 'arrival',
+				'days'   => -2,
+				'time'   => '10:00',
+				'it'     => "Ciao {name},\nti aspettiamo il {arrival} dalle {checkin_time}.\n\nIndirizzo: {address}\n\n{directions}\n\nA che ora pensi di arrivare?",
+				'en'     => "Hi {name},\nwe look forward to seeing you on {arrival} from {checkin_time}.\n\nAddress: {address}\n\n{directions}\n\nWhat time do you expect to arrive?",
+			),
+			'guide' => array(
+				'label'  => 'Tutte le informazioni, il giorno prima',
+				'anchor' => 'arrival',
+				'days'   => -1,
+				'time'   => '15:05',
+				'it'     => "Ciao {name},\nstai per arrivare a Volterra! Ecco tutte le informazioni necessarie per il tuo soggiorno a {property}.\n\n📍 Indirizzo\n{address}\nhttps://www.google.com/maps/search/?api=1&query=Vicolo+Chinzica+28+Volterra\n\n🕒 Orari\n• Check-in: {arrival} dalle ore {checkin_time}\n• Check-out: {departure} entro le ore {checkout_time}\n\n🔑 Accesso all'appartamento\nAccanto alla porta d'ingresso troverai una cassetta di sicurezza contenente le chiavi.\nIl codice per aprirla è {lockbox_code}.\nUna volta ritirate le chiavi, ricordati di richiudere la cassetta e di modificare la combinazione.\n\n🚗 Parcheggio\nIn auto non si arriva alla porta. Ti consiglio il parcheggio Gioconovo, in Viale Franco Porretti, a pochi minuti a piedi dall'appartamento.\nhttps://www.google.com/maps/search/?api=1&query=Parcheggio+Gioconovo+Volterra\n\n📶 Wi-Fi\n• Rete: {wifi_name}\n• Password: {wifi_password}\n\n📖 La tua guida\n{guide_link}\n\n🌐 Sito web\nhttps://www.casa-volterra.it/\n\nPer qualsiasi necessità, prima o durante il soggiorno, rispondi qui o scrivimi su WhatsApp: {phone}\n\n{host}",
+				'en'     => "Hi {name},\nyou are about to arrive in Volterra! Here is all the information you need for your stay at {property}.\n\n📍 Address\n{address}\nhttps://www.google.com/maps/search/?api=1&query=Vicolo+Chinzica+28+Volterra\n\n🕒 Times\n• Check-in: {arrival} from {checkin_time}\n• Check-out: {departure} by {checkout_time}\n\n🔑 Getting into the apartment\nNext to the front door you will find a key box with the keys inside.\nThe code to open it is {lockbox_code}.\nOnce you have taken the keys, please close the box and scramble the code.\n\n🚗 Parking\nYou cannot drive up to the door. I recommend the Gioconovo car park, in Viale Franco Porretti, a few minutes' walk from the apartment.\nhttps://www.google.com/maps/search/?api=1&query=Parcheggio+Gioconovo+Volterra\n\n📶 Wi-Fi\n• Network: {wifi_name}\n• Password: {wifi_password}\n\n📖 Your guide\n{guide_link}\n\n🌐 Website\nhttps://www.casa-volterra.it/\n\nIf you need anything, before or during your stay, reply here or write to me on WhatsApp: {phone}\n\n{host}",
+			),
+			'welcome' => array(
+				'label'  => 'Benvenuto, il giorno dell\'arrivo',
+				'anchor' => 'arrival',
+				'days'   => 0,
+				'time'   => '08:30',
+				'it'     => "Ciao {name},\noggi è il giorno del tuo arrivo! 🏡\n\nLa casa è pronta per il check-in dalle ore {checkin_time}. Da quel momento puoi arrivare quando vuoi, in completa autonomia.\n\nIl codice, il parcheggio e il Wi-Fi sono anche nella tua guida:\n{guide_link}\n\nBuon viaggio!\n{host}",
+				'en'     => "Hi {name},\ntoday is the day you arrive! 🏡\n\nThe house is ready for check-in from {checkin_time}. From then on you can arrive whenever you like and let yourself in.\n\nThe code, parking and Wi-Fi are also in your guide:\n{guide_link}\n\nHave a good trip!\n{host}",
+			),
 			'checkout' => array(
 				'label'  => 'Saluti e istruzioni per la partenza',
 				'anchor' => 'departure',
@@ -73,6 +97,14 @@ final class Templates {
 				'time'   => '17:00',
 				'it'     => "Ciao {name},\ngrazie per aver scelto {property}! Spero che vi siate trovati bene.\n\nTi ricordo che domani il check-out è entro le ore {checkout_time}.\n\n🔑 Prima di partire\nChiudi la porta, rimetti le chiavi nella cassetta di sicurezza accanto all'ingresso, richiudila e modifica la combinazione.\n\nSe hai bisogno di aiuto, rispondi qui o scrivimi su WhatsApp: {phone}\n\nBuon viaggio e a presto!\n{host}",
 				'en'     => "Hi {name},\nthank you for choosing {property}! I hope you have enjoyed your stay.\n\nA quick reminder that check-out tomorrow is by {checkout_time}.\n\n🔑 Before you leave\nClose the door, put the keys back in the key box next to the entrance, close it and scramble the code.\n\nIf you need any help, reply here or write to me on WhatsApp: {phone}\n\nHave a good trip and see you soon!\n{host}",
+			),
+			'thanks'   => array(
+				'label'  => 'Ringraziamento e recensione',
+				'anchor' => 'departure',
+				'days'   => 1,
+				'time'   => '11:00',
+				'it'     => "Ciao {name},\ngrazie per aver soggiornato a {property}!\n\nSe ti è piaciuta la casa, una recensione ci aiuta molto.\n\nSperiamo di rivederti a Volterra!\n{host}",
+				'en'     => "Hi {name},\nthank you for staying at {property}!\n\nIf you liked the house, a review helps us a lot.\n\nWe hope to see you again in Volterra!\n{host}",
 			),
 		);
 	}
@@ -95,7 +127,7 @@ final class Templates {
 		);
 		foreach ( self::defaults() as $k => $t ) {
 			if ( 'accepted' !== $t['anchor'] ) {
-				$s[ "messages.{$k}_mode" ] = array( 'type' => 'select', 'default' => 'completed' === $t['anchor'] ? 'auto' : ( in_array( $k, array( 'documents3' ), true ) ? 'off' : 'suggest' ), 'options' => 'completed' === $t['anchor'] ? array( 'off' => 'Spento', 'auto' => 'Lo invia da solo' ) : array( 'off' => 'Spento', 'suggest' => 'Lo prepara, approvo io', 'auto' => 'Lo invia da solo' ), 'label' => 'Modalità' );
+				$s[ "messages.{$k}_mode" ] = array( 'type' => 'select', 'default' => 'completed' === $t['anchor'] ? 'auto' : ( in_array( $k, array( 'documents3', 'arrival', 'guide', 'welcome', 'thanks' ), true ) ? 'off' : 'suggest' ), 'options' => 'completed' === $t['anchor'] ? array( 'off' => 'Spento', 'auto' => 'Lo invia da solo' ) : array( 'off' => 'Spento', 'suggest' => 'Lo prepara, approvo io', 'auto' => 'Lo invia da solo' ), 'label' => 'Modalità' );
 			}
 			if ( ! in_array( $t['anchor'], array( 'booked', 'completed', 'accepted' ), true ) ) {
 				$s[ "messages.{$k}_days" ] = array( 'type' => 'int', 'default' => $t['days'], 'min' => -60, 'max' => 30, 'label' => 'arrival' === $t['anchor'] ? 'Giorni dall\'arrivo (−2 = due giorni prima)' : 'Giorni dalla partenza (1 = il giorno dopo)' );
@@ -157,7 +189,7 @@ final class Templates {
 			return;
 		}
 		$m = $o['messages'];
-		foreach ( array( 'confirm', 'documents', 'documents2', 'documents3', 'completed', 'info', 'checkout' ) as $k ) {
+		foreach ( array( 'confirm', 'documents', 'documents2', 'documents3', 'completed', 'info', 'guide', 'welcome', 'checkout', 'thanks' ) as $k ) {
 			foreach ( array( 'it', 'en', 'de', 'fr', 'es', 'nl' ) as $l ) {
 				$t = (string) preg_replace( '/\s+/', ' ', trim( (string) ( $m[ "{$k}_{$l}" ] ?? '' ) ) );
 				if ( '' !== $t && in_array( substr( md5( $t ), 0, 12 ), self::OLD, true ) ) {
@@ -168,11 +200,6 @@ final class Templates {
 		foreach ( array( 'documents' => array( -7, '10:00' ), 'guide' => array( 0, '09:00' ) ) as $k => [ $d, $h ] ) {
 			if ( isset( $m[ "{$k}_days" ] ) && $d === (int) $m[ "{$k}_days" ] && $h === ( $m[ "{$k}_time" ] ?? $h ) ) {
 				unset( $m[ "{$k}_days" ], $m[ "{$k}_time" ] );
-			}
-		}
-		foreach ( array_keys( $m ) as $k ) { // Messaggi tolti: la 0.36.1 ne tiene uno solo con tutte le istruzioni.
-			if ( preg_match( '/^(arrival|guide|welcome|thanks)_(mode|days|time|it|en|de|fr|es|nl)$/', (string) $k ) ) {
-				unset( $m[ $k ] );
 			}
 		}
 		$o['messages'] = $m;

@@ -248,6 +248,7 @@ final class MessagesPage {
 			'documents'  => 'Solo se il check-in non è ancora completo.',
 			'documents2' => 'Solo se il check-in non è ancora completo.',
 			'documents3' => 'Solo se il check-in non è ancora completo.',
+			'guide'      => 'Le stesse cose del messaggio che parte quando accetti i documenti: accendilo solo se vuoi ripeterle.',
 			'info'       => 'Contiene il codice della cassetta. Se cambi il codice, rimandalo a chi lo ha già ricevuto: Ospiti, apri la prenotazione, "Rimanda le informazioni".',
 			'confirm'    => 'Chi prenota dal tuo sito riceve già l\'email di conferma: a loro non si ripete.',
 		);

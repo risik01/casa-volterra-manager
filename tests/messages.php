@@ -154,7 +154,7 @@ update_option( Settings::OPTION, $o );
 update_option( 'cvm_db_version', CVM_DB_VERSION - 1 );
 CVM\Installer::maybe_upgrade();
 $n = get_option( Settings::OPTION )['messages'];
-check( ! isset( $n['guide_it'] ) && ! isset( $n['guide_days'] ) && ! isset( $n['checkout_it'] ) && 'Testo mio' === $n['confirm_it'] && str_contains( (string) Settings::get( 'messages.checkout_it' ), 'grazie per aver scelto' ), 'aggiornamento: testi vecchi sostituiti, i tuoi restano' );
+check( ! isset( $n['guide_it'] ) && 'off' === Templates::schema()['messages.guide_mode']['default'] && 'off' === Templates::schema()['messages.welcome_mode']['default'] && 'off' === Templates::schema()['messages.thanks_mode']['default'] && 'off' === Templates::schema()['messages.arrival_mode']['default'] && ! isset( $n['checkout_it'] ) && 'Testo mio' === $n['confirm_it'] && str_contains( (string) Settings::get( 'messages.checkout_it' ), 'grazie per aver scelto' ), 'aggiornamento: testi vecchi sostituiti, i tuoi restano' );
 update_option( Settings::OPTION, $keep );
 Settings::flush_cache();
 check( 200 === rest( 'template-test', array( 'lang' => 'it', 'body' => 'Ciao {name}, {guide_link}' ) )->get_status() && 400 === rest( 'template-test', array( 'lang' => 'it', 'body' => '{boh}' ) )->get_status(), 'prova per email' );
