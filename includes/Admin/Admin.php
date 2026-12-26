@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Admin {
 
-	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-guests', 'cvm-golive', 'cvm-app', 'cvm-cleaning', 'cvm-tv', 'cvm-articles', 'cvm-site', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools' );
+	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-guests', 'cvm-golive', 'cvm-app', 'cvm-cleaning', 'cvm-tv', 'cvm-articles', 'cvm-site', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools', 'cvm-audit' );
 
 	public static function init(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
@@ -91,6 +91,7 @@ final class Admin {
 		if ( Modules::enabled( 'direct' ) ) {
 			add_submenu_page( 'cvm-calendar', 'Prenotazione diretta', 'Prenotazione diretta', Installer::CAP_MANAGE, 'cvm-direct', array( DirectPage::class, 'render' ) );
 		}
+		add_submenu_page( 'cvm-calendar', 'Controllo sito', 'Controllo sito' . ( ( $n = count( \CVM\Audit\Module::bad() ) ) ? ' <span class="awaiting-mod">' . $n . '</span>' : '' ), 'manage_options', 'cvm-audit', array( AuditPage::class, 'render' ) );
 		add_submenu_page( 'cvm-calendar', 'Collegamenti', 'Collegamenti', Installer::CAP_MANAGE, 'cvm-connections', array( Pages::class, 'connections' ) );
 		add_submenu_page( 'cvm-calendar', 'Moduli', 'Moduli', Installer::CAP_MANAGE, 'cvm-modules', array( Pages::class, 'modules' ) );
 		add_submenu_page( 'cvm-calendar', 'Impostazioni', 'Impostazioni', Installer::CAP_MANAGE, 'cvm-settings', array( Pages::class, 'settings' ) );
@@ -151,6 +152,9 @@ final class Admin {
 			}
 			if ( 'cvm-messages' === $page ) {
 				wp_enqueue_script( 'cvm-messages-admin', CVM_URL . 'assets/js/messages-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
+			}
+			if ( 'cvm-audit' === $page ) {
+				wp_enqueue_script( 'cvm-audit', CVM_URL . 'assets/js/audit.js', array( 'cvm-admin' ), CVM_VERSION, true );
 			}
 			if ( 'cvm-checkin' === $page ) {
 				wp_enqueue_script( 'cvm-checkin-admin', CVM_URL . 'assets/js/checkin-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );

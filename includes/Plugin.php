@@ -74,6 +74,7 @@ final class Plugin {
 		Tv\Module::init();
 		Vault::init();
 		GoLive::init();
+		Audit\Module::init();
 		Motourist\Certification::init();
 		Updater::init();
 

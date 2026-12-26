@@ -1,0 +1,115 @@
+<?php
+namespace CVM\Audit;
+
+use CVM\Direct\Mailer;
+use CVM\Installer;
+
+defined( 'ABSPATH' ) || exit;
+
+/** Controllo del sito: completo ogni lunedì, pagine e accessi ogni giorno. Avvisa solo quando compare un problema nuovo. */
+final class Module {
+
+	private const OPTION = 'cvm_audit';
+	private const DAILY  = array( 'access', 'pages' );
+
+	public static function init(): void {
+		Shield::init();
+		add_action( 'cvm_daily_tasks', array( self::class, 'plan' ), 60 );
+		add_action( 'cvm_tick', array( self::class, 'tick' ), 95 );
+		add_action( 'rest_api_init', array( self::class, 'routes' ) );
+	}
+
+	/** @return array<string,mixed> */
+	public static function state(): array {
+		$s = get_option( self::OPTION, array() );
+		return is_array( $s ) ? $s : array();
+	}
+
+	/** @param array<string,mixed> $x */
+	public static function save( array $x ): void {
+		update_option( self::OPTION, $x + self::state(), false );
+	}
+
+	public static function plan(): void {
+		$s    = self::state();
+		$full = '1' === wp_date( 'N' ) || empty( $s['steps'] );
+		self::save( array( 'queue' => $full ? array_keys( Checks::STEPS ) : self::DAILY, 'auto' => true ) );
+	}
+
+	/** Un passo per volta, così nessuna richiesta dura troppo. */
+	public static function tick(): void {
+		$q = (array) ( self::state()['queue'] ?? array() );
+		if ( ! $q ) {
+			return;
+		}
+		$step = (string) array_shift( $q );
+		self::save( array( 'queue' => $q ) ); // Prima di partire: un passo che si blocca non si ripete all'infinito.
+		self::step( $step );
+		if ( ! $q ) {
+			self::tell();
+		}
+	}
+
+	public static function step( string $step ): void {
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 90 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		}
+		$items = Checks::run( $step );
+		$all   = (array) ( self::state()['steps'] ?? array() );
+		$all[ $step ] = array( 'at' => time(), 'items' => $items );
+		self::save( array( 'steps' => $all, 'at' => time() ) );
+	}
+
+	/** @return array<int,array<string,string>> */
+	public static function bad(): array {
+		$o = array();
+		foreach ( (array) ( self::state()['steps'] ?? array() ) as $s ) {
+			foreach ( (array) $s['items'] as $i ) {
+				if ( 'bad' === $i['level'] ) {
+					$o[] = $i;
+				}
+			}
+		}
+		return $o;
+	}
+
+	private static function tell(): void {
+		$bad  = self::bad();
+		$keys = array_map( static fn( $i ) => md5( $i['id'] . $i['title'] ), $bad );
+		$old  = (array) ( self::state()['told'] ?? array() );
+		$new  = array_values( array_filter( $bad, static fn( $i ) => ! in_array( md5( $i['id'] . $i['title'] ), $old, true ) ) );
+		self::save( array( 'told' => $keys ) );
+		if ( $new ) {
+			$lines = array( 'Il controllo automatico del sito ha trovato:', '' );
+			foreach ( $new as $i ) {
+				$lines[] = '• ' . $i['title'];
+			}
+			$lines[] = '';
+			$lines[] = admin_url( 'admin.php?page=cvm-audit' );
+			Mailer::notice( 1 === count( $new ) ? 'Sito: ' . $new[0]['title'] : 'Sito: ' . count( $new ) . ' cose da sistemare', $lines );
+		}
+	}
+
+	public static function routes(): void {
+		register_rest_route( 'cvm/v1', '/admin/audit', array( 'methods' => 'POST', 'callback' => array( self::class, 'rest' ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) && current_user_can( 'manage_options' ) ) );
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public static function rest( \WP_REST_Request $r ) {
+		$do = (string) $r->get_param( 'do' );
+		if ( 'admins' === $do ) {
+			self::save( array( 'admins' => array_map( static fn( $u ) => $u->user_login, get_users( array( 'role' => 'administrator' ) ) ) ) );
+			self::step( 'access' );
+			return new \WP_REST_Response( array( 'ok' => true ) );
+		}
+		if ( 'usage' === $do ) {
+			self::save( array( 'usage' => Usage::map(), 'usage_at' => time() ) );
+			return new \WP_REST_Response( array( 'ok' => true ) );
+		}
+		if ( ! isset( Checks::STEPS[ $do ] ) ) {
+			return new \WP_Error( 'cvm_error', 'Controllo sconosciuto.', array( 'status' => 400 ) );
+		}
+		self::step( $do );
+		return new \WP_REST_Response( array( 'ok' => true ) );
+	}
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.39.0
+- Controllo sito: ogni settimana cerca falle conosciute, file modificati o estranei, accessi deboli, pagine rotte e collegamenti che non funzionano. Avvisa solo se c'è un problema nuovo. Mostra anche dove è usato ogni plugin.
+- Blocca la richiesta che sfrutta la falla critica di Hotel Booking (CVE-2023-5991), nasconde i nomi utente e impedisce di modificare il codice dalla bacheca.
+
 ## 0.38.0
 - Il sito nuovo si accende e si spegne come un tema: Aspetto → Temi → Casa Volterra. Il tema di prima resta e si riattiva quando vuoi.
 
