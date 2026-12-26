@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.35.3
+- Importazione: legge anche il file grezzo di MyVikey e non crea doppioni (un solo ospite per arrivo).
+
 ## 0.35.2
 - Importazione: il cognome da solo si completa con il nome intero.
 

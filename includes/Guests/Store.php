@@ -174,13 +174,37 @@ final class Store {
 		return $n;
 	}
 
+	/** Le parole di un nome, anche se scritto in un altro alfabeto. @return string[] */
+	private static function words( string $n ): array {
+		$latin = array_filter( explode( ' ', self::plain( $n ) ), static fn( $w ) => strlen( $w ) > 2 );
+		$other = array_filter( (array) preg_split( '/\s+/u', mb_strtolower( trim( $n ) ) ), static fn( $w ) => '' !== $w && '' === self::plain( $w ) && preg_match( '/\p{L}/u', $w ) );
+		return array_merge( $latin, $other );
+	}
+
+	/** Chi è tornato con un'altra email: stesso nome e cognome, e uno solo in elenco. @return array<string,mixed>|null */
+	private static function by_name( string $name ): ?array {
+		global $wpdb;
+		$a = array_unique( self::words( $name ) );
+		if ( count( $a ) < 2 ) {
+			return null;
+		}
+		$hit = array();
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE name LIKE %s', '% %' ), ARRAY_A ) as $g ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			$b = array_unique( self::words( (string) $g['name'] ) );
+			if ( count( $b ) > 1 && ( ! array_diff( $a, $b ) || ! array_diff( $b, $a ) ) ) {
+				$hit[] = $g;
+			}
+		}
+		return 1 === count( $hit ) ? $hit[0] : null;
+	}
+
 	/** Stesso arrivo e almeno una parola del nome in comune: è lo stesso ospite. @return array<string,mixed>|null */
 	private static function by_stay( string $arrival, string $name ): ?array {
 		global $wpdb;
 		$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT g.* FROM ' . self::table() . ' g INNER JOIN ' . self::table( 'guest_stays' ) . ' s ON s.guest_id = g.id WHERE s.arrival = %s', $arrival ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		$a    = array_filter( explode( ' ', self::plain( $name ) ), static fn( $w ) => strlen( $w ) > 2 );
+		$a    = self::words( $name );
 		foreach ( $rows as $r ) {
-			if ( array_intersect( $a, explode( ' ', self::plain( (string) $r['name'] ) ) ) ) {
+			if ( array_intersect( $a, self::words( (string) $r['name'] ) ) ) {
 				return $r;
 			}
 		}
@@ -190,8 +214,8 @@ final class Store {
 	/**
 	 * Aggiunge o completa un ospite. Non tocca mai il consenso e non cancella nulla.
 	 *
-	 * @param array<string,mixed> $x name, email, lang, country, channel, source, arrival, departure, ref
-	 * @return string new | updated | same
+	 * @param array<string,mixed> $x name, email, lang, country, channel, source, arrival, departure, ref, alt (altro nome della stessa prenotazione)
+	 * @return string new | updated | same | clash (quel giorno c'è già un altro ospite)
 	 */
 	public static function put( array $x ): string {
 		global $wpdb;
@@ -201,9 +225,20 @@ final class Store {
 		if ( '' === $email && ( '' === $name || '' === $arr ) ) {
 			return 'same';
 		}
-		$stay = '' !== $arr ? self::by_stay( $arr, $name ) : null;
+		$stay = '' !== $arr ? self::by_stay( $arr, trim( $name . ' ' . ( $x['alt'] ?? '' ) ) ) : null;
 		$g    = self::by_email( $email );
 		$did  = 'same';
+		if ( 'myvikey' === ( $x['source'] ?? '' ) && '' !== $arr ) { // Storico: mai due ospiti per lo stesso arrivo, l'appartamento è uno.
+			if ( ! $stay && $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::table( 'guest_stays' ) . ' WHERE arrival = %s LIMIT 1', $arr ) ) ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				if ( ! $g || ! $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::table( 'guest_stays' ) . ' WHERE arrival = %s AND guest_id = %d', $arr, $g['id'] ) ) ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+					return 'clash';
+				}
+			}
+			if ( $stay && '' !== (string) $stay['email'] ) {
+				$g = $stay;
+			}
+			$g = $g ?: $stay ?: self::by_name( $name );
+		}
 		if ( ! $g && $stay && ( '' === (string) $stay['email'] || '' === $email ) ) {
 			$g = $stay;
 		}

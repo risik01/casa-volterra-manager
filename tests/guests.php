@@ -68,6 +68,15 @@ $g = Store::by_email( 'clara@example.com' );
 check( $g && 'Clara Vidal' === $g['name'] && 2 === (int) $g['stays'] && 'es' === $g['lang'] && '' === $g['consent'] && ! str_contains( (string) wp_json_encode( $wpdb->get_results( 'SELECT * FROM ' . Store::table() ) ), 'ZZ999' ), 'un ospite, due soggiorni, email vera, niente documento' );
 $r = Importer::run( Importer::read( $tmp, 'x.csv' ) );
 check( 0 === $r['new'] && 0 === $r['updated'], 'ripetere non crea doppioni', $r );
+file_put_contents( $tmp, "resv_key;date_from;date_to;checkin_status;name;guest_email;channel;guest_filled_fname;guest_filled_lname;guest_filled_mail;lang;local_name;first_name;last_name;country\n"
+	. "K1;2022-05-01 15:00:00;2022-05-03 11:00:00;OK;민준 박;;AIRBNB;Minjun;Park;minjun@example.com;en;Casa;Minjun;Park;SOUTH KOREA\n"
+	. "K1;2022-05-01 15:00:00;2022-05-03 11:00:00;OK;민준 박;;AIRBNB;Minjun;Park;minjun@example.com;en;Casa;Altra;Persona;SOUTH KOREA\n"
+	. "K2;2022-05-01 15:00:00;2022-05-03 11:00:00;WAIT;Zeno Doppio;;BOOKING;;;;it;Casa;;;\n"
+	. "K3;2023-05-01 15:00:00;2023-05-03 11:00:00;OK;Vidal Clara;x@guest.booking.com;BOOKING;Clara;Vidal;altra@example.com;es;Casa;Clara;Vidal;\n"
+	. "K4;2023-06-01 15:00:00;2023-06-03 11:00:00;BLOCKED;Reserved;nomail@gmail.com;;;;;it;Casa;;;\n" );
+Store::put( array( 'name' => '민준 박', 'arrival' => '2022-05-01', 'source' => 'plugin' ) );
+$r = Importer::run( Importer::read( $tmp, 'x.csv' ) );
+check( 4 === $r['rows'] && 0 === $r['new'] && 1 === count( $r['clash'] ) && 1 === $r['skipped'] && ! Store::by_email( 'altra@example.com' ) && 3 === (int) Store::by_email( 'clara@example.com' )['stays'] && 1 === (int) Store::by_email( 'minjun@example.com' )['stays'], 'esportazione grezza di MyVikey senza doppioni', $r );
 $x = new ZipArchive();
 $x->open( $tmp, ZipArchive::OVERWRITE );
 $x->addFromString( 'xl/sharedStrings.xml', '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Check-in</t></si><si><t>Nome ospite</t></si><si><t>E-mail</t></si><si><r><t>Eva </t></r><r><t>Klein</t></r></si></sst>' );
@@ -82,7 +91,7 @@ $up( '1', '2025-03-05', 'Mario' ); // Il nome combacia solo in parte.
 $wpdb->update( Bookings::table(), array( 'last_name' => 'Rossi' ), array( 'uid' => 'beds24:1' ) );
 $up( '2', '2025-05-05', 'Nina' );
 Store::from_bookings();
-check( 4 === Store::counts()['tot'], 'lo stesso soggiorno da due fonti è un solo ospite', Store::counts() );
+check( 5 === Store::counts()['tot'], 'lo stesso soggiorno da due fonti è un solo ospite', Store::counts() );
 Reviews::store( 'booking', array( 'review_id' => 'a', 'reservation_id' => 'R1', 'reviewer' => array( 'name' => 'Mario' ), 'scoring' => array( 'review_score' => 10 ), 'content' => array( 'headline' => 'Top', 'positive' => 'Tutto', 'negative' => '' ), 'created_timestamp' => '2025-03-10 10:00:00' ) );
 Reviews::store( 'airbnb', array( 'id' => 'b', 'reservation_confirmation_code' => 'R2', 'overall_rating' => 3, 'public_review' => 'Così così' ) );
 $sc = $wpdb->get_col( 'SELECT CONCAT(name, score) FROM ' . Store::table() . ' WHERE score IS NOT NULL ORDER BY score DESC' );
@@ -93,7 +102,7 @@ Reviews::store( 'booking', array( 'review_id' => 'c', 'reviewer' => array( 'name
 Reviews::store( 'booking', array( 'review_id' => 'd', 'reviewer' => array( 'name' => 'Eva' ), 'scoring' => array( 'review_score' => 2 ), 'created_timestamp' => '2024-04-01 10:00:00' ) );
 Reviews::relink();
 $ni = Store::by_email( 'nina@example.com' );
-check( 1 === (int) $ni['stays'] && 6.0 === (float) $ni['score'] && 4 === Store::counts()['tot'], 'scheda con email e scheda con soggiorno unite', $ni );
+check( 1 === (int) $ni['stays'] && 6.0 === (float) $ni['score'] && 5 === Store::counts()['tot'], 'scheda con email e scheda con soggiorno unite', $ni );
 check( 9.0 === (float) Store::by_email( 'eva@example.com' )['score'] && null === $wpdb->get_var( 'SELECT arrival FROM ' . Store::table( 'reviews' ) . " WHERE ext_id = 'd'" ), 'recensione senza numero: abbinata per nome e periodo, mai a caso' );
 $wpdb->query( 'DELETE FROM ' . Store::table( 'reviews' ) . " WHERE ext_id IN ('c','d')" );
 

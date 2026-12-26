@@ -10,12 +10,14 @@ defined( 'ABSPATH' ) || exit;
 final class Importer {
 
 	private const COLS = array(
-		'code'      => '/^(codice|code|codice prenotazione|reservation code|local ?id)$/',
-		'arrival'   => '/^(arrivo|check ?in|data (di )?arrivo|data check ?in|arrival|from|dal)( date)?$/',
-		'departure' => '/^(partenza|check ?out|data (di )?partenza|data check ?out|departure|to|al)( date)?$/',
+		'code'      => '/^(codice|code|codice prenotazione|reservation code|local ?id|resv key)$/',
+		'arrival'   => '/^(arrivo|check ?in|data (di )?arrivo|data check ?in|arrival|from|dal|date from)( date)?$/',
+		'departure' => '/^(partenza|check ?out|data (di )?partenza|data check ?out|departure|to|al|date to)( date)?$/',
 		'name'      => '/^(ospite|nome ospite|guest|guest name|nome e cognome|intestatario|nome completo)$/',
 		'first'     => '/^(nome|first name|name)$/',
 		'last'      => '/^(cognome|last name|surname)$/',
+		'fname'     => '/^guest filled fname$/',
+		'lname'     => '/^guest filled lname$/',
 		'channel'   => '/^(sorgente|source|canale|portale|channel|ota)$/',
 		'lang'      => '/^(lingua|language|lang)$/',
 		'country'   => '/^(paese|nazione|country|nazionalita)$/',
@@ -131,7 +133,7 @@ final class Importer {
 
 	/**
 	 * @param array<int,array<int,string>> $rows
-	 * @return array{rows:int,new:int,updated:int,emails:int,skipped:int,future:int}
+	 * @return array{rows:int,new:int,updated:int,emails:int,skipped:int,future:int,clash:string[]}
 	 */
 	public static function run( array $rows ): array {
 		$map  = array();
@@ -161,12 +163,25 @@ final class Importer {
 		if ( $at < 0 ) {
 			throw new \InvalidArgumentException( 'Non trovo le colonne con arrivo e nome dell\'ospite. Titoli letti: ' . mb_substr( implode( ' | ', $rows[0] ?? array() ), 0, 400 ) );
 		}
-		$out   = array( 'rows' => 0, 'new' => 0, 'updated' => 0, 'emails' => 0, 'skipped' => 0, 'future' => 0 );
+		if ( isset( $map['fname'], $map['first'] ) ) { // Esportazione grezza: "name" è già il nome intero di chi ha prenotato.
+			$map['name'] = $map['name'] ?? $map['first'];
+			unset( $map['first'], $map['last'] );
+			$mail = array_reverse( $mail ); // Prima l'email scritta dall'ospite, poi quella del portale.
+		}
+		$out   = array( 'rows' => 0, 'new' => 0, 'updated' => 0, 'emails' => 0, 'skipped' => 0, 'future' => 0, 'clash' => array() );
 		$today = \CVM\Util::today();
+		$todo  = array( array(), array() );
+		$seen  = array();
 		foreach ( array_slice( $rows, $at + 1 ) as $r ) {
 			$g = static fn( string $c ): string => isset( $map[ $c ] ) ? trim( (string) ( $r[ $map[ $c ] ] ?? '' ) ) : '';
 			if ( '' === trim( implode( '', $r ) ) ) {
 				continue;
+			}
+			if ( '' !== $g( 'code' ) ) { // Una riga per ogni persona della stessa prenotazione: ne basta una.
+				if ( isset( $seen[ $g( 'code' ) ] ) ) {
+					continue;
+				}
+				$seen[ $g( 'code' ) ] = true;
 			}
 			++$out['rows'];
 			$arr = self::date( $g( 'arrival' ) );
@@ -180,11 +195,29 @@ final class Importer {
 			}
 			$email = '';
 			foreach ( $mail as $k ) {
-				$email = '' !== $email ? $email : Store::real_email( (string) ( $r[ $k ] ?? '' ) );
+				$v     = (string) ( $r[ $k ] ?? '' );
+				$email = '' !== $email || preg_match( '/^(no|nomail|noemail|nessuna)@/i', trim( $v ) ) ? $email : Store::real_email( $v );
 			}
-			$out['emails'] += '' !== $email ? 1 : 0;
-			$lang           = $g( 'lang' );
-			$did            = Store::put( array( 'name' => $g( 'name' ) ?: trim( $g( 'first' ) . ' ' . $g( 'last' ) ), 'email' => $email, 'lang' => preg_match( '/^[a-z]{2}([-_].*)?$/i', $lang ) ? $lang : '', 'country' => preg_match( '/^[a-z]{2}$/i', $g( 'country' ) ) ? $g( 'country' ) : '', 'channel' => self::channel( $g( 'channel' ) ), 'source' => 'myvikey', 'arrival' => $arr, 'departure' => self::date( $g( 'departure' ) ), 'ref' => $g( 'code' ) ) );
+			$alt  = trim( $g( 'fname' ) . ' ' . $g( 'lname' ) );
+			$name = $g( 'name' ) ?: trim( $g( 'first' ) . ' ' . $g( 'last' ) );
+			if ( '' === $name || preg_match( '/^(reserved|blocked|bloccat[oa]|occupato|not available|casa vacanze|airbnb.*|booking.*|vrbo.*)$/i', $name ) ) {
+				$name = $alt;
+			}
+			if ( '' === $name ) { // Un blocco del calendario, non una persona.
+				++$out['skipped'];
+				continue;
+			}
+			$lang = $g( 'lang' );
+
+			$todo[ '' !== $email ? 0 : 1 ][] = array( 'name' => $name, 'alt' => $alt, 'email' => $email, 'lang' => preg_match( '/^[a-z]{2}([-_].*)?$/i', $lang ) ? $lang : '', 'country' => preg_match( '/^[a-z]{2}$/i', $g( 'country' ) ) ? $g( 'country' ) : '', 'channel' => self::channel( $g( 'channel' ) ), 'source' => 'myvikey', 'arrival' => $arr, 'departure' => self::date( $g( 'departure' ) ), 'ref' => $g( 'code' ) );
+		}
+		foreach ( array_merge( ...$todo ) as $x ) { // Prima chi ha l'email: ha fatto il check-in, quindi è venuto davvero.
+			$did = Store::put( $x );
+			if ( 'clash' === $did ) {
+				$out['clash'][] = wp_date( 'd/m/Y', (int) strtotime( $x['arrival'] . ' 12:00' ) ) . ' ' . $x['name'];
+				continue;
+			}
+			$out['emails'] += '' !== $x['email'] ? 1 : 0;
 			if ( isset( $out[ $did ] ) ) {
 				++$out[ $did ];
 			}

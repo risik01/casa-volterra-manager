@@ -114,6 +114,7 @@ final class Module {
 			$r = Importer::run( Importer::read( $f['tmp_name'], (string) $f['name'] ) );
 			Reviews::relink();
 			$m = sprintf( 'Righe lette: %d. Ospiti nuovi: %d, completati: %d. Con email vera: %d. Saltate (cancellate o senza data): %d. Soggiorni futuri: %d, entreranno dopo la partenza.', $r['rows'], $r['new'], $r['updated'], $r['emails'], $r['skipped'], $r['future'] );
+			$m .= $r['clash'] ? ' Lasciate fuori, perché per quell\'arrivo c\'è già un altro ospite: ' . implode( ', ', array_slice( $r['clash'], 0, 20 ) ) . '.' : ' Nessun doppione.';
 		} catch ( \Throwable $e ) {
 			$m = 'Non importato. ' . $e->getMessage();
 		}
