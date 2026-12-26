@@ -217,6 +217,8 @@ final class Checks {
 		if ( ! is_array( $was ) ) {
 			Module::save( array( 'admins' => $adm ) );
 		}
+		$bk  = \CVM\Backup\Module::state();
+		$o[] = ! $bk['ok_at'] ? self::row( 'backup', 'warn', 'Ancora nessuna copia di sicurezza', 'Si fa stanotte, oppure subito da Casa Volterra → Copia di sicurezza.' ) : ( time() - $bk['ok_at'] > 3 * DAY_IN_SECONDS ? self::row( 'backup', 'bad', 'La copia di sicurezza è ferma al ' . wp_date( 'j F', (int) $bk['ok_at'] ), (string) $bk['error'] ) : self::row( 'backup', 'ok', 'Copia di sicurezza fatta', wp_date( 'j F, H:i', (int) $bk['ok_at'] ) ) );
 		$o[] = in_array( 'admin', $adm, true ) ? self::row( 'login', 'warn', 'C\'è un utente che si chiama "admin"', 'È il primo nome che viene provato da chi cerca di entrare.' ) : ( Vault::login_on() ? self::row( 'login', 'ok', 'Accesso con codice attivo' ) : self::row( 'login', 'bad', 'Accesso senza codice', 'Attivalo in Ospiti → Ricevute.' ) );
 		$o[] = defined( 'WP_DEBUG' ) && WP_DEBUG && ( ! defined( 'WP_DEBUG_DISPLAY' ) || WP_DEBUG_DISPLAY ) ? self::row( 'debug', 'warn', 'Gli errori possono comparire ai visitatori', 'In wp-config.php metti WP_DEBUG a false.' ) : self::row( 'debug', 'ok', 'Gli errori non si mostrano ai visitatori' );
 		if ( str_starts_with( $home, 'https://' ) ) {

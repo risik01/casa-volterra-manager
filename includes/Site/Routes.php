@@ -48,7 +48,7 @@ final class Routes {
 
 	/** Pagine di servizio che non devono stare su Google. */
 	private const PRIVATE_PAGES = array( 'calendario-pulizie', 'la-tua-guida-personale', 'welcome', 'tv-games', 'tv-game-color-hunt', 'tv-game-balloon-pop', 'tv-game-candy-swing' );
-	private const TEXTS         = array( 'terms-conditions', 'cookie-policy-ue' );
+	private const TEXTS         = array( 'terms-conditions', 'cookie-policy-ue', 'privacy-ospiti' );
 	private const SITEMAP       = 'sitemap-casa.xml';
 
 	public static function init(): void {
@@ -139,6 +139,9 @@ final class Routes {
 		$i = array_search( $s, array_column( Content::AREA, 0 ), true );
 		if ( false !== $i ) {
 			return $hit( 'zona', (int) $i );
+		}
+		if ( 'cookie-policy-ue' === $s && ! shortcode_exists( 'cmplz-document' ) && $s !== trim( (string) wp_parse_url( (string) \CVM\Settings::get( 'direct.privacy_url', '' ), PHP_URL_PATH ), '/' ) && get_page_by_path( 'privacy-ospiti' ) ) {
+			return array( 'to' => self::base() . ( 'it' === $l ? '' : '/' . $l ) . '/privacy-ospiti/' ); // Senza statistiche non c'è più niente da elencare: i cookie stanno nella privacy.
 		}
 		if ( isset( self::MOVED[ $s ] ) ) {
 			return array( 'to' => self::url( $l, self::MOVED[ $s ][0] ) . self::MOVED[ $s ][1] );

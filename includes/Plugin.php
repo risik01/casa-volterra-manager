@@ -73,6 +73,7 @@ final class Plugin {
 		}
 		Tv\Module::init();
 		Vault::init();
+		Backup\Module::init();
 		GoLive::init();
 		Audit\Module::init();
 		Site\OldRoom::init();

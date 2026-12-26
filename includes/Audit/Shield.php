@@ -18,8 +18,27 @@ final class Shield {
 			header( 'Cache-Control: no-store' );
 			exit( 'Non consentito.' );
 		}
+		self::https();
 		register_shutdown_function( array( self::class, 'last_error' ) );
 		self::log_to();
+	}
+
+	/** Da http a https. Se il server non dice come sta parlando il visitatore non fa nulla: meglio niente che un giro infinito. */
+	private static function https(): void {
+		// phpcs:disable WordPress.Security
+		$fwd = strtolower( (string) ( $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '' ) );
+		$on  = 'https' === $fwd || in_array( strtolower( (string) ( $_SERVER['HTTPS'] ?? '' ) ), array( 'on', '1' ), true ) || '443' === (string) ( $_SERVER['SERVER_PORT'] ?? '' );
+		$get = in_array( $_SERVER['REQUEST_METHOD'] ?? '', array( 'GET', 'HEAD' ), true );
+		if ( PHP_SAPI === 'cli' || ! $get || ! str_starts_with( (string) get_option( 'home' ), 'https://' ) ) {
+			return;
+		}
+		$uri = (string) ( $_SERVER['REQUEST_URI'] ?? '/' );
+		if ( ! $on && 'http' === $fwd && ! str_contains( $uri, 'cvm_s=1' ) ) {
+			header( 'Cache-Control: no-store' );
+			header( 'Location: https://' . wp_parse_url( (string) get_option( 'home' ), PHP_URL_HOST ) . preg_replace( '/[\r\n]/', '', $uri ), true, 301 );
+			exit;
+		}
+		// phpcs:enable
 	}
 
 	public static function init(): void {

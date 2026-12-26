@@ -201,6 +201,7 @@ final class Page {
 			}
 			$h .= $both ? '<link rel="alternate" hreflang="x-default" href="' . esc_url( ( self::$url )( 'it', $page, $id ) ) . '">' : '';
 		}
+		$h .= Search::meta();
 		$h .= '<meta property="og:title" content="' . esc_attr( $title ) . '"><meta property="og:description" content="' . esc_attr( $desc ) . '">' . ( ( $post && self::cover( $post ) ) || $hero ? '<meta property="og:image" content="' . esc_url( (string) wp_get_attachment_image_url( $post && get_post_thumbnail_id( $post ) ? (int) get_post_thumbnail_id( $post ) : $hero[0], 'large' ) ) . '">' : '' );
 		$h .= '<link rel="preload" as="font" type="font/woff2" crossorigin href="' . esc_url( CVM_URL . 'assets/site/oswald.woff2' ) . '">';
 		if ( 'home' === $page ) {

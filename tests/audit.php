@@ -97,7 +97,7 @@ $r = Shelf::away( 'plugin', 'prova-spento' );
 $id = (string) array_key_last( Shelf::all() );
 $web = wp_remote_get( content_url( "cvm-archivio/$id.php" ) );
 check( true === $r && ! file_exists( $d ) && ! get_option( 'cvm_disinstallato' ) && str_starts_with( $id, 'plugin-prova-spento-' ) && '' === trim( wp_remote_retrieve_body( $web ) ) && 404 === wp_remote_retrieve_response_code( $web ), 'plugin tolto senza disinstallarlo, copia chiusa al web', array( $r, $id, strlen( wp_remote_retrieve_body( $web ) ) ) );
-check( 2 === count( array_filter( scandir( Shelf::dir() ), static fn( $f ) => ! in_array( $f, array( '.', '..' ), true ) ) ), 'nessun resto nella cartella delle copie', scandir( Shelf::dir() ) );
+check( 2 === count( array_filter( scandir( Shelf::dir() ), static fn( $f ) => ! in_array( $f, XX nella cartella delle copie', scandir( Shelf::dir() ) );
 $r = Shelf::back( $id );
 check( true === $r && file_get_contents( "$d/dentro/dati.bin" ) === $bin && is_dir( "$d/vuota" ) && ! Shelf::all(), 'plugin rimesso identico', $r );
 activate_plugin( 'prova-spento/prova-spento.php' );
@@ -109,6 +109,6 @@ ob_start(); CVM\Admin\AuditPage::render(); $h = ob_get_clean();
 check( true === $r && $no && str_contains( $h, 'Rimetti' ) && str_contains( $h, 'via:plugin/prova-spento' ) && true === Shelf::back( $id ) && file_get_contents( ABSPATH . 'vecchio.zip' ) === $bin, 'file della cartella principale tolto e rimesso', $r );
 unlink( ABSPATH . 'vecchio.zip' );
 foreach ( array( 'prova-spento.php', 'uninstall.php', 'dentro/dati.bin' ) as $f ) { unlink( "$d/$f" ); }
-rmdir( "$d/dentro" ); rmdir( "$d/vuota" ); rmdir( $d ); unlink( Shelf::dir() . '/index.php' ); rmdir( Shelf::dir() ); delete_option( 'cvm_shelf' );
+rmdir( "$d/dentro" ); rmdir( "$d/vuota" ); rmdir( $d ); unlink( Shelf::dir() . '/index.php' ); array_map( 'unlink', (array) glob( Shelf::dir() . '/copie/*' ) ); @rmdir( Shelf::dir() . '/copie' ); @rmdir( Shelf::dir() ); delete_option( 'cvm_shelf' );
 delete_option( 'cvm_audit' );
 echo "\n$ok superati, $ko falliti\n";

@@ -50,8 +50,8 @@ final class SitePage {
 
 	private static function english(): void {
 		$c = English::count();
-		echo '<section class="cvm-card cvm-section"><h2>Articoli in inglese</h2><p><strong data-en-count>' . (int) $c['have'] . ' su ' . (int) $c['total'] . '</strong> pronti. Copio le traduzioni che TranslatePress ha già, così restano anche se un domani lo togli. Quando cambi un articolo la copia si aggiorna da sola.</p>';
-		echo English::available() ? '<p><button type="button" class="button" data-site-en="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cvm_site_english' ), 'cvm_site_english' ) ) . '">Copia adesso quelle che mancano</button> <span aria-live="polite" data-en-msg></span></p>' : '<p>TranslatePress non è attivo: le copie già fatte restano, le nuove non si possono fare.</p>';
+		echo '<section class="cvm-card cvm-section"><h2>Articoli in inglese</h2><p><strong data-en-count>' . (int) $c['have'] . ' su ' . (int) $c['total'] . '</strong> pronti. Quando pubblichi o cambi un articolo la versione inglese si fa da sola, entro pochi minuti.</p>';
+		echo English::available() ? '<p><button type="button" class="button" data-site-en="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cvm_site_english' ), 'cvm_site_english' ) ) . '">Traduci adesso quelli che mancano</button> <span aria-live="polite" data-en-msg></span></p>' : '<p>Per tradurre i nuovi serve la chiave Anthropic con del credito. Quelli già fatti restano.</p>';
 		echo '</section>';
 	}
 
@@ -64,6 +64,7 @@ final class SitePage {
 		self::online();
 		self::addresses();
 		self::english();
+		\CVM\Site\Search::card();
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cvm_site_save">';
 		wp_nonce_field( 'cvm_site_save' );
 		echo '<section class="cvm-card cvm-section"><h2>Foto</h2><p>La prima di ogni stanza è quella grande.</p><table class="form-table cvm-form-table"><tbody>';

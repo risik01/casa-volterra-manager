@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.42.0
+- Copia di sicurezza: database ogni notte, foto quando cambiano, un solo file da scaricare. Avviso se non riesce. Le foto dei documenti restano fuori.
+- Vecchi indirizzi, verifica di Search Console, mappa del sito e avviso ai motori di ricerca dentro il plugin: Redirection, Rank Math e Site Kit non servono più.
+- Articoli nuovi tradotti in inglese da Claude quando TranslatePress non c'è.
+- Privacy con la grafica nuova e una parte sui cookie.
+
 ## 0.41.0
 - Pagine dei QR in casa (benvenuto, guida) con la grafica del sito nuovo, in italiano e inglese, fuori da menu e Google. Testi in Casa Volterra → Sito nuovo.
 - Chat di Sofia dal QR della TV con la grafica del sito.

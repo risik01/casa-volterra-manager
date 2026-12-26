@@ -11,7 +11,7 @@ final class Module {
 	public static function init(): void {
 		add_action( 'template_redirect', array( self::class, 'preview' ), 1 );
 		add_action( 'admin_post_cvm_site_save', array( self::class, 'save' ) );
-		add_action( 'cvm_tick', static fn() => English::run( 5 ), 90 );
+		add_action( 'cvm_tick', static fn() => English::run( function_exists( 'trp_translate' ) ? 5 : 1 ), 90 );
 		// Non via REST: lì TranslatePress restituisce apposta il testo non tradotto.
 		add_action(
 			'admin_post_cvm_site_english',
@@ -24,6 +24,7 @@ final class Module {
 		);
 		Theme::init();
 		Routes::init();
+		Search::init();
 	}
 
 	public static function preview_url( string $l = 'it', string $p = 'home', int $id = 0 ): string {

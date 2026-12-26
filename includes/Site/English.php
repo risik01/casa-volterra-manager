@@ -1,6 +1,10 @@
 <?php
 namespace CVM\Site;
 
+use CVM\Guide\Translator;
+use CVM\Log;
+use CVM\Pricing\Claude;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -11,7 +15,7 @@ final class English {
 
 	public const META = '_cvm_en';
 	/** Altre pagine da tradurre oltre a quelle sulla città. */
-	private const PAGES = array( 'terms-conditions', 'cookie-policy-ue' );
+	private const PAGES = array( 'terms-conditions', 'privacy-ospiti' );
 
 	/** @return array{title:string,content:string,excerpt:string}|null */
 	public static function get( int $id ): ?array {
@@ -54,7 +58,7 @@ final class English {
 	}
 
 	public static function available(): bool {
-		return function_exists( 'trp_translate' ) || has_filter( 'cvm_site_translate' );
+		return function_exists( 'trp_translate' ) || has_filter( 'cvm_site_translate' ) || ( Claude::configured() && ! get_option( 'cvm_ai_credit' ) );
 	}
 
 	/** Un pezzo di HTML in inglese, '' se non riesce. */
@@ -77,6 +81,9 @@ final class English {
 		$old  = is_array( $old ) ? $old : array();
 		$html = (string) preg_replace( '/<!--.*?-->/s', '', strip_shortcodes( $p->post_content ) );
 		$html = wptexturize( wpautop( $html ) );
+		if ( ! function_exists( 'trp_translate' ) && ! has_filter( 'cvm_site_translate' ) ) {
+			return self::ask( $p, $html, $old );
+		}
 		$t    = trim( wp_strip_all_tags( self::translate( '<h1>' . wptexturize( $p->post_title ) . '</h1>' ) ) );
 		$c    = self::translate( '<div>' . $html . '</div>' );
 		$x    = '' !== $p->post_excerpt ? trim( wp_strip_all_tags( self::translate( '<p>' . wptexturize( $p->post_excerpt ) . '</p>' ) ) ) : '';
@@ -88,6 +95,23 @@ final class English {
 			return false;
 		}
 		update_post_meta( $id, self::META, wp_slash( array( 'title' => $t, 'content' => wp_kses_post( $c ), 'excerpt' => $x, 'sign' => self::sign( $p ), 'last' => time() ) ) );
+		return true;
+	}
+
+	/** Senza TranslatePress traduce Claude: solo articoli nuovi o cambiati. @param array<string,mixed> $old */
+	private static function ask( \WP_Post $p, string $html, array $old ): bool {
+		update_post_meta( $p->ID, self::META, wp_slash( array( 'last' => time() ) + $old ) ); // Prima di partire: se qualcosa va storto si riprova domani.
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 180 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		}
+		try {
+			$r = Translator::translate( array( 'title' => wp_strip_all_tags( $p->post_title ), 'body' => $html ), 'it', 'en' );
+			$x = '' !== $p->post_excerpt ? Translator::translate( array( 'title' => wp_strip_all_tags( $p->post_excerpt ), 'body' => '' ), 'it', 'en' )['title'] : '';
+		} catch ( \Throwable $e ) {
+			Log::warning( 'site', 'Articolo non tradotto in inglese: ' . $e->getMessage(), array( 'articolo' => $p->ID ) );
+			return false;
+		}
+		update_post_meta( $p->ID, self::META, wp_slash( array( 'title' => $r['title'], 'content' => $r['body'], 'excerpt' => $x, 'sign' => self::sign( $p ), 'last' => time() ) ) );
 		return true;
 	}
 
