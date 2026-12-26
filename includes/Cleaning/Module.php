@@ -13,6 +13,7 @@ final class Module {
 
 	public static function init(): void {
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
+		Classic::init();
 		add_action( 'cvm_daily', array( self::class, 'morning' ), 25 );
 		add_action( 'cvm_daily_tasks', array( Service::class, 'import_scores' ) );
 		// Il vecchio plugin manda sempre alla sua pagina chi ha il ruolo Pulizie: chi entra dall'app deve tornare nell'app.

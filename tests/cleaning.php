@@ -154,5 +154,32 @@ foreach ( array( 'cvm_clean_rates', 'cvm_clean_invoices', 'cvm_push', 'cvcal_rev
 	delete_option( $o );
 }
 Settings::update( array( 'calendar' => array( 'staff_sees_names' => true ) ) );
+/* La pagina di sempre */
+remove_all_filters( 'pre_http_request' );
+use CVM\Cleaning\Classic;
+$pg = get_page_by_path( 'calendario-pulizie' );
+$pg = $pg ? $pg->ID : wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Calendario Pulizie', 'post_name' => 'calendario-pulizie', 'post_content' => '[cvcal]' ) );
+update_option( 'cvcal_page_id', $pg );
+Bookings::upsert( array( 'uid' => 'classic:1', 'source' => 'manual', 'channel' => 'booking', 'arrival' => Util::add_days( Util::today(), 1 ), 'departure' => Util::add_days( Util::today(), 4 ), 'adults' => 2, 'children' => 1, 'first_name' => 'Anna', 'last_name' => 'Verdi<b>', 'email' => 'segreta@example.com', 'phone' => '+39000111', 'total' => 987 ) );
+wp_cache_flush();
+$go = static function ( int $who, string $q = '' ) use ( $pg ) {
+	$ck = array();
+	if ( $who ) {
+		$e  = time() + 3600;
+		$k  = WP_Session_Tokens::get_instance( $who )->create( $e );
+		$ck = array( new WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( $who, $e, 'logged_in', $k ) ) ) );
+	}
+	return wp_remote_get( home_url( '/calendario-pulizie/' . $q ), array( 'redirection' => 0, 'cookies' => $ck ) );
+};
+$r = $go( 0 );
+check( 302 === (int) wp_remote_retrieve_response_code( $r ) && str_contains( (string) wp_remote_retrieve_header( $r, 'location' ), 'wp-login.php' ), 'pagina di sempre: senza accesso si va al login' );
+$h = wp_remote_retrieve_body( $go( $uid, '?view=list' ) );
+check( str_contains( $h, 'Calendario Pulizie' ) && str_contains( $h, 'Anna Verdi' ) && str_contains( $h, 'Domani' ) && ! str_contains( $h, 'segreta@' ) && ! str_contains( $h, '000111' ) && ! str_contains( $h, '987' ) && ! str_contains( $h, 'Verdi<b>' ), 'pagina di sempre: chi pulisce vede le nostre prenotazioni, senza recapiti né importi' );
+check( 403 === (int) wp_remote_retrieve_response_code( $go( $none ) ), 'pagina di sempre: gli altri account restano fuori' );
+$u = get_user_by( 'id', $uid );
+check( get_permalink( $pg ) === apply_filters( 'login_redirect', admin_url(), '', $u ) && str_contains( apply_filters( 'login_redirect', admin_url(), home_url( '/?cvm_app=1' ), $u ), 'cvm_app' ), 'dopo il login: alla pagina di sempre, o nell\'app se veniva da lì' );
+delete_option( 'cvcal_page_id' );
+wp_delete_post( $pg, true );
+$wpdb->delete( Bookings::table(), array( 'uid' => 'classic:1' ) );
 echo "\n{$GLOBALS['p']} superati, {$GLOBALS['f']} falliti\n";
 exit( $GLOBALS['f'] ? 1 : 0 );

@@ -503,9 +503,10 @@ final class Page {
 	/** Riquadri grandi, da toccare col pollice. @param array<int,array{0:string,1:string,2:string}> $x icona, testo, indirizzo */
 	private static function quick( array $x ): string {
 		$h = '<nav class="s-quick" aria-label="' . self::t( 'q_home' ) . '">';
+		$ev = array( 'q_guide' => 'guest-guida', 'q_park' => 'guest-parcheggio', 'q_map' => 'guest-mappa', 'q_write' => 'guest-whatsapp' );
 		foreach ( $x as [ $i, $k, $u ] ) {
 			$out = ! str_starts_with( $u, untrailingslashit( (string) get_option( 'home' ) ) ) || str_ends_with( $u, '.pdf' );
-			$h  .= '<a href="' . esc_url( $u ) . '"' . ( $out ? ' target="_blank" rel="noopener"' : '' ) . '>' . Icons::get( $i ) . '<span>' . self::t( $k ) . '</span></a>';
+			$h  .= '<a href="' . esc_url( $u ) . '"' . ( isset( $ev[ $k ] ) ? ' data-ev="' . $ev[ $k ] . '"' : '' ) . ( $out ? ' target="_blank" rel="noopener"' : '' ) . '>' . Icons::get( $i ) . '<span>' . self::t( $k ) . '</span></a>';
 		}
 		return $h . '</nav>';
 	}
@@ -526,16 +527,16 @@ final class Page {
 		$h    = '<header class="s-banner s-inhouse">' . ( $pic ? Images::tag( $pic[0], '100vw', '', true ) : '' ) . '<div><h1>' . self::c( 'inhouse' ) . '</h1><p>' . self::c( 'inhouse_text' ) . '</p></div></header>';
 		$h   .= self::quick( array_values( array_filter( array( array( 'key', 'q_guide', ( self::$url )( self::$l, 'guida', 0 ) ), $park ? array( 'car', 'q_park', ( self::$url )( self::$l, 'articolo', $park->ID ) ) : null, '' !== $map ? array( 'pin', 'q_map', $map ) : null, $wa ? array( 'chat', 'q_write', $wa ) : null ) ) ) );
 		$h   .= '<section class="s-near">' . self::title( self::t( 'do' ) ) . '<div class="s-four">';
-		foreach ( array( '7-luoghi-curiosi-di-una-volterra-sotterranea', '8-consigli-su-cosa-vedere-a-volterra', '5-enoteche-dove-bere-di-qualita', '20-tappe-per-scoprire-volterra-in-2-giorni' ) as $slug ) {
+		foreach ( array( 'guest-curiosita' => '7-luoghi-curiosi-di-una-volterra-sotterranea', 'guest-consigli' => '8-consigli-su-cosa-vedere-a-volterra', 'guest-aperitivo' => '5-enoteche-dove-bere-di-qualita', 'guest-tappe' => '20-tappe-per-scoprire-volterra-in-2-giorni' ) as $ev => $slug ) {
 			$p = $art( $slug );
 			if ( $p ) {
 				$img = self::cover( $p ) ?: ( Content::photos( 'cultura' )[0] ?? 0 );
 				$w   = self::words( $p );
-				$h  .= '<a class="s-place" data-in="up" href="' . self::link( 'articolo', $p->ID ) . '">' . ( $img ? Images::tag( $img, '(min-width: 1080px) 25vw, 50vw' ) : '' ) . '<div class="s-place-in"><strong lang="' . $w['lang'] . '">' . esc_html( $w['title'] ) . '</strong></div></a>';
+				$h  .= '<a class="s-place" data-ev="' . $ev . '" data-in="up" href="' . self::link( 'articolo', $p->ID ) . '">' . ( $img ? Images::tag( $img, '(min-width: 1080px) 25vw, 50vw' ) : '' ) . '<div class="s-place-in"><strong lang="' . $w['lang'] . '">' . esc_html( $w['title'] ) . '</strong></div></a>';
 			}
 		}
-		$h .= '</div><p class="s-center s-pages"><a class="s-btn s-line" href="' . self::link( 'dintorni' ) . '">' . self::t( 'dintorni' ) . '</a>' . ( '' !== $tale ? '<a class="s-btn s-line" href="' . esc_url( $tale ) . '" target="_blank" rel="noopener">' . self::t( 'q_story' ) . '</a>' : '' ) . '</p></section>';
-		return $h . self::events( 6 ) . self::gift() . self::contact();
+		$h .= '</div><p class="s-center s-pages"><a class="s-btn s-line" data-ev="guest-scoprire" href="' . self::link( 'dintorni' ) . '">' . self::t( 'dintorni' ) . '</a>' . ( '' !== $tale ? '<a class="s-btn s-line" data-ev="guest-storia" href="' . esc_url( $tale ) . '" target="_blank" rel="noopener">' . self::t( 'q_story' ) . '</a>' : '' ) . '</p></section>';
+		return $h . '<div data-ev-in="guest-eventi">' . self::events( 6 ) . '</div>' . self::gift() . self::contact();
 	}
 
 	private static function gift(): string {
@@ -546,7 +547,7 @@ final class Page {
 		}
 		$off = 'percent' === $promo['type'] ? rtrim( rtrim( number_format( (float) $promo['value'], 1, ',', '' ), '0' ), ',' ) . '%' : Util::money( (float) $promo['value'] );
 		$pic = Content::photos( 'soggiorno' );
-		$h   = '<section class="s-gift"><div class="s-gift-in">' . self::title( self::c( 'gift' ) ) . '<p class="s-sub">' . self::c( 'gift_text' ) . '</p><div class="s-ticket" data-in="up">' . ( $pic ? Images::tag( $pic[0], '(min-width: 760px) 420px, 100vw' ) : '' ) . '<div><p class="s-off"><strong>−' . esc_html( $off ) . '</strong> ' . self::t( 'off' ) . '</p><p class="s-code">' . esc_html( $code ) . '</p><p class="s-ticket-go"><a class="s-btn" href="' . esc_url( ( self::$url )( self::$l, 'home', 0 ) . '?cvm_promo=' . rawurlencode( $code ) . '#prenota' ) . '">' . self::t( 'dates' ) . '</a><button type="button" class="s-btn s-line" data-copy="' . esc_attr( $code ) . '" data-done="' . self::t( 'copied' ) . '">' . self::t( 'copy' ) . '</button></p><small>' . self::t( 'off_n' ) . '</small></div></div><ul>';
+		$h   = '<section class="s-gift"><div class="s-gift-in">' . self::title( self::c( 'gift' ) ) . '<p class="s-sub">' . self::c( 'gift_text' ) . '</p><div class="s-ticket" data-in="up">' . ( $pic ? Images::tag( $pic[0], '(min-width: 760px) 420px, 100vw' ) : '' ) . '<div><p class="s-off"><strong>−' . esc_html( $off ) . '</strong> ' . self::t( 'off' ) . '</p><p class="s-code">' . esc_html( $code ) . '</p><p class="s-ticket-go"><a class="s-btn" data-ev="guest-booking-open" href="' . esc_url( ( self::$url )( self::$l, 'home', 0 ) . '?cvm_promo=' . rawurlencode( $code ) . '#prenota' ) . '">' . self::t( 'dates' ) . '</a><button type="button" class="s-btn s-line" data-ev="guest-codice" data-copy="' . esc_attr( $code ) . '" data-done="' . self::t( 'copied' ) . '">' . self::t( 'copy' ) . '</button></p><small>' . self::t( 'off_n' ) . '</small></div></div><ul>';
 		foreach ( self::rows( 'gift_list', 3 ) as [ $i, $t, $x ] ) {
 			$h .= '<li data-in="up">' . Icons::get( $i ) . '<div><strong>' . esc_html( $t ) . '</strong><p>' . esc_html( $x ) . '</p></div></li>';
 		}

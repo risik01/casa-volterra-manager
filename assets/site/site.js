@@ -95,6 +95,14 @@
 		each('[data-cookie]', function (b) { b.addEventListener('click', function () { wasOpen = b; ck.hidden = false; ck.querySelector('h2').focus(); }); });
 	}
 
+	/* Clic sulle pagine degli ospiti e inizio di una prenotazione: stessi nomi di prima, così lo storico in Analytics continua. Senza consenso gtag non c'è. */
+	document.addEventListener('click', function (e) {
+		var a = e.target.closest('[data-ev]'), z = a ? null : e.target.closest('[data-ev-in]'), l = a || (z && e.target.closest('a'));
+		if (l && typeof window.gtag === 'function') { window.gtag('event', 'guest_button_click', { button_id: a ? a.dataset.ev : z.dataset.evIn, button_label: (l.getAttribute('aria-label') || l.textContent || '').trim().slice(0, 80), destination: l.href || '', transport_type: 'beacon' }); }
+	}, true);
+	var bk = document.querySelector('.cvm-bw'), begun = false;
+	if (bk) { bk.addEventListener('pointerdown', function () { if (!begun && typeof window.gtag === 'function') { begun = true; window.gtag('event', 'guest_smoobu_start', { component: 'cvm_booking' }); } }, true); }
+
 	/* Foto a tutto schermo */
 	var box = document.querySelector('.s-photo');
 	if (!box || !box.showModal) { return; }

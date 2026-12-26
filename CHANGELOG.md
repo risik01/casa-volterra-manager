@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0
+- Calendario Pulizie: la pagina di sempre, con lo stesso indirizzo, accesso e aspetto, ma con le prenotazioni di Casa Volterra Manager. Il vecchio plugin non serve più.
+- Analytics: clic sulle pagine degli ospiti e inizio di una prenotazione, con gli stessi nomi usati finora.
+
 ## 0.43.0
 - Google Analytics sul sito nuovo, solo per chi accetta: banner in italiano e inglese, scelta modificabile dal piede della pagina. Il codice arriva da Site Kit.
 - Privacy: la parte sui cookie cambia se Analytics è acceso.
