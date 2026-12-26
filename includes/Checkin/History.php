@@ -56,7 +56,11 @@ final class History {
 			return 0;
 		}
 		$seen = array();
-		foreach ( array_slice( $rows, 1 ) as $r ) {
+		// Lo stesso soggiorno può comparire due volte (prenotazione del portale e blocco a mano): prima chi ha la tassa, poi chi non è un blocco.
+		$rows = array_slice( $rows, 1 );
+		$rank = static fn( array $r ): int => ( is_numeric( trim( (string) ( $r[ $c['citytax_tot'] ] ?? '' ) ) ) ? 0 : 2 ) + ( isset( $c['checkin_status'] ) && 'BLOCKED' === trim( (string) ( $r[ $c['checkin_status'] ] ?? '' ) ) ? 1 : 0 );
+		usort( $rows, static fn( $a, $b ) => $rank( $a ) <=> $rank( $b ) );
+		foreach ( $rows as $r ) {
 			$g    = static fn( string $h ): string => isset( $c[ $h ] ) ? trim( (string) ( $r[ $c[ $h ] ] ?? '' ) ) : '';
 			$code = mb_substr( $g( 'resv_key' ), 0, 40 );
 			$arr  = Importer::date( $g( 'date_from' ) );
@@ -68,6 +72,10 @@ final class History {
 			$d             = array( 'code' => $code, 'arrival' => $arr, 'departure' => Importer::date( $g( 'date_to' ) ) ?: null, 'name' => mb_substr( $g( 'name' ), 0, 190 ), 'channel' => mb_substr( $g( 'channel' ), 0, 40 ), 'guests' => (int) $g( 'guests_num' ) );
 			$d            += array( 'paying' => $num( 'num_paganti' ), 'exempt' => $num( 'num_esenti' ), 'nights' => $num( 'nights_count' ), 'rate' => $num( 'perperson_price' ), 'amount' => $num( 'citytax_tot_net' ) ?? $num( 'citytax_tot' ), 'police' => mb_substr( $g( 'portale_alloggiati_status' ), 0, 20 ), 'stats' => mb_substr( $g( 'ricestat_status' ), 0, 20 ) );
 			$id            = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::table() . ' WHERE code = %s', $code ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			if ( ! $id && null === $d['amount'] && $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::table() . ' WHERE arrival = %s LIMIT 1', $arr ) ) ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				unset( $seen[ $code ] );
+				continue; // Doppione: l'appartamento è uno e quell'arrivo c'è già.
+			}
 			if ( $id ) { // Un file con meno colonne non svuota quello che c'è già.
 				$wpdb->update( self::table(), array_filter( $d, static fn( $v ) => null !== $v && '' !== $v ), array( 'id' => $id ) );
 			} else {

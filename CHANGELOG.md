@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.37.1
+- Storico della tassa: lo stesso soggiorno registrato due volte in MyVikey entra una volta sola.
+
 ## 0.37.0
 - Rimborso della tassa di soggiorno dalla scheda dell'ospite: tutta, per persona o un importo a scelta. I rimborsi fatti su Stripe si registrano da soli.
 
