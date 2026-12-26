@@ -109,15 +109,15 @@ $r = rest( 'checkin/submit', array( 'token' => $tok, 'guests' => array( array( '
 $e = $r->get_data()['errors'];
 check( 422 === $r->get_status() && 'adult' === $e['0.birth'] && 'required' === $e['1.last'] && 'required' === $e['confirm'] && ! isset( $e['1.num'] ), 'errori campo per campo, documento solo per il primo', $e );
 check( 404 === rest( 'checkin/submit', array( 'token' => str_repeat( 'x', 32 ) ) )->get_status() && 404 === rest( 'checkin/submit', array( 'token' => array( 'a' ) ) )->get_status(), 'link inventato rifiutato' );
-check( 422 === rest( 'checkin/submit', array( 'token' => $tok, 'confirm' => 1, 'guests' => array_fill( 0, 9, $main ) ) )->get_status(), 'troppe persone rifiutate' );
+check( 422 === rest( 'checkin/submit', array( 'token' => $tok, 'confirm' => 1, 'email' => 'a@example.com', 'guests' => array_fill( 0, 9, $main ) ) )->get_status(), 'troppe persone rifiutate' );
 $noon = ( new DateTimeImmutable( Util::today() . ' 12:00', wp_timezone() ) )->getTimestamp();
-$r = rest( 'checkin/submit', array( 'token' => $tok, 'lang' => 'de', 'confirm' => true, 'party' => 'family', 'guests' => array( $main, $two ) ) );
+$r = rest( 'checkin/submit', array( 'token' => $tok, 'lang' => 'de', 'confirm' => true, 'email' => 'a@example.com', 'party' => 'family', 'guests' => array( $main, $two ) ) );
 $g = Store::guests( Store::get( (int) $b['id'] ) );
 check( 200 === $r->get_status() && 'Rossi' === $g[0]['last'] && 'PI' === $g[0]['birth_prov'] && 'CA12345ZZ' === $g[0]['num'] && '17' === $g[0]['role'] && '19' === $g[1]['role'], 'dati ripuliti, capofamiglia e familiare', $g );
 $raw = wp_json_encode( Store::get( (int) $b['id'] ) );
 check( ! str_contains( $raw, 'Rossi' ) && ! str_contains( $raw, 'CA12345' ), 'dati cifrati nel database' );
 check( ! $GLOBALS['mails'], 'nessuna email finché l\'ospite non ha finito' );
-check( 409 === rest( 'checkin/submit', array( 'token' => $tok, 'confirm' => true, 'guests' => array( $main ) ) )->get_status(), 'non si sovrascrive un check-in già inviato' );
+check( 409 === rest( 'checkin/submit', array( 'token' => $tok, 'confirm' => true, 'email' => 'a@example.com', 'guests' => array( $main ) ) )->get_status(), 'non si sovrascrive un check-in già inviato' );
 $h = Page::html( $b, $tok, 'it' );
 check( ! str_contains( $h, 'Rossi' ) && ! str_contains( $h, 'CA12345' ) && str_contains( $h, '€ 20,00' ), 'dopo l\'invio la pagina non mostra i dati, ma l\'importo' );
 check( ! Guide::unlocked( Bookings::find( (int) $b['id'] ) ), 'tassa da pagare: guida ancora chiusa' );
@@ -156,7 +156,7 @@ $b2 = $mk( 'b', 3, 5 );
 check( 409 === $do( $b2, 'cash' )->get_status(), 'niente incasso senza dati' );
 $tk2 = Guide::token( $b2 );
 $_SERVER['REMOTE_ADDR'] = '10.5.' . random_int( 1, 250 ) . '.' . random_int( 1, 250 );
-rest( 'checkin/submit', array( 'token' => $tk2, 'confirm' => true, 'party' => 'group', 'guests' => array( $main, $two ) ) );
+rest( 'checkin/submit', array( 'token' => $tk2, 'confirm' => true, 'email' => 'a@example.com', 'party' => 'group', 'guests' => array( $main, $two ) ) );
 $g = Store::guests( Store::get( (int) $b2['id'] ) );
 check( '18' === $g[0]['role'] && '20' === $g[1]['role'], 'capogruppo e membro del gruppo' );
 rest( 'checkin/pay', array( 'token' => $tk2 ) );
@@ -171,7 +171,7 @@ check( ! Service::state( $b2 )['submitted'] && Store::guests( Store::get( (int) 
 
 /* Cancellazione dati */
 $b3 = $mk( 'c', 0, 2 );
-Service::submit( $b3, Service::validate( $b3, array( 'confirm' => 1, 'guests' => array( $main ) ) )[0], 'it' );
+Service::submit( $b3, Service::validate( $b3, array( 'confirm' => 1, 'email' => 'a@example.com', 'guests' => array( $main ) ) )[0], 'it' );
 $wpdb->update( Bookings::table(), array( 'arrival' => Util::add_days( Util::today(), -40 ), 'departure' => Util::add_days( Util::today(), -38 ) ), array( 'id' => (int) $b3['id'] ) );
 check( 0 === Service::purge() && Store::guests( Store::get( (int) $b3['id'] ) ), 'di base i dati non si cancellano mai' );
 $set( array( 'retention_days' => 30 ) );
@@ -198,7 +198,7 @@ $jpg = static function ( int $w, int $h, bool $colour, int $seed = 1 ): string {
 };
 $send = static fn( $f, $r = null ) => rest( 'checkin/document', array( 'token' => $tk, 'front' => $f, 'back' => $r ) );
 check( 409 === $send( $jpg( 1600, 1000, true ), $jpg( 1600, 1000, true, 2 ) )->get_status(), 'foto solo dopo i dati' );
-rest( 'checkin/submit', array( 'token' => $tk, 'confirm' => true, 'guests' => array( $main ) ) );
+rest( 'checkin/submit', array( 'token' => $tk, 'confirm' => true, 'email' => 'a@example.com', 'guests' => array( $main ) ) );
 check( ! Guide::unlocked( $b4 ) && str_contains( Page::html( $b4, $tk, 'it' ), 'data-side="back"' ), 'manca la foto: guida chiusa, fronte e retro richiesti' );
 $r = $send( $jpg( 1600, 1000, true ), $jpg( 400, 300, true ) );
 check( 422 === $r->get_status() && 'small' === $r->get_data()['code'] && 'back' === $r->get_data()['side'], 'foto troppo piccola rifiutata' );
@@ -244,7 +244,7 @@ add_filter( 'cvm_stripe_transport', static fn( $old ) => static function ( $m, $
 }, 20 );
 $b5 = $mk( 'f', 1, 4, array( 'channel' => 'airbnb' ) );
 $t5 = Guide::token( $b5 );
-rest( 'checkin/submit', array( 'token' => $t5, 'confirm' => true, 'guests' => array( $main ) ) );
+rest( 'checkin/submit', array( 'token' => $t5, 'confirm' => true, 'email' => 'a@example.com', 'guests' => array( $main ) ) );
 $u = rest( 'checkin/identity', array( 'token' => $t5 ) )->get_data()['url'];
 rest( 'checkin/identity', array( 'token' => $t5 ) );
 check( 'https://verify.stripe.test/1' === $u && 1 === $GLOBALS['vsn'], 'Stripe: una sola verifica anche con due clic' );
@@ -256,7 +256,7 @@ $doc::refresh( Store::get( (int) $b5['id'] ) );
 check( Guide::unlocked( $b5 ) && array( 'name' ) === $doc::info( Store::get( (int) $b5['id'] ) )['flags'], 'documento autentico: passa, e il nome diverso è segnalato' );
 $b6 = $mk( 'g', 2, 6, array( 'channel' => 'airbnb' ) );
 $t6 = Guide::token( $b6 );
-rest( 'checkin/submit', array( 'token' => $t6, 'confirm' => true, 'guests' => array( $main ) ) );
+rest( 'checkin/submit', array( 'token' => $t6, 'confirm' => true, 'email' => 'a@example.com', 'guests' => array( $main ) ) );
 $GLOBALS['vs'] = array( 'off' => 1 );
 rest( 'checkin/identity', array( 'token' => $t6 ) );
 check( str_contains( Page::html( $b6, $t6, 'it' ), 'cvm-docs' ), 'Stripe Identity spento: l\'ospite passa alle foto' );
@@ -275,7 +275,7 @@ check( array( 5, 6, 9, 10, 11, 12 ) === array_keys( Contract::special( Contract:
 $ct = Guide::token( $c1 );
 $cc = static fn( array $x ) => rest( 'checkin/contract', $x + array( 'token' => $ct, 'lang' => 'de', 'accept' => true ) );
 check( 409 === $cc( array( 'email' => 'x@example.com' ) )->get_status(), 'contratto: prima i dati' );
-rest( 'checkin/submit', array( 'token' => $ct, 'confirm' => true, 'guests' => array( $main ) ) );
+rest( 'checkin/submit', array( 'token' => $ct, 'confirm' => true, 'email' => 'a@example.com', 'guests' => array( $main ) ) );
 $h = Page::html( $c1, $ct, 'de' );
 check( ! Guide::unlocked( $c1 ) && str_contains( $h, 'Mietvertrag' ) && str_contains( $h, 'Maria Rossi' ) && str_contains( $h, 'Locatore' ), 'senza firma la guida resta chiusa; tedesco: inglese e originale' );
 check( 'ct_accept' === $cc( array( 'accept' => false, 'email' => 'x@example.com' ) )->get_data()['code'] && 'ct_email' === $cc( array( 'email' => 'boh' ) )->get_data()['code'], 'contratto: casella ed email' );
@@ -292,7 +292,7 @@ check( 200 === $r->get_status() && $sg && 'Maria Rossi' === $sg['name'] && $sg['
 check( (bool) array_filter( $GLOBALS['mails'], static fn( $x ) => str_contains( $x['message'], $sg['hash'] ) ) && str_contains( Page::html( $c1, $ct, 'de' ), 'Vertrag unterschrieben' ) && str_contains( Contract::printable( $sg ), 'x@example.com' ), 'copia firmata all\'ospite e stampa' );
 check( 409 === $cc( array( 'a' => $m[1][0], 'b' => $m[1][1] ) )->get_status(), 'non si firma due volte' );
 $do( $c1, 'reopen' );
-rest( 'checkin/submit', array( 'token' => $ct, 'confirm' => true, 'guests' => array( array( 'first' => 'Anna' ) + $main ) ) );
+rest( 'checkin/submit', array( 'token' => $ct, 'confirm' => true, 'email' => 'a@example.com', 'guests' => array( array( 'first' => 'Anna' ) + $main ) ) );
 check( ! Contract::signed( Store::get( (int) $c1['id'] ) ) && ! Guide::unlocked( $c1 ) && $sg['at'] === Contract::data( Store::get( (int) $c1['id'] ) )['done']['at'], 'cambia l\'ospite principale: serve una nuova firma, la vecchia resta' );
 $cc( array( 'email' => 'x@example.com' ) );
 for ( $i = 0; $i < 5; $i++ ) {
@@ -303,7 +303,7 @@ $do( $c1, 'contract-skip' );
 check( Guide::unlocked( $c1 ) && 1 === count( array_filter( array( Contract::data( Store::get( (int) $c1['id'] ) )['done'] ?? null ) ) ), 'si può andare avanti senza, per scelta di chi gestisce' );
 $c3 = $mk( 'ct3', 8, 9, array( 'channel' => 'airbnb', 'booked_at' => Util::now_mysql() ) );
 $_SERVER['REMOTE_ADDR'] = '10.9.' . random_int( 1, 250 ) . '.' . random_int( 1, 250 );
-rest( 'checkin/submit', array( 'token' => Guide::token( $c3 ), 'confirm' => true, 'guests' => array( $main ) ) );
+rest( 'checkin/submit', array( 'token' => Guide::token( $c3 ), 'confirm' => true, 'email' => 'a@example.com', 'guests' => array( $main ) ) );
 check( Guide::unlocked( $c3 ) && str_contains( Page::html( $c3, Guide::token( $c3 ), 'it' ), 'non è una firma' ), 'Airbnb: solo presa visione, non blocca' );
 rest( 'checkin/contract', array( 'token' => Guide::token( $c3 ), 'accept' => true ) );
 check( 'read' === ( Contract::signed( Store::get( (int) $c3['id'] ) )['kind'] ?? '' ), 'presa visione salvata' );

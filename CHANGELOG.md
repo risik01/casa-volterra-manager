@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.0
+- Check-in: l'ospite scrive la sua email e può spuntare le promozioni riservate, con dati mai ceduti a terzi. Il sì vale subito e resta la prova del testo letto.
+- L'email vera non viene più coperta da quella finta del portale.
+- Ospiti e offerte: importazione da MailPoet. Chi si era cancellato resta cancellato.
+
 ## 0.34.0
 - Garanzia di prezzo: il preventivo del sito resta sempre sotto ogni portale, pulizie e supplementi compresi. Confronto data per data in Prenotazione diretta.
 - Ospiti e offerte: rubrica di chi ha già soggiornato, importazione da MyVikey (CSV o Excel) e dalle prenotazioni.

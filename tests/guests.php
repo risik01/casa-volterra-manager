@@ -100,6 +100,36 @@ $net( 'si.' . $eva['token'], 'POST' );
 check( 'yes' === Store::find( (int) $eva['id'] )['consent'], 'il pulsante conferma' );
 check( ! CVM\Guests\Module::ask( array( 'channel' => 'airbnb' ) ) && CVM\Guests\Module::ask( array( 'channel' => 'booking' ) ), 'casella nel check-in: non agli ospiti Airbnb' );
 
+/* Spunta nel check-in e MailPoet */
+$bk = Bookings::find( $up( '9', Util::add_days( Util::today(), 5 ), 'Olga', array( 'email' => 'o.1@guest.booking.com', 'country' => 'DE' ) )['id'] );
+$tk = CVM\Guide\Service::token( $bk );
+$pp = array( 'last' => 'Prova', 'first' => 'Olga', 'sex' => 'F', 'birth' => '1980-01-01', 'citizenship' => 'DE', 'birth_country' => 'DE', 'residence_country' => 'DE', 'doc' => 'passport', 'num' => 'C1234', 'doc_country' => 'DE' );
+$go = static function ( array $x ) use ( $tk, $pp ) {
+	$r = new WP_REST_Request( 'POST', '/cvm/v1/checkin/submit' );
+	$r->set_header( 'content-type', 'application/json' );
+	$r->set_body( wp_json_encode( $x + array( 'token' => $tk, 'lang' => 'de', 'confirm' => true, 'guests' => array( $pp ) ) ) );
+	return rest_do_request( $r );
+};
+$r = $go( array( 'email' => 'o.1@guest.booking.com' ) );
+check( 422 === $r->get_status() && 'ct_email' === ( $r->get_data()['errors']['email'] ?? '' ), 'check-in: serve l\'email vera', $r->get_data() );
+$r = $go( array( 'email' => 'Olga@example.com', 'promo' => true ) );
+$ol = Store::by_email( 'olga@example.com' );
+check( 200 === $r->get_status() && $ol && 'yes' === $ol['consent'] && str_contains( $ol['consent_how'], 'niemals an Dritte' ), 'spunta: sì registrato con il testo letto dall\'ospite', $r->get_data() );
+$up( '9', Util::add_days( Util::today(), 5 ), 'Olga', array( 'email' => 'o.1@guest.booking.com' ) );
+check( 'olga@example.com' === Bookings::find( (int) $bk['id'] )['email'], 'la sincronizzazione non rimette l\'email finta' );
+$mp = $wpdb->prefix . 'mailpoet_subscribers';
+$wpdb->query( "DROP TABLE IF EXISTS {$mp}" );
+check( 0 === Store::from_mailpoet()['read'], 'senza MailPoet non succede nulla' );
+$wpdb->query( "CREATE TABLE {$mp} (id int, wp_user_id bigint NULL, first_name varchar(50), last_name varchar(50), email varchar(150), status varchar(12), source varchar(40), confirmed_at datetime NULL, created_at datetime NULL, deleted_at datetime NULL)" );
+$wpdb->query( "INSERT INTO {$mp} VALUES (1,NULL,'Ada','B','ada@example.com','subscribed','imported',NULL,'2025-08-08',NULL),(2,NULL,'Ugo','C','ugo@example.com','unsubscribed','imported',NULL,'2025-08-08',NULL),(3,NULL,'Pia','D','pia@example.com','subscribed','form','2025-09-01','2025-09-01',NULL),(4,NULL,'','','rotta@example.com','bounced','imported',NULL,'2025-08-08',NULL),(5,1,'WP','','admin@example.com','subscribed','wordpress_user',NULL,'2025-08-08',NULL),(6,NULL,'O','','olga@example.com','subscribed','imported',NULL,'2025-08-08',NULL)" );
+$r  = Store::from_mailpoet();
+$cs = static fn( string $e ) => Store::by_email( $e )['consent'] ?? null;
+check( 5 === $r['read'] && 'list' === $cs( 'ada@example.com' ) && 'no' === $cs( 'ugo@example.com' ) && 'yes' === $cs( 'pia@example.com' ) && 'bad' === $cs( 'rotta@example.com' ) && null === $cs( 'admin@example.com' ) && 'yes' === $cs( 'olga@example.com' ), 'MailPoet: ognuno con il suo stato', $r );
+Store::from_mailpoet();
+check( 1 === count( array_diff( Store::sendable( 0, false, true ), Store::sendable( 0, false ) ) ), 'la vecchia lista riceve solo se lo scegli' );
+$wpdb->query( "DROP TABLE {$mp}" );
+$wpdb->query( 'UPDATE ' . Store::table() . " SET consent = '' WHERE email IN ('pia@example.com', 'olga@example.com')" );
+
 /* Offerte */
 Store::consent( (int) Store::by_email( 'clara@example.com' )['id'], true, 'prova' );
 $wpdb->update( Store::table(), array( 'score' => 5 ), array( 'email' => 'eva@example.com' ) );

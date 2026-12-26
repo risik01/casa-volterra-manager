@@ -107,7 +107,7 @@ final class Page {
 				'country'   => (string) $b['country'],
 				'privacy'   => esc_url_raw( (string) Settings::get( 'direct.privacy_url', '' ) ),
 				'today'     => Util::today(),
-				'offers'    => \CVM\Guests\Module::ask( $b ) ? array( 'agree' => \CVM\Guests\Page::t( 'agree', $lang ), 'intro' => \CVM\Guests\Page::t( 'intro', $lang ), 'email' => \CVM\Guests\Page::t( 'email', $lang ), 'value' => \CVM\Guests\Store::real_email( (string) $b['email'] ) ) : null,
+				'mail'      => array( 'label' => \CVM\Guests\Page::t( 'mail', $lang ), 'why' => \CVM\Guests\Page::t( 'why', $lang ), 'value' => \CVM\Guests\Store::real_email( (string) $b['email'] ), 'promo' => \CVM\Guests\Module::ask( $b ) ? \CVM\Guests\Page::t( 'promo', $lang ) : '' ),
 			);
 			$h  .= '<p>' . $t( 'intro' ) . '</p><form id="cvm-checkin" class="card step" novalidate data-config="' . esc_attr( (string) wp_json_encode( $cfg ) ) . '"><noscript>JavaScript</noscript></form><script src="' . esc_url( CVM_URL . 'assets/front/checkin.js?ver=' . CVM_VERSION ) . '"></script>';
 			return $h . $wa . '</main></body></html>';

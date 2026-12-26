@@ -73,6 +73,11 @@ final class Bookings {
 			);
 		}
 
+		// L'email scritta dall'ospite nel check-in vale più di quella finta del portale.
+		if ( '' === \CVM\Guests\Store::real_email( (string) $row['email'] ) && '' !== \CVM\Guests\Store::real_email( (string) $existing['email'] ) ) {
+			$row['email'] = $existing['email'];
+		}
+
 		$changed = false;
 		foreach ( self::TRACKED as $f ) {
 			if ( (string) $existing[ $f ] !== (string) $row[ $f ] ) {

@@ -90,6 +90,7 @@ final class Store {
   code varchar(40) NOT NULL DEFAULT '',
   min_score decimal(4,1) NOT NULL DEFAULT 9.0,
   reviewed_only tinyint(1) NOT NULL DEFAULT 0,
+  with_list tinyint(1) NOT NULL DEFAULT 0,
   status varchar(10) NOT NULL DEFAULT 'draft',
   created_at datetime NOT NULL,
   started_at datetime NULL,
@@ -242,29 +243,73 @@ final class Store {
 		return $out;
 	}
 
-	/** Condizione unica per chi può ricevere un'offerta. */
-	private static function who( float $min, bool $reviewed ): string {
+	/** Spunta delle promozioni nel check-in: l'ospite è dentro la sua pagina personale e scrive lui l'email. @param array<string,mixed> $b */
+	public static function from_checkin( array $b, string $lang ): void {
+		self::put( array( 'name' => trim( $b['first_name'] . ' ' . $b['last_name'] ), 'email' => (string) $b['email'], 'lang' => $lang, 'country' => (string) $b['country'], 'channel' => (string) $b['channel'], 'source' => 'check-in', 'arrival' => (string) $b['arrival'], 'departure' => (string) $b['departure'], 'ref' => (string) $b['channel_ref'] ) );
+		$g = self::by_email( self::real_email( (string) $b['email'] ) );
+		if ( $g ) {
+			self::consent( (int) $g['id'], true, 'spunta nel check-in, prenotazione ' . $b['id'] . '. Testo: ' . Page::t( 'promo', $lang ) );
+		}
+	}
+
+	/** Iscritti di MailPoet, letti dal database. Chi si era cancellato resta cancellato. @return array{read:int,new:int,list:int,yes:int,no:int,bad:int} */
+	public static function from_mailpoet(): array {
 		global $wpdb;
-		return $wpdb->prepare( "consent = 'yes' AND email IS NOT NULL AND email <> '' AND " . ( $reviewed ? 'score >= %f' : '(score IS NULL OR score >= %f)' ), $min ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$out = array( 'read' => 0, 'new' => 0, 'list' => 0, 'yes' => 0, 'no' => 0, 'bad' => 0 );
+		$t   = $wpdb->prefix . 'mailpoet_subscribers';
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $t ) ) ) !== $t ) {
+			return $out;
+		}
+		foreach ( (array) $wpdb->get_results( "SELECT email, first_name, last_name, status, source, confirmed_at, created_at FROM {$t} WHERE deleted_at IS NULL AND wp_user_id IS NULL", ARRAY_A ) as $s ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$e = self::real_email( (string) $s['email'] );
+			if ( '' === $e ) {
+				continue;
+			}
+			++$out['read'];
+			$out['new'] += 'new' === self::put( array( 'email' => $e, 'name' => trim( $s['first_name'] . ' ' . $s['last_name'] ), 'source' => 'mailpoet' ) ) ? 1 : 0;
+			$g           = self::by_email( $e );
+			// Confermato di persona dal modulo del sito: è un sì. Importato da altri elenchi: era già in lista, ma la prova del sì non c'è.
+			$to = match ( (string) $s['status'] ) {
+				'unsubscribed'           => 'no',
+				'bounced'                => 'bad',
+				'subscribed', 'inactive' => 'form' === $s['source'] && $s['confirmed_at'] ? 'yes' : 'list',
+				default                  => '',
+			};
+			if ( '' === $to || ! $g ) {
+				continue;
+			}
+			++$out[ $to ];
+			if ( $to === $g['consent'] || 'no' === $g['consent'] || ( 'yes' === $g['consent'] && 'list' === $to ) || ( 'yes' === $g['consent'] && 'no' === $to && ! str_contains( (string) $g['consent_how'], 'MailPoet' ) ) ) {
+				continue; // Un sì dato dopo, nel check-in, vale più della vecchia lista.
+			}
+			$wpdb->update( self::table(), array( 'consent' => $to, 'consent_at' => $s['confirmed_at'] ?: $s['created_at'], 'consent_how' => trim( $g['consent_how'] . "\n" . wp_date( 'Y-m-d H:i' ) . ' da MailPoet: stato ' . $s['status'] . ', origine ' . $s['source'] . ', dal ' . $s['created_at'] ) ), array( 'id' => $g['id'] ) );
+		}
+		return $out;
+	}
+
+	/** Condizione unica per chi può ricevere un'offerta. */
+	private static function who( float $min, bool $reviewed, bool $list ): string {
+		global $wpdb;
+		return $wpdb->prepare( ( $list ? "consent IN ('yes', 'list')" : "consent = 'yes'" ) . " AND email IS NOT NULL AND email <> '' AND " . ( $reviewed ? 'score >= %f' : '(score IS NULL OR score >= %f)' ), $min ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/** @return int[] */
-	public static function sendable( float $min, bool $reviewed ): array {
+	public static function sendable( float $min, bool $reviewed, bool $list = false ): array {
 		global $wpdb;
-		return array_map( 'intval', (array) $wpdb->get_col( 'SELECT id FROM ' . self::table() . ' WHERE ' . self::who( $min, $reviewed ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		return array_map( 'intval', (array) $wpdb->get_col( 'SELECT id FROM ' . self::table() . ' WHERE ' . self::who( $min, $reviewed, $list ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 	}
 
 	/** @return array<string,int> */
 	public static function counts(): array {
 		global $wpdb;
-		$r = $wpdb->get_row( "SELECT COUNT(*) tot, SUM(email IS NOT NULL AND email <> '') mail, SUM(consent = 'yes') yes, SUM(consent = 'no') no, SUM(score >= 9) happy, SUM(score < 8) low, SUM(stays > 1) back FROM " . self::table(), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$r = $wpdb->get_row( "SELECT COUNT(*) tot, SUM(email IS NOT NULL AND email <> '') mail, SUM(consent = 'yes') yes, SUM(consent = 'no') no, SUM(consent = 'list') list, SUM(score >= 9) happy, SUM(score < 8) low, SUM(stays > 1) back FROM " . self::table(), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		return array_map( 'intval', (array) $r );
 	}
 
 	/** @return array<int,array<string,mixed>> */
 	public static function search( string $q, string $filter, int $page, int $per = 50 ): array {
 		global $wpdb;
-		$w = array( 'yes' => "consent = 'yes'", 'mail' => "email <> ''", 'happy' => 'score >= 9', 'low' => 'score < 8', 'back' => 'stays > 1' )[ $filter ] ?? '1=1';
+		$w = array( 'yes' => "consent = 'yes'", 'list' => "consent = 'list'", 'mail' => "email <> ''", 'happy' => 'score >= 9', 'low' => 'score < 8', 'back' => 'stays > 1' )[ $filter ] ?? '1=1';
 		$l = '%' . $wpdb->esc_like( $q ) . '%';
 		return (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE {$w} AND (name LIKE %s OR email LIKE %s) ORDER BY last_stay DESC, id DESC LIMIT %d OFFSET %d", $l, $l, $per, max( 0, $page - 1 ) * $per ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}

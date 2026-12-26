@@ -15,7 +15,7 @@
 	document.addEventListener('click', function (e) {
 		var b = e.target.closest('button');
 		if (!b) { return; }
-		if (b.dataset.guests) { run(b, b.nextElementSibling, { do: b.dataset.guests }, function () { setTimeout(function () { location.reload(); }, 1500); }); }
+		if (b.dataset.guests) { run(b, b.nextElementSibling, { do: b.dataset.guests }, function () { setTimeout(function () { location.reload(); }, b.dataset.guests === 'mailpoet' ? 9000 : 1500); }); }
 		if (b.dataset.consent) {
 			var yes = b.dataset.consent === '1', how = window.prompt(yes ? 'Quando e come ti ha chiesto le offerte? (per esempio: a voce alla partenza, 12 agosto 2026)' : 'Motivo (facoltativo)', '');
 			if (how !== null) { run(b, out, { do: 'consent', id: Number(b.closest('[data-guest]').dataset.guest), yes: yes, how: how }, function () { location.reload(); }); }

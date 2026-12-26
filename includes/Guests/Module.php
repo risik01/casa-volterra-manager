@@ -19,7 +19,7 @@ final class Module {
 	/** @return array<string,array<string,mixed>> */
 	public static function schema(): array {
 		return array(
-			'guests.ask_checkin' => array( 'type' => 'bool', 'default' => true, 'label' => 'Chiedi nel check-in online', 'help' => 'Una casella facoltativa, mai già spuntata, per ricevere le offerte.' ),
+			'guests.ask_checkin' => array( 'type' => 'bool', 'default' => true, 'label' => 'Chiedi nel check-in online', 'help' => 'Una casella facoltativa, mai già spuntata, per ricevere promozioni riservate. L\'email la scrive l\'ospite.' ),
 			'guests.ask_airbnb'  => array( 'type' => 'bool', 'default' => false, 'label' => 'Anche a chi arriva da Airbnb', 'help' => 'Airbnb vieta di usare i contatti dei suoi ospiti per pubblicità e di iscriverli a elenchi: accendilo solo se accetti il rischio per il tuo annuncio.' ),
 		);
 	}
@@ -31,6 +31,7 @@ final class Module {
 
 	public static function daily(): void {
 		Store::from_bookings();
+		Store::from_mailpoet();
 		Reviews::pull();
 	}
 
@@ -65,6 +66,9 @@ final class Module {
 					$r = Store::from_bookings();
 					Reviews::relink();
 					return $ok( sprintf( '%d ospiti nuovi, %d completati.', $r['new'], $r['updated'] ) );
+				case 'mailpoet':
+					$r = Store::from_mailpoet();
+					return $ok( sprintf( '%d iscritti letti, %d nuovi in rubrica. Già in lista: %d. Hanno confermato dal sito: %d. Si erano cancellati: %d. Indirizzi che non funzionano: %d.', $r['read'], $r['new'], $r['list'], $r['yes'], $r['no'], $r['bad'] ) );
 				case 'reviews':
 					$r = Reviews::pull();
 					if ( $r['errors'] && ! $r['read'] ) {

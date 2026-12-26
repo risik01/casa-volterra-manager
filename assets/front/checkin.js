@@ -157,17 +157,11 @@
 	}
 	for (var i = 0; i < C.count; i++) { list.append(person(i === 0)); }
 	var ok = el('input', { type: 'checkbox', id: 'cvm-ok' }), okErr = el('p', { 'class': 'err' }), res = el('p', { 'class': 'err', role: 'alert' }), send = el('button', { type: 'submit', 'class': 'act main', text: T.send });
-	var offers = null, offBox = null, offMail = null;
-	if (C.offers) {
-		offBox = el('input', { type: 'checkbox', id: 'cvm-offers' });
-		offMail = el('input', { type: 'email', autocomplete: 'email', value: C.offers.value });
-		var offField = el('div', { 'class': 'field' }, el('label', { text: C.offers.email }), offMail);
-		offField.hidden = true; offMail.setAttribute('aria-label', C.offers.email);
-		offBox.addEventListener('change', function () { offField.hidden = !offBox.checked; });
-		offers = el('div', {}, el('div', { 'class': 'check' }, offBox, el('label', { 'for': 'cvm-offers' }, el('span', { text: C.offers.agree }), el('small', { 'class': 'small', text: ' ' + C.offers.intro }))), offField);
-	}
-	form.replaceChildren.apply(form, [el('h2', { text: T.step1 }), partyField, list, add,
-		el('div', { 'class': 'check' }, ok, el('label', { 'for': 'cvm-ok', text: T.confirm })), C.privacy ? el('p', {}, el('a', { href: C.privacy, target: '_blank', rel: 'noopener', text: T.privacy })) : null, okErr, offers, send, res].filter(Boolean));
+	var mail = el('input', { type: 'email', id: 'cvm-mail', maxlength: 190, autocomplete: 'email', value: C.mail.value }), mailErr = el('p', { 'class': 'err' });
+	var mailField = el('div', { 'class': 'field' }, el('label', { 'for': 'cvm-mail', text: C.mail.label }), el('small', { text: C.mail.why }), mail, mailErr);
+	var promo = el('input', { type: 'checkbox', id: 'cvm-promo' }), promoField = C.mail.promo ? el('div', { 'class': 'check' }, promo, el('label', { 'for': 'cvm-promo', text: C.mail.promo })) : null;
+	form.replaceChildren.apply(form, [el('h2', { text: T.step1 }), partyField, list, add, mailField, promoField,
+		el('div', { 'class': 'check' }, ok, el('label', { 'for': 'cvm-ok', text: T.confirm })), C.privacy ? el('p', {}, el('a', { href: C.privacy, target: '_blank', rel: 'noopener', text: T.privacy })) : null, okErr, send, res].filter(Boolean));
 	number();
 
 	form.addEventListener('submit', function (e) {
@@ -176,7 +170,7 @@
 		form.querySelectorAll('.err').forEach(function (x) { x.textContent = ''; });
 		form.querySelectorAll('[aria-invalid]').forEach(function (x) { x.removeAttribute('aria-invalid'); });
 		send.disabled = true; send.textContent = T.wait;
-		fetch(C.rest + 'submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: C.token, lang: C.lang, party: party.value, guests: people, confirm: ok.checked, offers: offBox && offBox.checked ? offMail.value : '' }) })
+		fetch(C.rest + 'submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: C.token, lang: C.lang, party: party.value, guests: people, confirm: ok.checked, email: mail.value, promo: promo.checked }) })
 			.then(function (r) { return r.json(); })
 			.then(function (d) {
 				if (d.ok || d.code === 'already') { location.reload(); return; }
@@ -185,6 +179,7 @@
 				Object.keys(d.errors || {}).forEach(function (k) {
 					var m = k.split('.'), msg = T['e_' + d.errors[k]] || T.e_required;
 					if (k === 'confirm') { okErr.textContent = msg; first = first || ok; return; }
+					if (k === 'email') { mail.setAttribute('aria-invalid', 'true'); mailErr.textContent = msg; first = first && first !== ok ? first : mail; return; }
 					var f = list.children[+m[0]] && list.children[+m[0]].querySelector('[data-name="' + m[1] + '"]');
 					if (f) { f.setAttribute('aria-invalid', 'true'); f.parentNode.querySelector('.err').textContent = msg; if (!first || f.compareDocumentPosition(first) & 4) { first = f; } }
 				});

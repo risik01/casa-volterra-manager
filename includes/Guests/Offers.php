@@ -42,6 +42,7 @@ final class Offers {
 			'code'          => strtoupper( mb_substr( sanitize_text_field( (string) ( $x['code'] ?? '' ) ), 0, 40 ) ),
 			'min_score'     => max( 0, min( 10, (float) ( $x['min_score'] ?? 9 ) ) ),
 			'reviewed_only' => empty( $x['reviewed_only'] ) ? 0 : 1,
+			'with_list'     => empty( $x['with_list'] ) ? 0 : 1,
 		);
 		$o = self::find( (int) ( $x['id'] ?? 0 ) );
 		if ( $o ) {
@@ -83,7 +84,7 @@ final class Offers {
 		if ( ! Settings::get( 'direct.guard', true ) || Guard::check()['bad'] ) {
 			$p[] = 'Il sito non è sempre più economico dei portali: controlla in Prenotazione diretta.';
 		}
-		if ( ! Store::sendable( (float) $o['min_score'], (bool) $o['reviewed_only'] ) ) {
+		if ( ! Store::sendable( (float) $o['min_score'], (bool) $o['reviewed_only'], (bool) $o['with_list'] ) ) {
 			$p[] = 'Nessun ospite può riceverla: serve almeno una persona che ha detto sì alle offerte.';
 		}
 		return $p;
@@ -103,7 +104,7 @@ final class Offers {
 			throw new \InvalidArgumentException( 'Offerta già partita.' );
 		}
 		$n = 0;
-		foreach ( Store::sendable( (float) $o['min_score'], (bool) $o['reviewed_only'] ) as $g ) {
+		foreach ( Store::sendable( (float) $o['min_score'], (bool) $o['reviewed_only'], (bool) $o['with_list'] ) as $g ) {
 			$n += (int) $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO ' . Store::table( 'offer_sends' ) . ' (offer_id, guest_id) VALUES (%d, %d)', $id, $g ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		}
 		return $n;
@@ -115,7 +116,7 @@ final class Offers {
 		$name = trim( (string) strtok( (string) $g['name'], ' ' ) );
 		$text = strtr( (string) $o[ "body_{$l}" ], array( '{name}' => $name, '{property}' => (string) Settings::get( 'property.name', 'Casa Volterra' ), '{code}' => (string) $o['code'], '{booking_link}' => Frontend::booking_page_url() ) );
 		$out  = Page::url( 'no.' . $g['token'], $l );
-		$foot = 'it' === $l ? "Ricevi questa email perché hai chiesto di avere le nostre offerte.\nNon vuoi più riceverle? " : "You receive this email because you asked for our offers.\nNo longer interested? ";
+		$foot = 'it' === $l ? "Ricevi questa email perché sei nella lista delle nostre offerte.\nNon vuoi più riceverle? " : "You receive this email because you are on our offers list.\nNo longer interested? ";
 		return Mailer::letter( $to, (string) $o[ "subject_{$l}" ], $text, array( 'text' => $foot, 'link' => $out, 'label' => 'it' === $l ? 'Cancellati qui' : 'Unsubscribe' ), array( 'List-Unsubscribe: <' . rest_url( 'cvm/v1/offers/out/' . $g['token'] ) . '>', 'List-Unsubscribe-Post: List-Unsubscribe=One-Click' ) );
 	}
 
@@ -147,7 +148,7 @@ final class Offers {
 			}
 			$g  = Store::find( (int) $x['guest_id'] );
 			$o  = self::find( (int) $x['offer_id'] );
-			$ok = $g && $o && 'yes' === $g['consent'] && '' !== (string) $g['email']; // Può aver detto no nel frattempo.
+			$ok = $g && $o && ( 'yes' === $g['consent'] || ( 'list' === $g['consent'] && $o['with_list'] ) ) && '' !== (string) $g['email']; // Può aver detto no nel frattempo.
 			$ok = $ok ? ( self::mail( $o, $g, (string) $g['email'] ) ? 'sent' : 'failed' ) : 'skipped';
 			$wpdb->update( $s, array( 'status' => $ok, 'sent_at' => Util::now_mysql() ), array( 'id' => $x['id'] ) );
 			if ( 'sent' === $ok ) {

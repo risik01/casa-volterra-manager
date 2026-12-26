@@ -53,13 +53,19 @@ final class Rest {
 			return self::fail( 'already', 409 );
 		}
 		[ $guests, $err ] = Service::validate( $b, (array) $req->get_json_params() );
+		$mail = $req->get_param( 'email' );
+		$mail = is_string( $mail ) ? \CVM\Guests\Store::real_email( $mail ) : ''; // L'indirizzo finto del portale non vale: scade.
+		if ( '' === $mail ) {
+			$err['email'] = 'ct_email';
+		}
 		if ( $err ) {
 			return self::fail( 'invalid', 422, array( 'errors' => $err ) );
 		}
+		\CVM\Repo\Bookings::set_email( (int) $b['id'], $mail );
+		$b['email'] = $mail;
 		Service::submit( $b, $guests, self::lang( $req ) );
-		$mail = $req->get_param( 'offers' );
-		if ( is_string( $mail ) && '' !== $mail && \CVM\Guests\Module::ask( $b ) ) {
-			\CVM\Guests\Page::ask( $mail, (string) $b['first_name'], self::lang( $req ), 'casella nel check-in, prenotazione ' . $b['id'] );
+		if ( $req->get_param( 'promo' ) && \CVM\Guests\Module::ask( $b ) ) {
+			\CVM\Guests\Store::from_checkin( $b, self::lang( $req ) );
 		}
 		return new \WP_REST_Response( array( 'ok' => true ) );
 	}

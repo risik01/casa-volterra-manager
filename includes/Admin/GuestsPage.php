@@ -44,7 +44,7 @@ final class GuestsPage {
 		// phpcs:enable
 		$c = Store::counts();
 		echo '<section class="cvm-card cvm-section"><p class="cvm-guest-counts">';
-		foreach ( array( '' => array( $c['tot'], 'ospiti' ), 'mail' => array( $c['mail'], 'con email vera' ), 'yes' => array( $c['yes'], 'vogliono le offerte' ), 'happy' => array( $c['happy'], 'voto 9 o 10' ), 'low' => array( $c['low'], 'voto sotto 8' ), 'back' => array( $c['back'], 'sono tornati' ) ) as $k => [ $n, $l ] ) {
+		foreach ( array( '' => array( $c['tot'], 'ospiti' ), 'mail' => array( $c['mail'], 'con email vera' ), 'yes' => array( $c['yes'], 'vogliono le offerte' ), 'list' => array( $c['list'], 'già in MailPoet' ), 'happy' => array( $c['happy'], 'voto 9 o 10' ), 'low' => array( $c['low'], 'voto sotto 8' ), 'back' => array( $c['back'], 'sono tornati' ) ) as $k => [ $n, $l ] ) {
 			echo '<a href="' . esc_url( self::url( array( 'f' => $k ) ) ) . '"' . ( $k === $f ? ' aria-current="true"' : '' ) . '><strong>' . (int) $n . '</strong> ' . esc_html( $l ) . '</a>';
 		}
 		echo '</p><form method="get"><input type="hidden" name="page" value="cvm-guests"><input type="hidden" name="f" value="' . esc_attr( $f ) . '"><input type="search" name="s" value="' . esc_attr( $q ) . '" placeholder="Nome o email" aria-label="Cerca"> <button class="button">Cerca</button></form></section>';
@@ -55,7 +55,7 @@ final class GuestsPage {
 		}
 		echo '<div class="cvm-card cvm-table-scroll"><table class="widefat striped cvm-table"><thead><tr><th>Ospite</th><th>Soggiorni</th><th>Portale</th><th>Voto</th><th>Offerte</th></tr></thead><tbody>';
 		foreach ( $rows as $g ) {
-			$st = array( 'yes' => '✓ Sì', 'no' => 'No, si è cancellato' )[ $g['consent'] ] ?? 'Non ha detto sì';
+			$st = array( 'yes' => '✓ Sì', 'no' => 'No, si è cancellato', 'list' => 'Già in MailPoet', 'bad' => 'Email che non funziona' )[ $g['consent'] ] ?? 'Non ha detto sì';
 			echo '<tr data-guest="' . (int) $g['id'] . '"><td><strong>' . esc_html( $g['name'] ?: '—' ) . '</strong><br><small>' . esc_html( $g['email'] ?: 'nessuna email vera' ) . '</small></td><td>' . (int) $g['stays'] . '<br><small>' . esc_html( $g['last_stay'] ? 'ultimo ' . Util::format_date_it( (string) $g['last_stay'], false ) : '' ) . '</small></td><td>' . esc_html( $g['channel'] ? Channels::label( (string) $g['channel'] ) : '—' ) . '</td><td><input type="number" class="small-text" min="0" max="10" step="0.5" value="' . esc_attr( null === $g['score'] ? '' : (string) (float) $g['score'] ) . '" data-score aria-label="Voto su 10"></td><td title="' . esc_attr( (string) $g['consent_how'] ) . '">' . esc_html( $st ) . '<br>' . ( 'yes' === $g['consent'] ? '<button type="button" class="button-link" data-consent="0">Togli</button>' : ( $g['email'] ? '<button type="button" class="button-link" data-consent="1">Ha detto sì…</button>' : '' ) ) . '</td></tr>';
 		}
 		echo '</tbody></table></div><p>' . ( $p > 1 ? '<a class="button" href="' . esc_url( self::url( array( 'f' => $f, 's' => $q, 'p' => $p - 1 ) ) ) . '">‹ Prima</a> ' : '' ) . ( 50 === count( $rows ) ? '<a class="button" href="' . esc_url( self::url( array( 'f' => $f, 's' => $q, 'p' => $p + 1 ) ) ) . '">Dopo ›</a>' : '' ) . ' <span class="cvm-result" data-guests-out aria-live="polite"></span></p>';
@@ -92,6 +92,7 @@ final class GuestsPage {
 			'code'          => '',
 			'min_score'     => 9,
 			'reviewed_only' => 0,
+			'with_list'     => 0,
 		);
 		echo '<section class="cvm-card cvm-section"><h2>' . ( $o ? 'Offerta' : 'Nuova offerta' ) . '</h2><form data-offer="' . (int) $v['id'] . '">';
 		foreach ( array( 'it' => 'italiano', 'en' => 'inglese, per tutti gli altri' ) as $l => $n ) {
@@ -103,8 +104,8 @@ final class GuestsPage {
 				echo '<option ' . selected( $v['code'], $p['code'], false ) . '>' . esc_html( (string) $p['code'] ) . '</option>';
 			}
 		}
-		$n = count( Store::sendable( (float) $v['min_score'], (bool) $v['reviewed_only'] ) );
-		echo '</select></label> <a href="' . esc_url( admin_url( 'admin.php?page=cvm-direct&tab=extra' ) ) . '">Crea un codice</a></p><h3>A chi</h3><p>Solo a chi ha detto sì alle offerte.</p><p><label>Escludi chi ha dato un voto sotto <input type="number" class="small-text" name="min_score" min="0" max="10" step="0.5" value="' . esc_attr( (string) (float) $v['min_score'] ) . '"></label></p><p><label><input type="checkbox" name="reviewed_only" value="1" ' . checked( (bool) $v['reviewed_only'], true, false ) . '> Escludi anche chi non ha lasciato una recensione</label></p><p><strong>' . (int) $n . '</strong> ' . ( 1 === $n ? 'persona la riceverebbe' : 'persone la riceverebbero' ) . ' con le scelte salvate.</p>';
+		$n = count( Store::sendable( (float) $v['min_score'], (bool) $v['reviewed_only'], (bool) $v['with_list'] ) );
+		echo '</select></label> <a href="' . esc_url( admin_url( 'admin.php?page=cvm-direct&tab=extra' ) ) . '">Crea un codice</a></p><h3>A chi</h3><p>A chi ha detto sì alle offerte. Mai a chi si è cancellato.</p><p><label><input type="checkbox" name="with_list" value="1" ' . checked( (bool) $v['with_list'], true, false ) . '> Anche a chi era già nella lista di MailPoet (' . (int) Store::counts()['list'] . ')</label><br><span class="description">Di loro non abbiamo la prova del sì. Usalo se sai che avevano accettato quando li hai iscritti.</span></p><p><label>Escludi chi ha dato un voto sotto <input type="number" class="small-text" name="min_score" min="0" max="10" step="0.5" value="' . esc_attr( (string) (float) $v['min_score'] ) . '"></label></p><p><label><input type="checkbox" name="reviewed_only" value="1" ' . checked( (bool) $v['reviewed_only'], true, false ) . '> Escludi anche chi non ha lasciato una recensione</label></p><p><strong>' . (int) $n . '</strong> ' . ( 1 === $n ? 'persona la riceverebbe' : 'persone la riceverebbero' ) . ' con le scelte salvate.</p>';
 		if ( $draft ) {
 			echo '<p><button class="button button-primary">Salva la bozza</button> ' . ( $o ? '<button type="button" class="button" data-offer-do="offer_test">Mandami una prova</button> <button type="button" class="button" data-offer-do="offer_send" data-n="' . (int) $n . '">Invia l\'offerta…</button> ' : '' ) . '<span class="cvm-result" aria-live="polite"></span></p>';
 			if ( $o ) {
@@ -133,8 +134,9 @@ final class GuestsPage {
 		echo '<section class="cvm-card cvm-section"><h2>Da MyVikey</h2><p>In MyVikey: Prenotazioni, Esporta, <strong>Lista prenotazioni</strong>, con "Includi dati extra del checkin". Il file arriva per email: caricalo qui (CSV o Excel). Puoi ripeterlo: non crea doppioni.</p><p>Prendo solo nome, email, lingua, Paese, portale e date. Documenti e dati di nascita non si leggono, e il file si cancella subito.</p><form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cvm_guests_import">';
 		wp_nonce_field( 'cvm_guests_import' );
 		echo '<p><input type="file" name="file" accept=".csv,.xlsx,.txt" required aria-label="File di MyVikey"> <button class="button button-primary">Importa</button></p></form></section>';
+		echo '<section class="cvm-card cvm-section"><h2>Da MailPoet</h2><p>Porta qui gli iscritti della mailing list che hai già sul sito. Chi si era cancellato resta cancellato. Si aggiorna da solo ogni notte.</p><p>' . self::button( 'mailpoet', 'Importa da MailPoet', 'button-primary' ) . '</p></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '<section class="cvm-card cvm-section"><h2>Dalle prenotazioni del plugin</h2><p>Aggiunge chi ha già soggiornato e risulta qui. Si aggiorna da solo ogni notte.</p><p>' . self::button( 'fill', 'Aggiorna adesso' ) . '</p></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo '<section class="cvm-card cvm-section"><h2>Come si raccoglie il sì</h2><p>Aver soggiornato non basta: per mandare pubblicità serve che l\'ospite lo abbia chiesto. Anche una email che chiede solo il permesso conta come pubblicità. Ecco i modi pronti:</p><ul class="ul-disc"><li>una casella facoltativa nel check-in online, poi confermata dall\'email;</li><li>la <a href="' . esc_url( Page::url() ) . '" target="_blank" rel="noopener">pagina di iscrizione</a>, da mettere sul sito o su un cartoncino in casa;</li><li>a mano, nell\'elenco ospiti, se te l\'ha chiesto lui: scrivi quando e come.</li></ul>';
+		echo '<section class="cvm-card cvm-section"><h2>Come si raccoglie il sì</h2><p>Aver soggiornato non basta: per mandare pubblicità serve che l\'ospite lo abbia chiesto. Anche una email che chiede solo il permesso conta come pubblicità. Ecco i modi pronti:</p><ul class="ul-disc"><li>una casella facoltativa nel check-in online, dove l\'ospite scrive la sua email;</li><li>la <a href="' . esc_url( Page::url() ) . '" target="_blank" rel="noopener">pagina di iscrizione</a>, da mettere sul sito o su un cartoncino in casa;</li><li>a mano, nell\'elenco ospiti, se te l\'ha chiesto lui: scrivi quando e come.</li></ul>';
 		$paths = array_keys( \CVM\Guests\Module::schema() );
 		Form::open( 'guests', $paths, 'cvm-guests&tab=importa' );
 		Form::table( $paths );
