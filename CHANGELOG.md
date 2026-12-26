@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.39.1
+- La pagina dell'appartamento del sito attuale resta anche senza Hotel Booking. Registro errori chiuso al pubblico con un pulsante. XML-RPC chiuso quando non c'è Jetpack.
+
 ## 0.39.0
 - Controllo sito: ogni settimana cerca falle conosciute, file modificati o estranei, accessi deboli, pagine rotte e collegamenti che non funzionano. Avvisa solo se c'è un problema nuovo. Mostra anche dove è usato ogni plugin.
 - Blocca la richiesta che sfrutta la falla critica di Hotel Booking (CVE-2023-5991), nasconde i nomi utente e impedisce di modificare il codice dalla bacheca.

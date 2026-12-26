@@ -29,6 +29,29 @@ final class Shield {
 		add_action( 'template_redirect', array( self::class, 'author' ), 0 );
 		add_filter( 'wp_headers', static fn( $h ) => $h + array( 'X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'strict-origin-when-cross-origin' ) );
 		remove_action( 'wp_head', 'wp_generator' );
+		// XML-RPC serve solo a Jetpack.
+		if ( defined( 'XMLRPC_REQUEST' ) && ! defined( 'JETPACK__VERSION' ) ) {
+			status_header( 403 );
+			exit( 'Non consentito.' );
+		}
+	}
+
+	/** Il registro degli errori di WordPress non si deve leggere dal web. Si prova subito: se il server non gradisce, si torna indietro. */
+	public static function close_log(): bool {
+		require_once ABSPATH . 'wp-admin/includes/misc.php';
+		$f    = WP_CONTENT_DIR . '/.htaccess';
+		$was  = is_file( $f ) ? file_get_contents( $f ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$code = static fn( string $u ): int => (int) wp_remote_retrieve_response_code( wp_remote_get( add_query_arg( 'cvm', time(), $u ), array( 'timeout' => 10 ) ) );
+		$ok   = insert_with_markers( $f, 'Casa Volterra Manager', array( '<Files "debug.log">', '<IfModule mod_authz_core.c>', 'Require all denied', '</IfModule>', '<IfModule !mod_authz_core.c>', 'Deny from all', '</IfModule>', '</Files>' ) );
+		if ( $ok && 200 === $code( CVM_URL . 'assets/css/admin.css' ) && 200 !== $code( content_url( 'debug.log' ) ) ) {
+			return true;
+		}
+		if ( null === $was ) {
+			@unlink( $f ); // phpcs:ignore
+		} else {
+			file_put_contents( $f, $was ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+		return false;
 	}
 
 	/** @param mixed $e @return mixed */

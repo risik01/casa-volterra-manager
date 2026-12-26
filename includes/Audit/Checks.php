@@ -232,7 +232,7 @@ final class Checks {
 		}
 		$open = array();
 		foreach ( array( '/wp-content/debug.log' => '', '/.env' => '', '/.git/HEAD' => 'ref:', '/wp-config.php.bak' => '', '/wp-content/uploads/' => 'Index of' ) as $p => $sig ) {
-			$r = self::get( $home . $p, 8 );
+			$r = self::get( $home . $p . '?cvm=' . time(), 8 );
 			if ( 200 === $r['code'] && ( '' === $sig ? ! str_contains( strtolower( substr( $r['body'], 0, 500 ) ), '<html' ) && '' !== trim( $r['body'] ) : str_contains( $r['body'], $sig ) ) ) {
 				$open[] = $p;
 			}

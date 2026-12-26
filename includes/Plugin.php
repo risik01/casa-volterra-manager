@@ -75,6 +75,7 @@ final class Plugin {
 		Vault::init();
 		GoLive::init();
 		Audit\Module::init();
+		Site\OldRoom::init();
 		Motourist\Certification::init();
 		Updater::init();
 

@@ -102,6 +102,11 @@ final class Module {
 			self::step( 'access' );
 			return new \WP_REST_Response( array( 'ok' => true ) );
 		}
+		if ( 'log' === $do ) {
+			$ok = Shield::close_log();
+			self::step( 'access' );
+			return $ok ? new \WP_REST_Response( array( 'ok' => true ) ) : new \WP_Error( 'cvm_error', 'Il server non accetta il blocco: ho rimesso tutto com\'era.', array( 'status' => 409 ) );
+		}
 		if ( 'usage' === $do ) {
 			self::save( array( 'usage' => Usage::map(), 'usage_at' => time() ) );
 			return new \WP_REST_Response( array( 'ok' => true ) );

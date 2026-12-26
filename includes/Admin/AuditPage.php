@@ -29,7 +29,7 @@ final class AuditPage {
 			echo '<section class="cvm-card cvm-section"><h2>' . esc_html( $l ) . '</h2>';
 			foreach ( $items as $i ) {
 				$t = array( 'bad' => array( 'notice-error', 'Da sistemare' ), 'warn' => array( 'notice-warning', 'Avviso' ), 'ok' => array( '', '✓' ) )[ $i['level'] ];
-				echo 'ok' === $i['level'] ? '<p>✓ ' . esc_html( $i['title'] ) . ( '' !== $i['text'] ? ' <span class="cvm-muted">' . esc_html( $i['text'] ) . '</span>' : '' ) . '</p>' : '<div class="notice inline ' . esc_attr( $t[0] ) . '"><p><strong>' . esc_html( $t[1] . ': ' . $i['title'] ) . '</strong>' . ( '' !== $i['text'] ? '<br>' . nl2br( esc_html( $i['text'] ) ) : '' ) . '</p>' . ( 'admins' === $i['id'] && 'bad' === $i['level'] ? '<p><button type="button" class="button" data-audit-run="admins">È tutto giusto</button></p>' : '' ) . '</div>';
+				echo 'ok' === $i['level'] ? '<p>✓ ' . esc_html( $i['title'] ) . ( '' !== $i['text'] ? ' <span class="cvm-muted">' . esc_html( $i['text'] ) . '</span>' : '' ) . '</p>' : '<div class="notice inline ' . esc_attr( $t[0] ) . '"><p><strong>' . esc_html( $t[1] . ': ' . $i['title'] ) . '</strong>' . ( '' !== $i['text'] ? '<br>' . nl2br( esc_html( $i['text'] ) ) : '' ) . '</p>' . ( 'admins' === $i['id'] && 'bad' === $i['level'] ? '<p><button type="button" class="button" data-audit-run="admins">È tutto giusto</button></p>' : '' ) . ( 'open' === $i['id'] && str_contains( $i['text'], 'debug.log' ) ? '<p><button type="button" class="button button-primary" data-audit-run="log">Chiudi il registro errori</button></p>' : '' ) . '</div>';
 			}
 			echo '</section>';
 		}
