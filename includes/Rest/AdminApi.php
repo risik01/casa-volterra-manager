@@ -49,6 +49,7 @@ final class AdminApi {
 			$routes[] = array( '/admin/beds24/disconnect', 'POST', 'beds24_disconnect', $manage );
 			$routes[] = array( '/admin/beds24/properties', 'GET', 'beds24_properties', $manage );
 			$routes[] = array( '/admin/beds24/verify', 'POST', 'beds24_verify', $manage );
+			register_rest_route( self::NS, '/admin/guest-extra', array( 'methods' => 'POST', 'callback' => array( \CVM\Pricing\GuestExtra::class, 'rest' ), 'permission_callback' => $manage ) );
 		}
 		if ( Modules::enabled( 'smoobu' ) ) {
 			$routes[] = array( '/admin/smoobu/apartments', 'GET', 'smoobu_apartments', $manage );

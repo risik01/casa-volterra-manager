@@ -380,6 +380,17 @@ final class Beds24Client {
 		return (array) ( $json['data'] ?? array() );
 	}
 
+	/** Struttura con le regole dei prezzi giornalieri. @return array<int,array<string,mixed>> */
+	public function get_price_rules(): array {
+		$json = $this->request( 'GET', '/properties', array( 'includeAllRooms' => true, 'includePriceRules' => true ) );
+		return (array) ( $json['data'] ?? array() );
+	}
+
+	/** @param array<int,array<string,mixed>> $rules @return array<string,mixed> */
+	public function set_price_rules( int $property, int $room, array $rules ): array {
+		return self::first_result( $this->request( 'POST', '/properties', array(), array( array( 'id' => $property, 'roomTypes' => array( array( 'id' => $room, 'priceRules' => $rules ) ) ) ) ) );
+	}
+
 	/**
 	 * @return array<int,array<string,mixed>>
 	 */

@@ -80,7 +80,7 @@ final class Texts {
 				'from_price'         => 'da {amount} a notte',
 				'guests'             => 'Ospiti',
 				'adults'             => 'Adulti',
-				'children'           => 'Bambini (2-12 anni)',
+				'children'           => 'Bambini (2-{child} anni)',
 				'infants'            => 'Neonati (0-2 anni)',
 				'pets'               => 'Animali',
 				'nights_one'         => '{n} notte',
@@ -202,7 +202,7 @@ final class Texts {
 				'from_price'         => 'from {amount} per night',
 				'guests'             => 'Guests',
 				'adults'             => 'Adults',
-				'children'           => 'Children (2-12)',
+				'children'           => 'Children (2-{child})',
 				'infants'            => 'Infants (0-2)',
 				'pets'               => 'Pets',
 				'nights_one'         => '{n} night',
@@ -351,6 +351,8 @@ final class Texts {
 				$out[ $k ] = $v;
 			}
 		}
+		$age             = \CVM\Pricing\GuestExtra::free_age();
+		$out['children'] = str_replace( '{child}', (string) ( $age > 2 ? $age - 1 : 11 ), $out['children'] );
 		return $out;
 	}
 

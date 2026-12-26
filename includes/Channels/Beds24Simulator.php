@@ -318,6 +318,21 @@ final class Beds24Simulator {
 		);
 	}
 
+	/** @return array<int,array<string,mixed>> */
+	public function get_price_rules(): array {
+		$p                                  = $this->get_properties();
+		$p[0]['roomTypes'][0]['id']         = (string) \CVM\Settings::get( 'beds24.room_id', '' );
+		$p[0]['roomTypes'][0]['priceRules'] = array_values( (array) get_option( 'cvm_sim_price_rules', array() ) );
+		return $p;
+	}
+
+	/** @param array<int,array<string,mixed>> $rules @return array<string,mixed> */
+	public function set_price_rules( int $property, int $room, array $rules ): array {
+		$this->spend( 1 );
+		update_option( 'cvm_sim_price_rules', array_column( $rules, null, 'id' ) + (array) get_option( 'cvm_sim_price_rules', array() ), false );
+		return array( 'success' => true );
+	}
+
 	/**
 	 * @return array<int,array<string,mixed>>
 	 */

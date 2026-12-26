@@ -315,6 +315,9 @@ final class PricingPage {
 		Form::close( 'Salva e invia i prezzi ai portali' );
 		echo '</section>';
 
+		if ( Modules::enabled( 'direct' ) ) {
+			echo '<section class="cvm-card cvm-section"><h2>Terzo e quarto ospite</h2><p>Supplemento sui portali: <strong>' . esc_html( Util::money( \CVM\Pricing\GuestExtra::euro() ) ) . '</strong> a notte per ogni ospite in più. <a href="' . esc_url( admin_url( 'admin.php?page=cvm-direct#supplemento' ) ) . '">Consiglio e impostazioni</a></p></section>';
+		}
 		echo '<section class="cvm-card cvm-section"><h2>Prova con un prezzo</h2><div class="cvm-row"><label>Prezzo base <input type="number" min="1" step="1" value="120" id="cvm-preview-base" class="small-text"> €</label> <button type="button" class="button" data-cvm-preview>Calcola</button></div><div class="cvm-preview-out" aria-live="polite"></div></section>';
 
 		echo '<section class="cvm-card cvm-section"><h2>Da fare una volta in Beds24</h2><ol class="cvm-steps">';

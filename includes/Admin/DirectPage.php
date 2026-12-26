@@ -92,7 +92,8 @@ final class DirectPage {
 				self::embed_tab( $redirect );
 				break;
 			default:
-				self::section( 'Prezzi', 'Quanto paga chi prenota sul tuo sito. Si parte dal prezzo di ogni notte del calendario.', array( 'direct.discount_pct', 'direct.weekly_discount_pct', 'direct.monthly_discount_pct', 'direct.cleaning_fee', 'direct.extra_guest_from', 'direct.extra_guest_unit', 'direct.extra_guest_fee', 'direct.fallback_price' ), $redirect, 'prices' );
+				self::section( 'Prezzi', 'Quanto paga chi prenota sul tuo sito. Si parte dal prezzo di ogni notte del calendario.', array( 'direct.discount_pct', 'direct.weekly_discount_pct', 'direct.monthly_discount_pct', 'direct.cleaning_fee', 'direct.extra_guest_from', 'direct.extra_guest_unit', 'direct.extra_guest_fee', 'direct.child_free_age', 'direct.cost_bed', 'direct.cost_towels', 'direct.fallback_price' ), $redirect, 'prices' );
+				\CVM\Pricing\GuestExtra::box();
 				self::example();
 				self::section( 'Soggiorno', 'Il soggiorno minimo di ogni giorno arriva da Beds24 e dal calendario; qui c\'è quello di riserva.', array( 'direct.min_nights_default', 'direct.max_nights', 'direct.min_advance_days', 'direct.same_day_cutoff', 'direct.max_advance_days', 'direct.arrival_days', 'direct.departure_days' ), $redirect, 'stay' );
 				self::section( 'Ospiti', 'Il numero massimo di ospiti si imposta in Impostazioni → Struttura (ora: ' . (int) Settings::get( 'property.max_guests', 4 ) . ').', array( 'direct.allow_children', 'direct.allow_infants', 'direct.infants_count', 'direct.allow_pets', 'direct.pet_fee' ), $redirect, 'guests' );

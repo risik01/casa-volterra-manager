@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.0
+
+- Supplemento per il terzo e quarto ospite: in euro o percentuale, uguale su sito e portali, con invio a Beds24 e consiglio calcolato sui tuoi costi. I bambini sotto l'età scelta (12 anni) non pagano.
+
 ## 0.29.0
 
 - Check-in: contratto di soggiorno con firma tramite due codici per email, uno per il contratto e uno per le clausole da approvare a parte. Testo modificabile, copia all'ospite, prova cifrata in archivio. Spento finché non lo accendi.

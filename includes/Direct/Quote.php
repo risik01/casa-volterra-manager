@@ -152,12 +152,13 @@ final class Quote {
 		$from = (int) Settings::get( 'direct.extra_guest_from', 0 );
 		$fee  = (float) Settings::get( 'direct.extra_guest_fee', 0 );
 		$paying_guests = $in['adults'] + $in['children'];
-		if ( $from > 0 && $fee > 0 && $paying_guests > $from && $n_nights > 0 ) {
+		$over          = \CVM\Pricing\GuestExtra::paying( $in['adults'], $in['children'] ) - $from; // I bambini piccoli non pagano il supplemento.
+		if ( $from > 0 && $fee > 0 && $over > 0 && $n_nights > 0 ) {
 			$lines[] = array(
 				'key'    => 'extra_guests',
 				'label'  => Texts::get( 'line_extra_guests', $lang ),
 				// In percentuale si calcola sul prezzo delle notti già scontato per il sito.
-				'amount' => round( ( $paying_guests - $from ) * ( 'pct' === Settings::get( 'direct.extra_guest_unit', 'eur' ) ? $accom * min( 100, $fee ) / 100 : $fee * $n_nights ), 2 ),
+				'amount' => round( $over * ( 'pct' === Settings::get( 'direct.extra_guest_unit', 'eur' ) ? $accom * min( 100, $fee ) / 100 : $fee * $n_nights ), 2 ),
 			);
 		}
 

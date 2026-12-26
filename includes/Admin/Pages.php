@@ -545,7 +545,7 @@ final class Pages {
 			echo '<p>Collegato il ' . esc_html( wp_date( 'j M Y, H:i', (int) ( $state['connected_at'] ?? time() ) ) ) . '.</p>';
 		}
 		echo '<ol class="cvm-steps"><li>In Beds24 apri <em>Impostazioni → Marketplace → API</em> (o <em>Apps &amp; Integrations → API</em>) e genera un <strong>codice invito</strong>.</li>';
-		echo '<li>Concedi i permessi: lettura e scrittura su <code>bookings</code>, <code>bookings-personal</code>, <code>inventory</code>; lettura su <code>properties</code>.</li>';
+		echo '<li>Concedi i permessi: lettura e scrittura su <code>bookings</code>, <code>bookings-personal</code>, <code>inventory</code>; lettura e scrittura su <code>properties</code> (la scrittura serve solo al supplemento ospiti).</li>';
 		echo '<li>Incolla qui il codice entro 15 minuti e premi Collega.</li></ol>';
 		echo '<div class="cvm-row"><input type="text" class="regular-text code" id="cvm-beds24-code" placeholder="Codice invito" autocomplete="off">';
 		self::action_button( $connected ? 'Ricollega' : 'Collega', 'beds24/setup', array( 'data-input' => '#cvm-beds24-code:code', 'data-fill-properties' => '1' ), 'button button-primary' );
