@@ -116,6 +116,8 @@ final class Service {
 			$body = str_replace( $u, '{plugin}/', $body );
 		}
 		$body = (string) preg_replace( array( '/"nonce":"[a-f0-9]+"/', '/"refresh_at":\d+/', '/(_wpnonce=|nonce["\']?\s*[:=]\s*["\'])[a-f0-9]{10}/i' ), array( '"nonce"', '"refresh_at"', '$1' ), $body );
+		// Etichetta invisibile di Really Simple SSL: c'è o no secondo l'ordine dei plugin.
+		$body = (string) preg_replace( '/\sdata-rsssl=["\']?1["\']?/', '', $body );
 		$out  = array();
 		foreach ( preg_split( '/\n|(?<=,)(?=")|(?=<)/', $body ) ?: array() as $l ) {
 			if ( '' !== trim( $l ) ) {

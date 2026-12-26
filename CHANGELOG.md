@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.32.2
+
+- ScreenTV: il confronto ignora l'etichetta invisibile di Really Simple SSL.
+
 ## 0.32.1
 
 - ScreenTV: il confronto dice quale riga è cambiata e non segnala più i commenti con l'ora scritti dalla cache.
