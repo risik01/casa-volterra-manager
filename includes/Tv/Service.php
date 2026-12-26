@@ -106,6 +106,9 @@ final class Service {
 		return array( 'status' => (int) wp_remote_retrieve_response_code( $r ), 'cookie' => $c, 'body' => (string) wp_remote_retrieve_body( $r ), 'error' => '' );
 	}
 
+	/** @var array<string,string> Righe lette adesso, solo in memoria: servono a dire quale è cambiata. */
+	private static array $lines = array();
+
 	/** Impronte dei pezzi della pagina, senza ciò che cambia a ogni richiesta. Il testo non si conserva. @return string[] */
 	private static function prints( string $body ): array {
 		$body = str_replace( '\/', '/', $body );
@@ -116,7 +119,9 @@ final class Service {
 		$out  = array();
 		foreach ( preg_split( '/\n|(?<=,)(?=")|(?=<)/', $body ) ?: array() as $l ) {
 			if ( '' !== trim( $l ) ) {
-				$out[] = substr( md5( trim( $l ) ), 0, 10 );
+				$h                 = substr( md5( trim( $l ) ), 0, 10 );
+				$out[]             = $h;
+				self::$lines[ $h ] = trim( $l );
 			}
 		}
 		return $out;
@@ -214,13 +219,24 @@ final class Service {
 			$ok   = $r['status'] === $r['want'];
 			$note = $ok ? '' : ( $r['error'] ?: 'risposta ' . $r['status'] . ' invece di ' . $r['want'] );
 			if ( $ok && $o ) {
-				$d = count( array_diff( $r['prints'], $o['prints'] ) ) + count( array_diff( $o['prints'], $r['prints'] ) );
+				$new  = array_values( array_unique( array_diff( $r['prints'], $o['prints'] ) ) );
+				$gone = count( array_unique( array_diff( $o['prints'], $r['prints'] ) ) );
+				$d    = count( $new ) + $gone;
+				$text = array_map( static fn( $h ) => self::$lines[ $h ] ?? '', $new );
+				// I programmi di cache scrivono l'ora in un commento, che la TV non mostra.
+				$time = $new && $gone === count( $new ) && ! array_filter( $text, static fn( $l ) => ! str_starts_with( $l, '<!--' ) );
 				if ( $o['cookie'] !== $r['cookie'] ) {
 					$ok   = false;
 					$note = 'la chiave non viene più ricordata';
+				} elseif ( $time ) {
+					$note = 'identico, cambia solo un commento della cache';
 				} elseif ( $d ) {
 					$ok   = false;
 					$note = $d . ( 1 === $d ? ' punto diverso' : ' punti diversi' );
+					if ( $text ) {
+						$key   = trim( (string) ( self::settings()['auth_token'] ?? '' ) );
+						$note .= '. Adesso: ' . implode( ' … ', array_map( static fn( $l ) => mb_substr( str_replace( '' !== $key ? $key : "\0", '***', $l ), 0, 140 ), array_slice( $text, 0, 3 ) ) );
+					}
 				} else {
 					$note = $o['prints'] ? 'identico' : 'come prima';
 				}

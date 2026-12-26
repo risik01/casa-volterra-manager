@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.32.1
+
+- ScreenTV: il confronto dice quale riga è cambiata e non segnala più i commenti con l'ora scritti dalla cache.
+
 ## 0.32.0
 
 - Prenotazioni: quando una prenotazione arriva da Beds24, la copia di Smoobu non compare più nell'elenco e non torna se la prenotazione viene spostata o cancellata. Resta salvata.
