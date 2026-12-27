@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+- Un soggiorno passato che Smoobu dà ancora confermato si può segnare come cancellato dalla sua scheda. I dati restano.
+- Controllo sito: dopo ogni aggiornamento ricontrolla da solo pagine ed errori, così non restano avvisi già risolti.
+
 ## 1.2.0
 - Statistiche: chi ha usato lo sconto Genius e quanto è costato, chi ha scelto la cancellazione gratuita e chi la tariffa non rimborsabile. Per le prenotazioni nuove il dato arriva da Beds24.
 - Scheda prenotazione: riquadro "Chi è", con le volte che è già stato qui, sconto, tariffa e le info di Booking sull'ospite. Le info si tolgono da sole nel giorno in cui scadono su Booking.

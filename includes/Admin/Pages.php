@@ -376,7 +376,14 @@ final class Pages {
 		echo '<dt>Sorgente</dt><dd>' . esc_html( self::SOURCE_LABELS[ $b['source'] ] ?? (string) $b['source'] ) . '</dd>';
 		echo '<dt>Prenotata il</dt><dd>' . esc_html( Admin::format_dt( (string) ( $b['booked_at'] ?? '' ) ) ) . '</dd>';
 		echo '<dt>Aggiornata il</dt><dd>' . esc_html( Admin::format_dt( (string) $b['updated_at'] ) ) . '</dd>';
-		echo '</dl></section>';
+		echo '</dl>';
+		if ( Bookings::can_mark( $b ) ) {
+			$on = 'confirmed' === $b['status'];
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cvm_booking_mark"><input type="hidden" name="booking_id" value="' . (int) $b['id'] . '"><input type="hidden" name="on" value="' . ( $on ? '1' : '' ) . '">';
+			wp_nonce_field( 'cvm_booking_mark' );
+			echo '<p><button class="button">' . ( $on ? 'Segna come cancellata' : 'Rimetti confermata' ) . '</button></p><p class="description">' . ( $on ? 'Se sul portale risulta cancellata e qui no. Esce dalle statistiche, i dati restano e l\'ospite non riceve niente.' : 'L\'hai segnata tu come cancellata.' ) . '</p></form>';
+		}
+		echo '</section>';
 
 		if ( 'direct' === $b['source'] && Modules::enabled( 'direct' ) ) {
 			self::direct_payments( $b );

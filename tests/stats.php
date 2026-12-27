@@ -128,6 +128,13 @@ Portal::forget();
 $row = Money::all()['beds24:fu'];
 check( array() === $hid && null === $row['profile'] && null === $row['profile_until'] && 11 === (int) $row['genius_pct'] && 31.2 === (float) $row['portal_commission'], 'profilo scaduto: via solo quello', $row );
 Settings::update( array( 'stats' => array( 'booking_id' => '' ) ) );
+$sm = array( 'uid' => 'smoobu:cx', 'source' => 'smoobu', 'channel' => 'booking', 'status' => 'confirmed', 'arrival' => '2024-12-20', 'departure' => '2024-12-22', 'first_name' => 'Ugo', 'last_name' => 'Prova', 'total' => 100 );
+$cx = Bookings::upsert( $sm );
+check( Bookings::mark_cancelled( $cx['id'], true ) && 'cancelled' === Bookings::upsert( $sm )['after']['status'], 'segnata cancellata: Smoobu non la rimette confermata' );
+Report::reset();
+check( null === Report::of( $cx['id'] ) && Bookings::mark_cancelled( $cx['id'], false ) && 'confirmed' === Bookings::upsert( $sm )['after']['status'], 'fuori dalle statistiche, e si torna indietro' );
+check( ! Bookings::mark_cancelled( $fut['id'], true ), 'le prenotazioni future o di Beds24 non si toccano' );
+delete_option( 'cvm_cancelled_by_hand' );
 $c = StatsPage::csv_text( array( array( 'name' => '=1+1' ) + $a ) );
 check( str_contains( $c, "'=1+1" ) && str_contains( $c, '340,00;40,00' ), 'file per Excel', $c );
 foreach ( array( Bookings::table(), Money::table(), CVM\Checkin\History::table(), CVM\Checkin\Store::table() ) as $t ) {

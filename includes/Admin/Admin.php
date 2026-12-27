@@ -35,6 +35,7 @@ final class Admin {
 		add_action( 'admin_post_cvm_export_bookings', array( self::class, 'export_bookings' ) );
 		add_action( 'admin_post_cvm_ha_yaml', array( self::class, 'download_ha_yaml' ) );
 		add_action( 'admin_post_cvm_booking_notes', array( self::class, 'save_booking_notes' ) );
+		add_action( 'admin_post_cvm_booking_mark', array( self::class, 'mark_booking' ) );
 		add_action( 'admin_notices', array( self::class, 'notices' ) );
 		if ( Modules::enabled( 'direct' ) ) {
 			DirectPage::init();
@@ -462,6 +463,14 @@ final class Admin {
 		header( 'Content-Type: text/yaml; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="casa_volterra.yaml"' );
 		echo HomeAssistant::yaml_package(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		exit;
+	}
+
+	public static function mark_booking(): void {
+		self::guard( 'cvm_booking_mark' );
+		$id = absint( $_POST['booking_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		\CVM\Repo\Bookings::mark_cancelled( $id, ! empty( $_POST['on'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		wp_safe_redirect( admin_url( 'admin.php?page=cvm-bookings&booking=' . $id ) );
 		exit;
 	}
 

@@ -51,6 +51,10 @@ final class Module {
 	/** Un passo per volta, così nessuna richiesta dura troppo. */
 	public static function tick(): void {
 		$q = (array) ( self::state()['queue'] ?? array() );
+		if ( CVM_VERSION !== ( self::state()['version'] ?? '' ) ) { // Dopo un aggiornamento gli avvisi già risolti spariscono da soli.
+			$q = array_values( array_unique( array_merge( array( 'pages' ), $q ) ) );
+			self::save( array( 'version' => CVM_VERSION, 'queue' => $q ) );
+		}
 		if ( ! $q ) {
 			return;
 		}

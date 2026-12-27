@@ -54,6 +54,10 @@ final class Bookings {
 			throw new \InvalidArgumentException( 'Prenotazione senza uid o con date non valide.' );
 		}
 
+		if ( 'smoobu' === $b['source'] && 'confirmed' === $b['status'] && in_array( $b['uid'], (array) get_option( 'cvm_cancelled_by_hand', array() ), true ) ) {
+			$b['status'] = 'cancelled'; // Su Smoobu è rimasta confermata, sul portale no.
+		}
+
 		$existing = self::find_by_uid( $b['uid'] );
 		$now      = Util::now_mysql();
 		$row      = array_intersect_key( $b, array_flip( self::FIELDS ) );
@@ -108,6 +112,25 @@ final class Bookings {
 			'before' => $existing,
 			'after'  => self::find( (int) $existing['id'] ) ?? $row,
 		);
+	}
+
+	/** Solo soggiorni passati letti da Smoobu: le date future non si liberano da qui. @param array<string,mixed> $b */
+	public static function can_mark( array $b ): bool {
+		return 'smoobu' === $b['source'] && in_array( $b['status'], array( 'confirmed', 'cancelled' ), true ) && (string) $b['departure'] <= Util::today() && ( 'confirmed' === $b['status'] || in_array( $b['uid'], (array) get_option( 'cvm_cancelled_by_hand', array() ), true ) );
+	}
+
+	/** Segna cancellato un soggiorno passato, o torna indietro. Non cancella dati e non avvisa nessuno. */
+	public static function mark_cancelled( int $id, bool $on ): bool {
+		global $wpdb;
+		$b = self::find( $id );
+		if ( ! $b || ! self::can_mark( $b ) ) {
+			return false;
+		}
+		$list = array_values( array_diff( (array) get_option( 'cvm_cancelled_by_hand', array() ), array( $b['uid'] ) ) );
+		update_option( 'cvm_cancelled_by_hand', $on ? array_merge( $list, array( $b['uid'] ) ) : $list, false );
+		$wpdb->update( self::table(), array( 'status' => $on ? 'cancelled' : 'confirmed', 'updated_at' => Util::now_mysql() ), array( 'id' => $id ) );
+		\CVM\Log::info( 'admin', $on ? 'Prenotazione segnata come cancellata' : 'Prenotazione rimessa confermata', array( 'booking_id' => $id ) );
+		return true;
 	}
 
 	/** Lingua della stessa prenotazione letta da Smoobu. @param array<string,mixed> $b */
