@@ -130,6 +130,31 @@ final class Shield {
 		}
 	}
 
+	/**
+	 * Un errore di un plugin che non c'è più, è spento o è stato aggiornato dopo non è una cosa da sistemare.
+	 * Se l'aggiornamento non l'ha risolto, l'errore si ripete e torna nell'elenco con la data nuova.
+	 *
+	 * @param array<string,mixed> $e
+	 */
+	public static function solved( array $e ): bool {
+		$who = (string) ( $e['who'] ?? '' );
+		if ( '' === $who ) {
+			return false;
+		}
+		foreach ( array( WP_PLUGIN_DIR, WPMU_PLUGIN_DIR, get_theme_root() ) as $root ) {
+			$path = $root . '/' . $who;
+			if ( ! file_exists( $path ) ) {
+				continue;
+			}
+			if ( WP_PLUGIN_DIR === $root && is_dir( $path ) && ! array_filter( (array) get_option( 'active_plugins', array() ), static fn( $p ) => str_starts_with( (string) $p, $who . '/' ) ) ) {
+				return true;
+			}
+			clearstatcache( true, $path );
+			return (int) filemtime( $path ) > (int) $e['at']; // La cartella nasce di nuovo a ogni aggiornamento.
+		}
+		return true;
+	}
+
 	/** Plugin o tema a cui appartiene un file; vuoto = WordPress. */
 	public static function owner( string $file ): string {
 		return preg_match( '#/wp-content/(?:plugins|themes|mu-plugins)/([^/]+)#', str_replace( '\\', '/', $file ), $m ) ? $m[1] : '';

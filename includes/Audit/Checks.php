@@ -278,9 +278,9 @@ final class Checks {
 		if ( $slow ) {
 			$o[] = self::row( 'slow', 'warn', 'Pagine lente', implode( "\n", $slow ) );
 		}
-		$err = array_filter( (array) get_option( Shield::FATAL, array() ), static fn( $e ) => $e['at'] > time() - 14 * DAY_IN_SECONDS );
+		$err = array_filter( (array) get_option( Shield::FATAL, array() ), static fn( $e ) => $e['at'] > time() - 14 * DAY_IN_SECONDS && ! Shield::solved( $e ) );
 		$txt = array_map( static fn( $e ) => wp_date( 'j M H:i', $e['at'] ) . ' · ' . ( $e['who'] ?: 'WordPress' ) . ' · ' . $e['text'] . ' (' . $e['where'] . ( $e['n'] > 1 ? ', ' . $e['n'] . ' volte' : '' ) . ')', $err );
-		$o[] = $err ? self::row( 'fatal', 'bad', 'Errori che hanno bloccato una pagina negli ultimi 14 giorni', implode( "\n", array_slice( $txt, 0, 6 ) ) ) : self::row( 'fatal', 'ok', 'Nessun errore bloccante negli ultimi 14 giorni', 'Il registro parte dalla versione 0.39.' );
+		$o[] = $err ? self::row( 'fatal', 'bad', 'Errori che hanno bloccato una pagina negli ultimi 14 giorni', implode( "\n", array_slice( $txt, 0, 6 ) ) ) + array( 'key' => implode( ',', array_keys( $err ) ) ) : self::row( 'fatal', 'ok', 'Nessun errore bloccante negli ultimi 14 giorni', 'Non contano quelli di plugin poi aggiornati, spenti o tolti.' );
 		$t   = (int) wp_next_scheduled( 'cvm_sync_tick' );
 		$o[] = $t && $t > time() - HOUR_IN_SECONDS ? self::row( 'cron', 'ok', 'Le operazioni automatiche girano' ) : self::row( 'cron', 'bad', 'Le operazioni automatiche sono ferme', 'Prezzi, messaggi e prenotazioni potrebbero non aggiornarsi.' );
 		return $o;

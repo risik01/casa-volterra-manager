@@ -75,16 +75,26 @@ final class Module {
 		return $o;
 	}
 
+	/** @param array<string,string> $i Un errore diverso è un problema nuovo anche se il titolo è lo stesso. */
+	private static function key( array $i ): string {
+		return md5( $i['id'] . $i['title'] . ( $i['key'] ?? '' ) );
+	}
+
 	private static function tell(): void {
 		$bad  = self::bad();
-		$keys = array_map( static fn( $i ) => md5( $i['id'] . $i['title'] ), $bad );
+		$keys = array_map( static fn( $i ) => self::key( $i ), $bad );
 		$old  = (array) ( self::state()['told'] ?? array() );
-		$new  = array_values( array_filter( $bad, static fn( $i ) => ! in_array( md5( $i['id'] . $i['title'] ), $old, true ) ) );
+		$new  = array_values( array_filter( $bad, static fn( $i ) => ! in_array( self::key( $i ), $old, true ) ) );
 		self::save( array( 'told' => $keys ) );
 		if ( $new ) {
 			$lines = array( 'Il controllo automatico del sito ha trovato:', '' );
 			foreach ( $new as $i ) {
 				$lines[] = '• ' . $i['title'];
+				foreach ( array_slice( explode( "\n", (string) ( $i['text'] ?? '' ) ), 0, 3 ) as $x ) {
+					if ( '' !== $x ) {
+						$lines[] = '   ' . $x;
+					}
+				}
 			}
 			$lines[] = '';
 			$lines[] = admin_url( 'admin.php?page=cvm-audit' );

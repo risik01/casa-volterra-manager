@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.45.1
+- Controllo sito: non segnala più errori di plugin poi aggiornati, spenti o tolti. L'email dice subito che cosa non va.
+
 ## 0.45.0
 - Google Analytics conta tutte le visite, anche di chi non accetta i cookie: le manda il server, senza cookie e senza indirizzo IP. Serve una chiave, in Sito nuovo → Google.
 - La pagina privacy si aggiorna da sola quando cambia Analytics.
