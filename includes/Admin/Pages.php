@@ -357,10 +357,16 @@ final class Pages {
 		echo '<dt>Telefono</dt><dd>' . ( '' !== (string) $b['phone'] ? '<a href="tel:' . esc_attr( preg_replace( '/[^0-9+]/', '', (string) $b['phone'] ) ) . '">' . esc_html( (string) $b['phone'] ) . '</a>' : '—' ) . '</dd>';
 		echo '</dl></section>';
 
+		StatsPage::guest_card( $b );
+		$stay = 'confirmed' === $b['status'] ? \CVM\Stats\Report::of( (int) $b['id'] ) : null;
+		if ( $stay ) { // Anche gli importi letti sul portale o da Smoobu.
+			$b['total']      = $stay['gross'];
+			$b['commission'] = $stay['commission'];
+		}
 		$net = (float) $b['total'] - (float) $b['commission'];
 		echo '<section class="cvm-card"><h2>Importi</h2><dl class="cvm-dl">';
 		echo '<dt>Totale</dt><dd>' . esc_html( Util::money( (float) $b['total'], $currency ) ) . '</dd>';
-		echo '<dt>Commissione</dt><dd>' . esc_html( Util::money( (float) $b['commission'], $currency ) ) . '</dd>';
+		echo '<dt>Commissione</dt><dd>' . esc_html( $stay && 'manca' === $stay['how'] ? 'Non si sa' : Util::money( (float) $b['commission'], $currency ) . ( $stay && 'stima' === $stay['how'] ? ' (stimata)' : '' ) ) . '</dd>';
 		echo '<dt>Netto</dt><dd><strong>' . esc_html( Util::money( $net, $currency ) ) . '</strong></dd>';
 		echo '</dl></section>';
 

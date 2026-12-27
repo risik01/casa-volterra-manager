@@ -139,6 +139,7 @@ final class Settings {
 		$s += Motourist\Service::schema();
 		$s += App\Module::schema();
 		$s['stats.cleaning_cost'] = array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 1000, 'step' => 1, 'unit' => '€ a soggiorno', 'label' => 'Quanto ti costa una pulizia', 'help' => 'Se lo scrivi, il guadagno viene calcolato tolta anche questa spesa.' );
+		$s['stats.booking_id'] = array( 'type' => 'text', 'default' => '', 'label' => 'Numero della struttura su Booking', 'help' => 'È accanto al nome della casa, in alto su Booking. Serve al pulsante "Vedi il profilo su Booking" nelle prenotazioni.' );
 		foreach ( Modules::all() as $id => $m ) {
 			if ( empty( $m['core'] ) && empty( $m['planned'] ) ) {
 				$s[ "modules.{$id}" ] = array( 'type' => 'bool', 'default' => $m['default'] ?? true, 'label' => $m['name'] );

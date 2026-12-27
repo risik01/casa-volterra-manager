@@ -39,7 +39,7 @@ final class Report {
 			return self::$data;
 		}
 		global $wpdb;
-		$all   = (array) $wpdb->get_results( 'SELECT id, uid, source, channel, channel_ref, unit_id, status, arrival, departure, nights, adults, children, first_name, last_name, email, country, lang, total, commission, booked_at, quote, IF(channel = \'other\', raw, NULL) AS raw FROM ' . Bookings::table() . " WHERE is_simulated = 0 AND status IN ('confirmed','cancelled') AND channel <> 'block' AND uid NOT LIKE 'test:%' ORDER BY arrival", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$all   = (array) $wpdb->get_results( 'SELECT id, uid, source, channel, channel_ref, unit_id, status, arrival, departure, nights, adults, children, first_name, last_name, email, country, lang, total, commission, booked_at, quote, IF(channel = \'other\' OR ( source = \'beds24\' AND channel = \'booking\' ), raw, NULL) AS raw FROM ' . Bookings::table() . " WHERE is_simulated = 0 AND status IN ('confirmed','cancelled') AND channel <> 'block' AND uid NOT LIKE 'test:%' ORDER BY arrival", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$money = Money::all();
 		$check = array_column( (array) $wpdb->get_results( 'SELECT booking_id, summary, tax_paid, tax_refunded FROM ' . Installer::table( 'checkins' ), ARRAY_A ), null, 'booking_id' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$old   = array();
@@ -57,6 +57,15 @@ final class Report {
 		$stays = array();
 		foreach ( Bookings::dedupe( array_merge( ...array_values( $twins ) ?: array( array() ) ) ) as $b ) {
 			$stays[] = self::stay( $b, $twins[ $b['arrival'] . '|' . $b['departure'] ], $money, $check, $old );
+		}
+		$known = array(); // Il numero di una tariffa vale per tutte le prenotazioni che ce l'hanno.
+		foreach ( $stays as $r ) {
+			if ( '' !== $r['rate'] && null !== $r['refund'] ) {
+				$known[ $r['rate'] ] = $r['refund'];
+			}
+		}
+		foreach ( $stays as $i => $r ) {
+			$stays[ $i ]['refund'] = $r['refund'] ?? $known[ $r['rate'] ] ?? null;
 		}
 		$gone = array();
 		foreach ( $all as $b ) {
@@ -90,6 +99,7 @@ final class Report {
 		$comm  = (float) $b['commission'];
 		$ci    = null;
 		$via   = '';
+		$rate  = array( 'genius' => null, 'pct' => null, 'refundable' => null, 'rate' => '' );
 		foreach ( $twins as $t ) {
 			$m    += array_filter( $money[ $t['uid'] ] ?? array(), static fn( $v ) => null !== $v ); // Le due copie si completano a vicenda.
 			$gross = $gross > 0 ? $gross : (float) $t['total'];
@@ -97,6 +107,11 @@ final class Report {
 			$via   = $via ?: ( is_array( $other ) ? (string) ( $other['name'] ?? '' ) : (string) $other );
 			$comm  = $comm > 0 ? $comm : (float) $t['commission'];
 			$ci    = $ci ?? $check[ $t['id'] ] ?? null;
+			if ( 'booking' === $t['channel'] && $t['raw'] ) {
+				foreach ( Portal::from_beds24( (string) $t['raw'] ) as $k => $v ) {
+					$rate[ $k ] = $rate[ $k ] ?: $v ?? $rate[ $k ];
+				}
+			}
 			foreach ( array( 'adults', 'lang', 'country', 'booked_at' ) as $k ) {
 				$b[ $k ] = $b[ $k ] ?: $t[ $k ];
 			}
@@ -124,6 +139,10 @@ final class Report {
 				$how  = 'manca';
 			}
 		}
+		if ( (float) ( $m['portal_commission'] ?? 0 ) > 0 ) { // Letta sul portale: vale più di tutte.
+			$comm = (float) $m['portal_commission'];
+			$how  = 'vera';
+		}
 		$h   = $old[ $b['arrival'] ] ?? null;
 		unset( $old[ $b['arrival'] ] );
 		$sum = (array) json_decode( (string) ( $ci['summary'] ?? '' ), true );
@@ -131,7 +150,14 @@ final class Report {
 		return array(
 			'id'       => (int) $b['id'],
 			'uid'      => $b['uid'],
+			'ids'      => array_map( 'intval', array_column( $twins, 'id' ) ),
 			'via'      => 'other' === $ch ? $via : '',
+			'genius'   => 'booking' !== $ch ? null : ( isset( $m['genius'] ) ? (bool) $m['genius'] : ( null === $rate['genius'] ? null : (bool) $rate['genius'] ) ),
+			'pct'      => 'booking' !== $ch ? null : ( isset( $m['genius_pct'] ) ? (int) $m['genius_pct'] : $rate['pct'] ),
+			'refund'   => 'booking' !== $ch ? null : ( isset( $m['refundable'] ) ? (bool) $m['refundable'] : ( null === $rate['refundable'] ? null : (bool) $rate['refundable'] ) ),
+			'rate'     => $rate['rate'],
+			'profile'  => ( $m['profile_until'] ?? '' ) >= Util::today() ? (array) json_decode( (string) ( $m['profile'] ?? '' ), true ) : array(),
+			'profile_until' => (string) ( $m['profile_until'] ?? '' ),
 			'arrival'  => $b['arrival'],
 			'departure' => $b['departure'],
 			'nights'   => (int) $b['nights'],
@@ -201,13 +227,34 @@ final class Report {
 		return $o;
 	}
 
+	/** Il soggiorno di una prenotazione. @return array<string,mixed>|null */
+	public static function of( int $id ): ?array {
+		foreach ( self::data()['stays'] as $r ) {
+			if ( in_array( $id, $r['ids'], true ) ) {
+				return $r;
+			}
+		}
+		return null;
+	}
+
+	/** La stessa persona ha lo stesso valore. Vuoto quando c'è solo il nome: non basta. @param array<string,mixed> $r */
+	private static function person( array $r ): string {
+		return $r['email'] ?: ( str_contains( $r['name'], ' ' ) ? mb_strtolower( $r['name'] ) : '' );
+	}
+
+	/** Le altre volte che è stato qui. @param array<string,mixed> $r @return string[] date di arrivo */
+	public static function before( array $r ): array {
+		$k = self::person( $r );
+		return '' === $k ? array() : array_column( array_filter( self::data()['stays'], static fn( $x ) => $x['arrival'] < $r['arrival'] && self::person( $x ) === $k ), 'arrival' );
+	}
+
 	/** Chi è venuto più di una volta. @return array<int,array{name:string,times:int,gross:float,last:string}> */
 	public static function returning(): array {
 		$g = array();
 		foreach ( self::data()['stays'] as $r ) {
-			$k = $r['email'] ?: mb_strtolower( $r['name'] );
-			if ( ! str_contains( $r['name'], ' ' ) && ! $r['email'] ) {
-				continue; // Solo il nome non basta a dire che è la stessa persona.
+			$k = self::person( $r );
+			if ( '' === $k ) {
+				continue;
 			}
 			$g[ $k ] = array( 'name' => $r['name'], 'times' => ( $g[ $k ]['times'] ?? 0 ) + 1, 'gross' => ( $g[ $k ]['gross'] ?? 0 ) + $r['gross'], 'last' => $r['arrival'] );
 		}

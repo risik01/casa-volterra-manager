@@ -80,6 +80,7 @@ final class Plugin {
 		Motourist\Certification::init();
 		Updater::init();
 
+		Stats\Portal::init(); // Anche fuori dalla bacheca: ogni giorno toglie i profili scaduti.
 		if ( is_admin() ) {
 			Admin::init();
 		}

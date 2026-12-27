@@ -612,6 +612,9 @@ fieldset .cvm-check { display: flex; margin: 0 0 6px; }
 .cvm-st-table tbody th { font-weight: 500; }
 .cvm-st-table tfoot th { font-weight: 700; border-top: 2px solid var(--cvm-border); }
 .cvm-st-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.cvm-st-genius { background: #0a4bb8; color: #fff; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; }
+.cvm-st-nr { background: #ececee; color: #1d2327; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; }
+.cvm-st-profile { list-style: disc; margin: 0 0 8px 18px; }
 .cvm-st-half { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-bottom: 16px; }
 .cvm-st-stays .cvm-table-scroll { max-height: 560px; overflow: auto; }
 .cvm-st-stays thead th { position: sticky; top: 0; background: #fff; }

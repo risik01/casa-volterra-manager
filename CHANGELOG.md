@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+- Statistiche: chi ha usato lo sconto Genius e quanto è costato, chi ha scelto la cancellazione gratuita e chi la tariffa non rimborsabile. Per le prenotazioni nuove il dato arriva da Beds24.
+- Scheda prenotazione: riquadro "Chi è", con le volte che è già stato qui, sconto, tariffa e le info di Booking sull'ospite. Le info si tolgono da sole nel giorno in cui scadono su Booking.
+- La commissione letta sul portale vale più di quella stimata o arrivata da Smoobu.
+
 ## 1.1.2
 - Statistiche: un soggiorno presente sia da Smoobu sia da Beds24 unisce gli importi delle due copie.
 

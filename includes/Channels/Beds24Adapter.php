@@ -56,6 +56,7 @@ final class Beds24Adapter implements ChannelAdapter {
 		$query = array(
 			'departureFrom' => $from,
 			'arrivalTo'     => Util::add_days( $to, -1 ),
+			'includeInfoItems' => true, // Qui Booking segna gli ospiti Genius.
 		);
 		$room = $this->room_id();
 		if ( '' !== $room ) {

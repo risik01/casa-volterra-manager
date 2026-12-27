@@ -17,6 +17,7 @@ final class StatsPage {
 
 	public static function init(): void {
 		add_action( 'admin_post_cvm_stats_csv', array( self::class, 'csv' ) );
+		add_action( 'admin_post_cvm_stats_portal', array( self::class, 'save_portal' ) );
 		add_action( 'admin_post_cvm_stats_hand', array( self::class, 'save_hand' ) );
 	}
 
@@ -166,6 +167,9 @@ final class StatsPage {
 		if ( ! Report::data()['stays'] ) {
 			echo '<p class="cvm-empty">Ancora nessuna prenotazione da contare.</p></div>';
 			return;
+		}
+		if ( isset( $_GET['letti'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			echo '<div class="notice notice-success inline"><p>Prenotazioni aggiornate: ' . (int) $_GET['letti'] . '. Numeri non trovati: ' . (int) ( $_GET['ignoti'] ?? 0 ) . '.</p></div>'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		}
 		self::missing();
 		echo '<form class="cvm-st-filters" method="get"><input type="hidden" name="page" value="cvm-stats"><label>Periodo <select name="anno"><option value="tutto">Tutti gli anni</option>';
@@ -360,6 +364,7 @@ final class StatsPage {
 		$list( $lead, 'Quando prenotano' );
 		$list( $lang, 'Lingua' );
 		echo '</div>';
+		self::genius( $rows );
 		$back = Report::returning();
 		if ( $back ) {
 			echo '<details><summary>' . count( $back ) . ( 1 === count( $back ) ? ' ospite è tornato' : ' ospiti sono tornati' ) . ' (tutti gli anni)</summary>';
@@ -370,11 +375,106 @@ final class StatsPage {
 	}
 
 	/** @param array<int,array<string,mixed>> $rows */
+	private static function genius( array $rows ): void {
+		$b = array_filter( $rows, static fn( $r ) => 'booking' === $r['channel'] );
+		if ( ! $b ) {
+			return;
+		}
+		$split = static function ( string $key, array $names, string $head ) use ( $b ): void {
+			$known = array_filter( $b, static fn( $r ) => null !== $r[ $key ] );
+			$out   = array();
+			foreach ( $names as $l => $v ) {
+				$x = array_filter( $known, static fn( $r ) => $v === $r[ $key ] );
+				if ( $x ) {
+					$s     = Report::sum( $x );
+					$out[] = array( esc_html( $l ), self::num( $s['n'] ), self::num( $s['n'] / count( $known ) * 100 ) . '%', self::eur( $s['gross'], 2 ), self::eur( $s['adr'], 2 ), self::num( $s['stay'], 1 ) );
+				}
+			}
+			if ( $out ) {
+				self::table( array( $head, 'Prenotazioni', 'Peso', 'Incassato', 'A notte', 'Notti medie' ), $out );
+			}
+			if ( count( $known ) < count( $b ) ) {
+				echo '<p class="description">Si sa per ' . count( $known ) . ' prenotazioni di Booking su ' . count( $b ) . '.</p>';
+			}
+		};
+		echo '<h3>Booking: sconto Genius</h3>';
+		$split( 'genius', array( 'Con sconto Genius' => true, 'Senza' => false ), 'Ospiti' );
+		$with = array_filter( $b, static fn( $r ) => $r['pct'] && $r['gross'] > 0 );
+		if ( $with ) {
+			$lost = array_sum( array_map( array( self::class, 'genius_cost' ), $with ) );
+			echo '<p>In ' . count( $with ) . ( 1 === count( $with ) ? ' prenotazione' : ' prenotazioni' ) . ' di cui si conosce la percentuale, lo sconto Genius ti è costato circa <strong>' . esc_html( self::eur( $lost, 2 ) ) . '</strong> (in media ' . esc_html( self::num( array_sum( array_column( $with, 'pct' ) ) / count( $with ) ) ) . '%).</p>';
+		}
+		echo '<h3>Booking: cancellazione</h3>';
+		$split( 'refund', array( 'Cancellazione gratuita' => true, 'Non rimborsabile' => false ), 'Tariffa scelta' );
+		echo '<details><summary>Completa con i dati di Booking</summary><p class="description">Una riga per prenotazione: <code>numero; sconto Genius; commissione; tariffa</code>, per esempio <code>1234567890; 15%; 30,00; non rimborsabile</code>. Al posto dello sconto puoi scrivere sì o no. Quello che non sai, lascialo vuoto.</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cvm_stats_portal">';
+		wp_nonce_field( 'cvm_stats_portal' );
+		echo '<label class="screen-reader-text" for="cvm-st-portal">Righe da Booking</label><textarea id="cvm-st-portal" name="righe" rows="5" class="large-text code"></textarea><p><button class="button">Salva i dati di Booking</button></p></form>';
+		Form::open( 'stats-booking', array( 'stats.booking_id' ), 'cvm-stats' );
+		Form::table( array( 'stats.booking_id' ) );
+		Form::close( 'Salva' );
+		echo '</details>';
+	}
+
+	/** Quanto avrebbe pagato in più senza lo sconto. @param array<string,mixed> $r */
+	private static function genius_cost( array $r ): float {
+		return $r['pct'] > 0 && $r['pct'] < 100 ? round( ( $r['gross'] - (float) $r['cleaning'] ) * $r['pct'] / ( 100 - $r['pct'] ), 2 ) : 0.0;
+	}
+
+	public static function save_portal(): void {
+		check_admin_referer( 'cvm_stats_portal' );
+		if ( ! current_user_can( Installer::CAP_MANAGE ) ) {
+			wp_die( 'Non autorizzato.', 403 );
+		}
+		$r = \CVM\Stats\Portal::rows( sanitize_textarea_field( wp_unslash( $_POST['righe'] ?? '' ) ) );
+		wp_safe_redirect( admin_url( 'admin.php?page=cvm-stats&anno=tutto&portale=booking&letti=' . $r['ok'] . '&ignoti=' . count( $r['unknown'] ) ) );
+		exit;
+	}
+
+	/** Che cosa si sa dell'ospite, nella scheda della prenotazione. @param array<string,mixed> $b */
+	public static function guest_card( array $b ): void {
+		$r = 'confirmed' === $b['status'] ? Report::of( (int) $b['id'] ) : null;
+		if ( ! $r ) {
+			return;
+		}
+		$past = Report::before( $r );
+		$book = 'booking' === $r['channel'];
+		echo '<section class="cvm-card" id="cvm-chi"><h2>Chi è</h2>';
+		$msg = isset( $_GET['profilo'] ) ? sanitize_key( wp_unslash( $_GET['profilo'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$say = array( 'ok' => 'Salvato.', 'altra' => 'Questa pagina è di un\'altra prenotazione: il numero non corrisponde. Non ho salvato niente.', 'vuota' => 'Nel testo non ho trovato né la tariffa né le info sull\'ospite. Copia di nuovo la pagina di Booking, in italiano.', 'tardi' => 'Queste info su Booking sono già scadute: non si possono tenere.' );
+		if ( isset( $say[ $msg ] ) ) {
+			echo '<div class="notice inline notice-' . ( 'ok' === $msg ? 'success' : 'error' ) . '"><p>' . esc_html( $say[ $msg ] ) . '</p></div>';
+		}
+		echo '<dl class="cvm-dl"><dt>Già stato qui</dt><dd>' . ( $past ? count( $past ) . ( 1 === count( $past ) ? ' volta' : ' volte' ) . ', l\'ultima il ' . esc_html( Util::format_date_it( max( $past ), false ) ) : 'No, è la prima volta' ) . '</dd>';
+		if ( $book ) {
+			$cost = $r['gross'] > 0 && $r['pct'] ? self::genius_cost( $r ) : 0;
+			echo '<dt>Sconto Genius</dt><dd>' . esc_html( null === $r['genius'] ? 'Non si sa' : ( $r['genius'] ? ( $r['pct'] ? $r['pct'] . '%, circa ' . self::eur( $cost, 2 ) . ' in meno' : 'Sì' ) : 'No' ) ) . '</dd>';
+			echo '<dt>Cancellazione</dt><dd>' . esc_html( null === $r['refund'] ? 'Non si sa' : ( $r['refund'] ? 'Gratuita entro il limite' : 'Non rimborsabile' ) ) . '</dd>';
+		}
+		echo '</dl>';
+		if ( $r['profile'] ) {
+			echo '<h3>Secondo Booking</h3><ul class="cvm-st-profile">';
+			foreach ( $r['profile'] as $l ) {
+				$l = preg_replace( "/^L'ospite /u", '', (string) $l );
+				echo '<li>' . esc_html( mb_strtoupper( mb_substr( $l, 0, 1 ) ) . mb_substr( $l, 1 ) ) . '</li>';
+			}
+			echo '</ul><p class="description">Visibile fino al ' . esc_html( Util::format_date_it( $r['profile_until'], false ) ) . ', come su Booking. Poi si toglie da solo.</p>';
+		}
+		$ref = (string) $b['channel_ref'];
+		if ( $book && preg_match( '/^\d{6,}$/', $ref ) ) {
+			$hid = preg_replace( '/\D/', '', (string) Settings::get( 'stats.booking_id', '' ) );
+			echo '<details' . ( $r['profile'] ? '' : ' open' ) . '><summary>Porta qui le info di Booking</summary><ol><li>' . ( $hid ? '<a target="_blank" rel="noopener noreferrer" href="' . esc_url( 'https://admin.booking.com/hotel/hoteladmin/extranet_ng/manage/booking.html?lang=it&hotel_id=' . $hid . '&res_id=' . $ref ) . '">Apri la prenotazione su Booking</a>' : 'Apri la prenotazione su Booking' ) . ' e clicca sul nome dell\'ospite.</li><li>Premi Ctrl+A e poi Ctrl+C: copia tutta la pagina.</li><li>Incolla qui e salva. Prendo solo info sull\'ospite, tariffa, sconto e commissione.</li></ol><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cvm_booking_page"><input type="hidden" name="booking_id" value="' . (int) $b['id'] . '">';
+			wp_nonce_field( 'cvm_booking_page' );
+			echo '<label class="screen-reader-text" for="cvm-chi-testo">Pagina di Booking</label><textarea id="cvm-chi-testo" name="pagina" rows="3" class="large-text" placeholder="Incolla qui"></textarea><p><button class="button">Salva le info</button></p></form></details>';
+		}
+		echo '</section>';
+	}
+
+	/** @param array<int,array<string,mixed>> $rows */
 	private static function stays( array $rows ): void {
 		echo '<section class="cvm-card cvm-section"><h2>Ospite per ospite</h2><p><label for="cvm-st-find">Cerca</label> <input type="search" id="cvm-st-find" placeholder="Nome o portale"></p>';
 		$out = array();
 		foreach ( array_reverse( $rows ) as $r ) {
-			$out[] = array( '<a href="' . esc_url( admin_url( 'admin.php?page=cvm-bookings&booking=' . $r['id'] ) ) . '">' . esc_html( $r['name'] ) . '</a>', esc_html( Util::format_date_it( $r['arrival'], false ) ), self::dot( $r['channel'] ) . ( $r['via'] ? ' (' . esc_html( $r['via'] ) . ')' : '' ), self::num( $r['nights'] ), $r['guests'] ? self::num( $r['guests'] ) : '—', self::eur( $r['gross'], 2 ), null === $r['cleaning'] ? '—' : self::eur( $r['cleaning'], 2 ), ( self::HOW[ $r['how'] ] ?? '' ) . ( 'manca' === $r['how'] ? '' : ' ' . self::eur( $r['commission'], 2 ) ), self::eur( $r['net'], 2 ), null === $r['tax'] ? '—' : self::eur( $r['tax'], 2 ) );
+			$out[] = array( '<a href="' . esc_url( admin_url( 'admin.php?page=cvm-bookings&booking=' . $r['id'] ) ) . '">' . esc_html( $r['name'] ) . '</a>' . ( $r['genius'] ? ' <span class="cvm-st-genius">Genius' . ( $r['pct'] ? ' −' . (int) $r['pct'] . '%' : '' ) . '</span>' : '' ) . ( false === $r['refund'] ? ' <span class="cvm-st-nr">Non rimborsabile</span>' : '' ), esc_html( Util::format_date_it( $r['arrival'], false ) ), self::dot( $r['channel'] ) . ( $r['via'] ? ' (' . esc_html( $r['via'] ) . ')' : '' ), self::num( $r['nights'] ), $r['guests'] ? self::num( $r['guests'] ) : '—', self::eur( $r['gross'], 2 ), null === $r['cleaning'] ? '—' : self::eur( $r['cleaning'], 2 ), ( self::HOW[ $r['how'] ] ?? '' ) . ( 'manca' === $r['how'] ? '' : ' ' . self::eur( $r['commission'], 2 ) ), self::eur( $r['net'], 2 ), null === $r['tax'] ? '—' : self::eur( $r['tax'], 2 ) );
 		}
 		echo '<div class="cvm-st-stays">';
 		self::table( array( 'Ospite', 'Arrivo', 'Portale', 'Notti', 'Persone', 'Ha pagato', 'di cui pulizie', 'Commissione', 'Ti resta', 'Tassa' ), $out );
@@ -440,11 +540,11 @@ final class StatsPage {
 	/** @param array<int,array<string,mixed>> $rows */
 	public static function csv_text( array $rows ): string {
 		$f = fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-		fputcsv( $f, array( 'Arrivo', 'Partenza', 'Ospite', 'Portale', 'Notti', 'Persone', 'Ha pagato', 'di cui pulizie', 'di cui supplementi', 'Sconti', 'Commissione', 'Origine commissione', 'Ti resta', 'Tassa di soggiorno', 'Persone paganti', 'Esenti' ), ';', '"', '' );
+		fputcsv( $f, array( 'Arrivo', 'Partenza', 'Ospite', 'Portale', 'Notti', 'Persone', 'Ha pagato', 'di cui pulizie', 'di cui supplementi', 'Sconti', 'Commissione', 'Origine commissione', 'Ti resta', 'Tassa di soggiorno', 'Persone paganti', 'Esenti', 'Genius', 'Sconto Genius %', 'Cancellazione' ), ';', '"', '' );
 		$m = static fn( $v ): string => null === $v ? '' : number_format( (float) $v, 2, ',', '' );
 		foreach ( $rows as $r ) {
 			$name = preg_match( '/^[=+\-@\t]/', $r['name'] ) ? "'" . $r['name'] : $r['name']; // In Excel diventerebbe una formula.
-			fputcsv( $f, array( $r['arrival'], $r['departure'], $name, Channels::label( $r['channel'] ) . ( ! empty( $r['via'] ) ? ' (' . $r['via'] . ')' : '' ), $r['nights'], $r['guests'], $m( $r['gross'] ), $m( $r['cleaning'] ), $m( $r['extras'] ), $m( $r['discount'] ), 'manca' === $r['how'] ? '' : $m( $r['commission'] ), array( 'vera' => 'dal portale', 'stima' => 'stimata', 'manca' => 'non nota' )[ $r['how'] ], $m( $r['net'] ), $m( $r['tax'] ), $r['paying'], $r['exempt'] ), ';', '"', '' );
+			fputcsv( $f, array( $r['arrival'], $r['departure'], $name, Channels::label( $r['channel'] ) . ( ! empty( $r['via'] ) ? ' (' . $r['via'] . ')' : '' ), $r['nights'], $r['guests'], $m( $r['gross'] ), $m( $r['cleaning'] ), $m( $r['extras'] ), $m( $r['discount'] ), 'manca' === $r['how'] ? '' : $m( $r['commission'] ), array( 'vera' => 'dal portale', 'stima' => 'stimata', 'manca' => 'non nota' )[ $r['how'] ], $m( $r['net'] ), $m( $r['tax'] ), $r['paying'], $r['exempt'], null === ( $r['genius'] ?? null ) ? '' : ( $r['genius'] ? 'sì' : 'no' ), (string) ( $r['pct'] ?? '' ), null === ( $r['refund'] ?? null ) ? '' : ( $r['refund'] ? 'gratuita' : 'non rimborsabile' ) ), ';', '"', '' );
 		}
 		rewind( $f );
 		$o = "\xEF\xBB\xBF" . stream_get_contents( $f );

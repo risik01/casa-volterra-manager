@@ -9,7 +9,7 @@ use CVM\Util;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Di che cosa è fatto il prezzo di ogni prenotazione: pulizie, supplementi, sconti, commissione. Arriva da Smoobu e resta qui anche dopo la disdetta. Nessuna funzione lo cancella. */
+/** Di che cosa è fatto il prezzo di ogni prenotazione: pulizie, supplementi, sconti, commissione. Arriva da Smoobu e resta qui anche dopo la disdetta. Nessuna funzione lo cancella, tranne il profilo Booking dell'ospite che scade (Portal::forget). */
 final class Money {
 
 	public const FROM  = '2015-01-01';
@@ -33,6 +33,12 @@ final class Money {
   city_tax decimal(10,2) NULL,
   gross decimal(10,2) NULL,
   guests tinyint(3) unsigned NULL,
+  genius tinyint(1) unsigned NULL,
+  genius_pct tinyint(3) unsigned NULL,
+  refundable tinyint(1) unsigned NULL,
+  portal_commission decimal(10,2) NULL,
+  profile text NULL,
+  profile_until date NULL,
   elements longtext NULL,
   details text NULL,
   fetched_at datetime NULL,
