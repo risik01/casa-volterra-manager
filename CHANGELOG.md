@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.48.0
+- Messaggi: nuovo modello "Nuovo check-in al posto di MyVikey", in sei lingue e con il link personale. Non parte mai da solo: lo scegli tu nella conversazione.
+
 ## 0.47.2
 - Controllo sito: i file in più nella cartella principale si possono segnare come conosciuti (l'avviso torna solo se cambiano) e la pagina che mostra la configurazione del server si può togliere tenendone una copia.
 - Corretto un errore quando un resto di plugin aveva un secondo plugin dentro.

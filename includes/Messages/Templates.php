@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
 final class Templates {
 
 	/**
-	 * anchor: booked = subito dopo la prenotazione; completed = l'ospite ha finito il check-in; accepted = hai accettato i documenti; arrival / departure = giorni rispetto alla data.
+	 * anchor: booked = subito dopo la prenotazione; completed = l'ospite ha finito il check-in; accepted = hai accettato i documenti; manual = solo a mano; arrival / departure = giorni rispetto alla data.
 	 *
 	 * @return array<string,array{label:string,anchor:string,days:int,time:string,it:string,en:string}>
 	 */
@@ -106,6 +106,14 @@ final class Templates {
 				'it'     => "Ciao {name},\ngrazie per aver soggiornato a {property}!\n\nSe ti è piaciuta la casa, una recensione ci aiuta molto.\n\nSperiamo di rivederti a Volterra!\n{host}",
 				'en'     => "Hi {name},\nthank you for staying at {property}!\n\nIf you liked the house, a review helps us a lot.\n\nWe hope to see you again in Volterra!\n{host}",
 			),
+			'switch'   => array(
+				'label'  => 'Nuovo check-in al posto di MyVikey',
+				'anchor' => 'manual', // Parte solo se lo scegli tu.
+				'days'   => 0,
+				'time'   => '',
+				'it'     => "Ciao {name},\nti scrivo per il tuo soggiorno a {property}, dal {arrival} al {departure}.\n\nDal 1° gennaio 2027 il check-in online cambia sistema: non useremo più MyVikey, ma quello del nostro sito. Ti chiedo quindi di non considerare le email di MyVikey che hai ricevuto finora e di tenere conto solo di questo messaggio.\n\n👉 Il tuo nuovo link personale per il check-in:\n{checkin_link}\n\nLa tua prenotazione è confermata e non cambia. Il check-in si completa prima dell'arrivo e bastano pochi minuti: servono i documenti degli ospiti e il pagamento della tassa di soggiorno. Dopo ti mando le informazioni per entrare in casa.\n\nPer qualsiasi dubbio rispondi pure qui.\n{host}",
+				'en'     => "Hi {name},\nI am writing about your stay at {property}, from {arrival} to {departure}.\n\nFrom 1 January 2027 our online check-in moves to a new system: we will no longer use MyVikey, but the one on our own website. Please disregard the MyVikey emails you have received so far and rely only on this message.\n\n👉 Your new personal check-in link:\n{checkin_link}\n\nYour booking is confirmed and nothing about it changes. Check-in is completed before you arrive and takes a few minutes: we need the guests' ID documents and the payment of the tourist tax. After that I will send you the information to enter the house.\n\nIf you have any questions, just reply here.\n{host}",
+			),
 		);
 	}
 
@@ -126,10 +134,10 @@ final class Templates {
 			'messages.retention_months' => array( 'type' => 'int', 'default' => 24, 'min' => 1, 'max' => 120, 'label' => 'Conserva i messaggi per (mesi dopo la partenza)' ),
 		);
 		foreach ( self::defaults() as $k => $t ) {
-			if ( 'accepted' !== $t['anchor'] ) {
+			if ( ! in_array( $t['anchor'], array( 'accepted', 'manual' ), true ) ) {
 				$s[ "messages.{$k}_mode" ] = array( 'type' => 'select', 'default' => 'completed' === $t['anchor'] ? 'auto' : ( in_array( $k, array( 'documents3', 'arrival', 'guide', 'welcome', 'thanks' ), true ) ? 'off' : 'suggest' ), 'options' => 'completed' === $t['anchor'] ? array( 'off' => 'Spento', 'auto' => 'Lo invia da solo' ) : array( 'off' => 'Spento', 'suggest' => 'Lo prepara, approvo io', 'auto' => 'Lo invia da solo' ), 'label' => 'Modalità' );
 			}
-			if ( ! in_array( $t['anchor'], array( 'booked', 'completed', 'accepted' ), true ) ) {
+			if ( ! in_array( $t['anchor'], array( 'booked', 'completed', 'accepted', 'manual' ), true ) ) {
 				$s[ "messages.{$k}_days" ] = array( 'type' => 'int', 'default' => $t['days'], 'min' => -60, 'max' => 30, 'label' => 'arrival' === $t['anchor'] ? 'Giorni dall\'arrivo (−2 = due giorni prima)' : 'Giorni dalla partenza (1 = il giorno dopo)' );
 				$s[ "messages.{$k}_time" ] = array( 'type' => 'time', 'default' => $t['time'], 'label' => 'Ora' );
 			}

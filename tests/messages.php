@@ -295,5 +295,11 @@ Settings::update( array( 'messages' => array( 'ai_mode' => 'off', 'ai_notes' => 
 CVM\Secrets::set( 'anthropic_api_key', '' );
 CVM\Secrets::set( 'lockbox_code', '' );
 Settings::update( array( 'modules' => array( 'guide' => true ) ) );
+$sw = true;
+foreach ( array( 'it', 'en', 'de', 'fr', 'es', 'nl' ) as $l ) {
+	$x  = CVM\Messages\Templates::fill( (string) Settings::get( "messages.switch_{$l}", '' ), CVM\Messages\Templates::sample( $l ) );
+	$sw = $sw && ! $x['missing'] && str_contains( $x['body'], 'cvm_checkin=' ) && 2 === substr_count( $x['body'], 'MyVikey' );
+}
+check( $sw && null === CVM\Messages\Service::due_at( 'switch', array( 'arrival' => '2027-01-03', 'departure' => '2027-01-05' ) ) && ! isset( CVM\Messages\Templates::schema()['messages.switch_mode'] ), 'avviso nuovo check-in: sei lingue, mai da solo' );
 echo "\n{$GLOBALS['p']} superati, {$GLOBALS['f']} falliti\n";
 exit( $GLOBALS['f'] ? 1 : 0 );

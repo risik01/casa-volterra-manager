@@ -265,7 +265,7 @@ final class Service {
 	 */
 	public static function due_at( string $key, array $b ): ?int {
 		$t      = Templates::defaults()[ $key ];
-		if ( in_array( $t['anchor'], array( 'accepted', 'completed' ), true ) ) {
+		if ( in_array( $t['anchor'], array( 'accepted', 'completed', 'manual' ), true ) ) {
 			return null; // Parte quando succede qualcosa, non a orario.
 		}
 		$booked = ! empty( $b['booked_at'] ) ? Util::mysql_to_ts( (string) $b['booked_at'] ) : 0;

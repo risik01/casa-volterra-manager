@@ -278,7 +278,7 @@ final class MessagesPage {
 
 	/** "7 giorni prima dell'arrivo, alle 11:00" @param array<string,mixed> $t */
 	private static function when( string $k, array $t ): string {
-		$fixed = array( 'booked' => 'Appena arriva la prenotazione', 'completed' => 'Appena l\'ospite finisce il check-in', 'accepted' => 'Appena accetti i documenti' );
+		$fixed = array( 'booked' => 'Appena arriva la prenotazione', 'completed' => 'Appena l\'ospite finisce il check-in', 'accepted' => 'Appena accetti i documenti', 'manual' => 'Lo mandi tu dalla conversazione, con "Parti da un modello"' );
 		if ( isset( $fixed[ $t['anchor'] ] ) ) {
 			return $fixed[ $t['anchor'] ];
 		}
@@ -315,8 +315,8 @@ final class MessagesPage {
 		echo '</details></section><div class="cvm-tpls" data-sample="' . esc_attr( (string) wp_json_encode( $sample, JSON_UNESCAPED_UNICODE ) ) . '"><h2>Cosa riceve l\'ospite, in ordine</h2>';
 		foreach ( Templates::defaults() as $k => $t ) {
 			$has  = isset( $schema[ "messages.{$k}_mode" ] );
-			$mode = $has ? (string) Settings::get( "messages.{$k}_mode", $schema[ "messages.{$k}_mode" ]['default'] ) : 'auto';
-			echo '<details class="cvm-card cvm-tpl" data-tpl="' . esc_attr( $k ) . '"><summary><span class="cvm-tpl-dot is-' . esc_attr( $mode ) . '"></span><span><strong>' . esc_html( $t['label'] ) . '</strong><small>' . esc_html( self::when( $k, $t ) ) . '</small></span><em>' . esc_html( $has ? $schema[ "messages.{$k}_mode" ]['options'][ $mode ] : 'Sempre attivo' ) . '</em></summary><div class="cvm-tpl-in"><div>';
+			$mode = $has ? (string) Settings::get( "messages.{$k}_mode", $schema[ "messages.{$k}_mode" ]['default'] ) : ( 'manual' === $t['anchor'] ? 'off' : 'auto' );
+			echo '<details class="cvm-card cvm-tpl" data-tpl="' . esc_attr( $k ) . '"><summary><span class="cvm-tpl-dot is-' . esc_attr( $mode ) . '"></span><span><strong>' . esc_html( $t['label'] ) . '</strong><small>' . esc_html( self::when( $k, $t ) ) . '</small></span><em>' . esc_html( $has ? $schema[ "messages.{$k}_mode" ]['options'][ $mode ] : ( 'manual' === $t['anchor'] ? 'Solo a mano' : 'Sempre attivo' ) ) . '</em></summary><div class="cvm-tpl-in"><div>';
 			if ( $has ) {
 				echo '<p class="cvm-tpl-row"><label for="' . esc_attr( Form::id( "messages.{$k}_mode" ) ) . '">Invio</label> ';
 				Form::control( "messages.{$k}_mode", $schema[ "messages.{$k}_mode" ] );
