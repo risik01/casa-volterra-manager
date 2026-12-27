@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.2
+- Statistiche: un soggiorno presente sia da Smoobu sia da Beds24 unisce gli importi delle due copie.
+
 ## 1.1.1
 - Statistiche: riquadro per completare gli importi delle prenotazioni arrivate senza prezzo (Vrbo via calendario). Chi non ha l'importo non abbassa il prezzo medio.
 

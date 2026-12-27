@@ -267,7 +267,7 @@ final class StatsPage {
 			$n[] = '? In ' . $s['unknown'] . ' prenotazioni la commissione non si conosce e conta zero: "Ti resta" è più alto del vero. Scrivi la percentuale in Collegamenti → Canali per averla stimata.';
 		}
 		if ( $s['no_price'] ) {
-			$n[] = 'Mancano gli importi di ' . $s['no_price'] . ' prenotazioni: contano zero nell\'incassato e non entrano nel prezzo medio.';
+			$n[] = 'Prenotazioni senza importo: ' . $s['no_price'] . '. Contano zero nell\'incassato e non entrano nel prezzo medio.';
 		}
 		$n[] = 'Ogni prenotazione è contata per intero nel mese in cui l\'ospite arriva. Le cancellate non entrano negli importi.';
 		echo '<p class="description cvm-st-notes">' . implode( '<br>', array_map( 'esc_html', $n ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

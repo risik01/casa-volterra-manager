@@ -91,7 +91,7 @@ final class Report {
 		$ci    = null;
 		$via   = '';
 		foreach ( $twins as $t ) {
-			$m     = $m ?: ( $money[ $t['uid'] ] ?? array() );
+			$m    += array_filter( $money[ $t['uid'] ] ?? array(), static fn( $v ) => null !== $v ); // Le due copie si completano a vicenda.
 			$gross = $gross > 0 ? $gross : (float) $t['total'];
 			$other = json_decode( (string) $t['raw'], true )['channel'] ?? '';
 			$via   = $via ?: ( is_array( $other ) ? (string) ( $other['name'] ?? '' ) : (string) $other );
