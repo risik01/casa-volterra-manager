@@ -72,6 +72,22 @@ final class CheckinPage {
 		echo '</div>';
 	}
 
+	/** Polizia e Comune in una riga: collegati o no, e chi fa partire l'invio. */
+	private static function senders(): void {
+		if ( ! Modules::enabled( 'compliance' ) ) {
+			return;
+		}
+		$auto = 'auto' === Settings::get( 'police.mode', 'manual' );
+		$pol  = \CVM\Police\Client::configured();
+		$com  = \CVM\Motourist\Client::configured() && ! \CVM\Motourist\Certification::sandbox();
+		echo '<section class="cvm-card cvm-section"><h2>Invio a Polizia e Comune</h2><p>' . self::pill( $pol, 'Polizia collegata', 'Polizia da collegare' ) . ' ' . self::pill( $com, 'Comune collegato', 'Comune da collegare' ) . ' ' . self::pill( $auto, 'Invio automatico', 'Invii tu con un clic' ) . ( $pol && $com ? '' : ' <a href="' . esc_url( self::url( array( 'tab' => 'collegamenti' ) ) ) . '">Collega</a>' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<details><summary>Cambia</summary>';
+		Form::open( 'police', array( 'police.mode' ), 'cvm-checkin' );
+		Form::table( array( 'police.mode' ) );
+		Form::close( 'Salva' );
+		echo '</details></section>';
+	}
+
 	private static function name( array $b ): string {
 		return trim( $b['first_name'] . ' ' . $b['last_name'] ) ?: 'Ospite';
 	}
@@ -208,7 +224,9 @@ final class CheckinPage {
 		foreach ( self::STEPS as $k => $l ) {
 			echo '<a class="cvm-tile is-' . esc_attr( $k ) . ( $k === $step ? ' is-on' : '' ) . '" href="' . esc_url( self::url( ( $k === $step ? array() : array( 'stato' => $k ) ) + $args ) ) . '"' . ( $k === $step ? ' aria-current="true"' : '' ) . '><strong>' . (int) $count[ $k ] . '</strong><span>' . esc_html( $l ) . '</span><small>' . esc_html( self::HINTS[ $k ] ) . '</small></a>';
 		}
-		echo '</div><section class="cvm-card cvm-section"><form class="cvm-search" method="get" role="search"><input type="hidden" name="page" value="cvm-checkin">' . ( $step ? '<input type="hidden" name="stato" value="' . esc_attr( $step ) . '">' : '' ) . '<label class="cvm-search-q"><span>Cerca</span><input type="search" name="cerca" value="' . esc_attr( $q ) . '" placeholder="Nome, cognome, numero di prenotazione, email, telefono, data"></label><label><span>Portale</span><select name="portale"><option value="">Tutti</option>';
+		echo '</div>';
+		self::senders();
+		echo '<section class="cvm-card cvm-section"><form class="cvm-search" method="get" role="search"><input type="hidden" name="page" value="cvm-checkin">' . ( $step ? '<input type="hidden" name="stato" value="' . esc_attr( $step ) . '">' : '' ) . '<label class="cvm-search-q"><span>Cerca</span><input type="search" name="cerca" value="' . esc_attr( $q ) . '" placeholder="Nome, cognome, numero di prenotazione, email, telefono, data"></label><label><span>Portale</span><select name="portale"><option value="">Tutti</option>';
 		asort( $portals );
 		foreach ( $portals as $k => $l ) {
 			echo '<option value="' . esc_attr( $k ) . '"' . selected( $portal, $k, false ) . '>' . esc_html( $l ) . '</option>';

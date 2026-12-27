@@ -88,7 +88,7 @@ final class Module {
 				$out[] = array( 'type' => 'error', 'text' => 'Schedina per la Polizia, arrivo del ' . Util::format_date_it( (string) $b['arrival'], false ) . ': ' . mb_strtolower( Service::LABELS[ $t ] ) . '.', 'link' => $url );
 			}
 		}
-		if ( \CVM\GoLive::live() && ! \CVM\Motourist\Client::configured() ) {
+		if ( \CVM\GoLive::live() && ( ! \CVM\Motourist\Client::configured() || \CVM\Motourist\Certification::sandbox() ) ) {
 			foreach ( Service::arrivals( 0, 5 ) as $b ) {
 				if ( ! Service::is_test( $b ) && ! \CVM\Checkin\Module::elsewhere( (int) $b['id'] ) ) {
 					$out[] = array( 'type' => 'warning', 'text' => 'Motourist da collegare prima dell\'arrivo del ' . Util::format_date_it( (string) $b['arrival'], false ) . ': senza, il Comune non riceve i dati.', 'link' => $url . '&tab=collegamenti' );

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.6
+- Ospiti: nel cruscotto si vede se Polizia e Comune sono collegati e se l'invio è automatico, e si cambia da lì.
+
 ## 1.0.5
 - Collegamento con Motourist rifatto: cinque caselle spiegate, un solo pulsante che salva e prova. I codici di prova vengono riconosciuti e rifiutati.
 
