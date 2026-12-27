@@ -19,16 +19,37 @@ final class Module {
 		'created'   => 'Nuove prenotazioni',
 		'updated'   => 'Prenotazioni modificate',
 		'cancelled' => 'Prenotazioni cancellate',
+		'checkin'   => 'Check-in compilato e tassa pagata',
 		'review'    => 'Documenti da accettare',
+		'late'      => 'Ospite in arrivo che non ha finito il check-in',
+		'sent'      => 'Schedina e dati al Comune inviati',
+		'prices'    => 'Prezzi cambiati o da approvare',
 		'alert'     => 'Problemi con Polizia, Comune o sicurezza',
 		'clean'     => 'Pulizia finita',
 		'today'     => 'Riepilogo del mattino, se arriva o parte qualcuno',
 	);
 
+	public const TABS  = array( 'calendario' => 'Calendario', 'messaggi' => 'Messaggi', 'statistiche' => 'Statistiche', 'ospiti' => 'Ospiti', 'pulizie' => 'Pulizie', 'prezzi' => 'Prezzi' );
+	public const HOME  = array( 'todo' => 'Da fare', 'house' => 'Chi è in casa', 'next' => 'Prossimi arrivi', 'clean' => 'Pulizie', 'month' => 'Il mese in numeri', 'prices' => 'Prezzi' );
+	public const GUEST = array( 'steps' => 'Che cosa manca', 'stay' => 'Soggiorno e contatti', 'money' => 'Importi', 'who' => 'Chi è (Genius, volte già stato qui, Booking)', 'people' => 'Persone e documenti', 'notes' => 'Note' );
+
+	/** Avvisi nuovi: chi aveva già scelto i suoi li trova accesi. */
+	public static function migrate(): void {
+		Settings::update( array( 'app' => array( 'events' => array_values( array_unique( array_merge( (array) Settings::get( 'app.events', array_keys( self::EVENTS ) ), array( 'checkin', 'late', 'sent', 'prices' ) ) ) ) ) ) );
+	}
+
+	/** Gli avvisi scelti, nell'ordine di partenza. @return string[] */
+	public static function tabs(): array {
+		return array_slice( array_values( array_intersect( (array) Settings::get( 'app.tabs', array() ), array_keys( self::TABS ) ) ), 0, 3 );
+	}
+
 	/** @return array<string,array<string,mixed>> */
 	public static function schema(): array {
 		return array(
 			'app.events'  => array( 'type' => 'multi', 'default' => array_keys( self::EVENTS ), 'options' => self::EVENTS, 'label' => 'Avvisami per' ),
+			'app.tabs'    => array( 'type' => 'multi', 'default' => array( 'calendario', 'messaggi', 'statistiche' ), 'options' => self::TABS, 'label' => 'Pulsanti in basso', 'help' => 'Oggi e Altro ci sono sempre. Gli altri sono al massimo tre: i primi che scegli. Quello che non sta in basso resta in Altro.' ),
+			'app.home'    => array( 'type' => 'multi', 'default' => array_keys( self::HOME ), 'options' => self::HOME, 'label' => 'Che cosa vedi in Oggi' ),
+			'app.guest'   => array( 'type' => 'multi', 'default' => array_keys( self::GUEST ), 'options' => self::GUEST, 'label' => 'Che cosa vedi nella scheda dell\'ospite' ),
 			'app.private' => array( 'type' => 'bool', 'default' => false, 'label' => 'Nascondi nomi e testi nelle notifiche', 'help' => 'Sulla schermata bloccata si legge solo che c\'è una novità.' ),
 		);
 	}
@@ -44,6 +65,10 @@ final class Module {
 		add_action( 'cvm_assistant_ready', array( self::class, 'draft' ), 10, 2 );
 		add_action( 'cvm_chat_handoff', array( self::class, 'chat' ), 10, 4 );
 		add_action( 'cvm_checkin_review', array( self::class, 'review' ) );
+		add_action( 'cvm_checkin_submitted', array( self::class, 'compiled' ), 10, 2 );
+		add_action( 'cvm_checkin_paid', static fn( array $b, float $eur ) => self::push( 'checkin', 'Tassa di soggiorno pagata', self::name( $b ) . ', ' . Util::money( $eur ), '#/ospiti/' . (int) $b['id'], 'tax-' . (int) $b['id'] ), 10, 2 );
+		add_action( 'cvm_office', array( self::class, 'office' ), 10, 4 );
+		add_action( 'cvm_prices', array( self::class, 'prices' ), 10, 2 );
 		add_action( 'cvm_cleaning_done', static fn( string $day, string $who ) => self::push( 'clean', 'Pulizia fatta', "{$day}, {$who}", '#/pulizie', 'clean-done' ), 10, 2 );
 		add_action( 'cvm_cleaning_issue', static fn( string $day, string $who, string $what ) => self::push( 'alert', 'Problema segnalato dalle pulizie', "{$day}, {$who}: {$what}", '#/pulizie', 'clean-issue' ), 10, 3 );
 		add_action( 'cvm_notice', array( self::class, 'notice' ), 10, 3 );
@@ -76,7 +101,7 @@ final class Module {
 		}
 		if ( Settings::get( 'app.private', false ) ) {
 			$title = $urgent ? 'Serve subito la tua attenzione' : 'Casa Volterra';
-			$body  = array( 'message' => 'Nuovo messaggio da un ospite', 'created' => 'Nuova prenotazione', 'updated' => 'Prenotazione modificata', 'cancelled' => 'Prenotazione cancellata', 'review' => 'Documenti da accettare', 'today' => 'Il programma di oggi', 'clean' => 'Pulizia fatta' )[ $event ] ?? 'C\'è qualcosa da controllare';
+			$body  = array( 'message' => 'Nuovo messaggio da un ospite', 'created' => 'Nuova prenotazione', 'updated' => 'Prenotazione modificata', 'cancelled' => 'Prenotazione cancellata', 'review' => 'Documenti da accettare', 'today' => 'Il programma di oggi', 'clean' => 'Pulizia fatta', 'checkin' => 'Un ospite ha compilato il check-in', 'late' => 'Un ospite non ha finito il check-in', 'sent' => 'Invio riuscito', 'prices' => 'Novità sui prezzi' )[ $event ] ?? 'C\'è qualcosa da controllare';
 		}
 		Push::queue( array( 'title' => $title, 'body' => $body, 'url' => self::url( $hash ), 'tag' => $tag, 'urgent' => $urgent ) );
 	}
@@ -119,6 +144,53 @@ final class Module {
 	/** @param array<string,mixed> $b */
 	public static function review( array $b ): void {
 		self::push( 'review', 'Documenti da accettare', self::name( $b ) . ', ' . self::dates( $b ), '#/ospiti/' . (int) $b['id'], 'doc-' . (int) $b['id'] );
+	}
+
+	/** @param array<string,mixed> $b */
+	public static function compiled( array $b, int $people ): void {
+		$s    = \CVM\Checkin\Service::state( $b );
+		$miss = array_filter( array( $s['docs'] ? '' : 'foto del documento', $s['left'] >= 0.01 ? 'tassa di ' . Util::money( $s['left'] ) : '', $s['contract'] ? '' : 'contratto' ) );
+		self::push( 'checkin', 'Check-in compilato', self::name( $b ) . ', ' . self::dates( $b ) . "\n" . $people . ( 1 === $people ? ' persona' : ' persone' ) . ( $miss ? '. Manca: ' . implode( ', ', $miss ) : '. Non manca niente' ), '#/ospiti/' . (int) $b['id'], 'doc-' . (int) $b['id'] );
+	}
+
+	/** Esito di un invio a Polizia o Comune. */
+	public static function office( string $where, array $b, bool $ok, string $note ): void {
+		if ( ! $ok ) {
+			$k = 'cvm_office_' . md5( $where . $b['id'] . $note );
+			if ( get_transient( $k ) ) {
+				return; // Si riprova ogni tre ore: lo stesso errore si dice due volte al giorno.
+			}
+			set_transient( $k, 1, 12 * HOUR_IN_SECONDS );
+		}
+		self::push( $ok ? 'sent' : 'alert', $ok ? "Inviato: {$where}" : "Non inviato: {$where}", self::name( $b ) . ', ' . self::dates( $b ) . "\n" . mb_substr( $note, 0, 200 ), '#/ospiti/' . (int) $b['id'], 'office-' . md5( $where . $b['id'] ) );
+	}
+
+	/** Dopo il calcolo della notte. */
+	public static function prices( int $applied, int $wait ): void {
+		$n   = static fn( int $x ): string => 1 === $x ? 'una notte' : $x . ' notti';
+		$say = array_filter( array( $applied ? 'Aggiornato da solo il prezzo di ' . $n( $applied ) . '.' : '', $wait ? 'Aspettano il tuo sì: ' . $n( $wait ) . '.' : '' ) );
+		if ( ! $applied && (int) get_option( 'cvm_prices_told', -1 ) === $wait ) {
+			return; // Le stesse proposte di ieri: già detto.
+		}
+		update_option( 'cvm_prices_told', $wait, false );
+		if ( $say ) {
+			self::push( 'prices', $wait ? 'Prezzi da approvare' : 'Prezzi aggiornati', implode( ' ', $say ), '#/prezzi', 'prices' );
+		}
+	}
+
+	/** Chi arriva entro due giorni e non ha finito. */
+	private static function late(): void {
+		if ( ! Modules::enabled( 'checkin' ) || ! \CVM\GoLive::live() ) {
+			return;
+		}
+		$t = Util::today();
+		foreach ( Bookings::dedupe( Bookings::in_range( $t, Util::add_days( $t, 3 ) ) ) as $b ) {
+			if ( 'confirmed' !== $b['status'] || $b['arrival'] < $t || str_starts_with( (string) $b['uid'], 'test:' ) || \CVM\Checkin\Module::elsewhere( (int) $b['id'] ) || \CVM\Checkin\Service::state( $b )['review'] ) {
+				continue;
+			}
+			$d = Util::nights( $t, (string) $b['arrival'] );
+			self::push( 'late', 0 === $d ? 'Arriva oggi senza check-in' : ( 1 === $d ? 'Arriva domani senza check-in' : 'Arriva tra due giorni senza check-in' ), self::name( $b ) . "\nManca: " . implode( ', ', array_map( static fn( $x ) => mb_strtolower( $x['text'] ), array_filter( Todo::of( $b ), static fn( $x ) => 'ospite' === $x['who'] ) ) ), '#/ospiti/' . (int) $b['id'], 'late-' . (int) $b['id'] );
+		}
 	}
 
 	/** @param array<string,mixed> $b @param array<string,mixed>|null $before */
@@ -169,6 +241,7 @@ final class Module {
 	}
 
 	public static function morning(): void {
+		self::late();
 		$t    = Util::today();
 		$ok   = static fn( $b ) => 'confirmed' === $b['status'];
 		$say  = array();

@@ -266,6 +266,45 @@ final class Service {
 		return implode( "\n", count( $lines ) > 2 ? $lines : array_merge( $lines, array( 'Nessuna pulizia.' ) ) );
 	}
 
+	/**
+	 * Prenotazioni e pulizie da mandare a chi pulisce: date, persone e orari, mai i prezzi.
+	 *
+	 * @param string $month Primo mese, AAAA-MM.
+	 */
+	public static function message( string $month, int $months = 1, bool $names = false ): string {
+		$from = max( Util::today(), $month . '-01' );
+		$last = gmdate( 'Y-m', (int) strtotime( $month . '-01 +' . ( max( 1, min( 6, $months ) ) - 1 ) . ' month UTC' ) );
+		$to   = gmdate( 'Y-m-t', (int) strtotime( $last . '-01 UTC' ) );
+		$f    = static fn( string $p, string $d ): string => wp_date( $p, (int) strtotime( $d . ' 12:00 UTC' ) );
+		$out  = array( '*' . Settings::get( 'property.name', 'Casa Volterra' ) . ', ' . ( $last === $month ? $f( 'F Y', $month . '-01' ) : 'da ' . $f( 'F Y', $month . '-01' ) . ' a ' . $f( 'F Y', $last . '-01' ) ) . '*' );
+		$n    = 0;
+		foreach ( self::jobs( $from, Util::add_days( $to, 60 ) ) as $j ) {
+			$b = $j['booking'];
+			if ( 'skipped' === $j['row']['status'] || ( $b ? (string) $b['arrival'] : $j['day'] ) > $to ) {
+				continue;
+			}
+			++$n;
+			$l   = array( '' );
+			$ends = (string) Settings::get( 'property.checkout_time', '11:00' );
+			if ( $b ) {
+				$p   = (int) $b['adults'] + (int) $b['children'];
+				$l[] = '*' . $n . '. ' . $f( 'D j M', (string) $b['arrival'] ) . ' → ' . $f( 'D j M', (string) $b['departure'] ) . '*';
+				$l[] = ( $names ? ( trim( $b['first_name'] . ' ' . $b['last_name'] ) ?: 'Ospite' ) . ', ' : '' ) . ( $p ? $p . ( 1 === $p ? ' persona' : ' persone' ) . ( (int) $b['children'] ? ' (' . self::people( $b ) . ')' : '' ) : 'numero di persone da confermare' ) . ', ' . (int) $b['nights'] . ( 1 === (int) $b['nights'] ? ' notte' : ' notti' );
+				$l[] = 'Pulizia: ' . $f( 'l j', $j['day'] ) . ' dalle ' . $ends . ( $j['same'] ? ' alle ' . Settings::get( 'property.checkin_time', '15:00' ) . ' ⚠️ lo stesso giorno arrivano i prossimi' : '' );
+			} else {
+				$l[] = '*' . $n . '. ' . $f( 'D j M', $j['day'] ) . ', pulizia in più*';
+			}
+			if ( '' !== $j['row']['note'] ) {
+				$l[] = 'Nota: ' . $j['row']['note'];
+			}
+			array_push( $out, ...$l );
+		}
+		if ( ! $n ) {
+			array_push( $out, '', 'Nessuna prenotazione.' );
+		}
+		return implode( "\n", $out );
+	}
+
 	/** Copia i voti dal vecchio plugin finché c'è, senza toccarlo e senza sovrascrivere quelli messi qui. */
 	public static function import_scores(): int {
 		$n = 0;

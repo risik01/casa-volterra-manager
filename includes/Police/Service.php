@@ -81,11 +81,13 @@ final class Service {
 		if ( 1 !== (int) $won ) {
 			return array( 'ok' => false, 'message' => 'Un altro invio è già in corso.' );
 		}
-		$end = static function ( string $st, string $note ) use ( $id ): array {
+		$end = static function ( string $st, string $note ) use ( $id, $b ): array {
 			Store::put( $id, array( 'police_status' => $st, 'police_at' => Util::now_mysql(), 'police_note' => $note ) );
 			Log::write( 'sent' === $st ? 'info' : 'error', 'police', 'Schedine: ' . self::LABELS[ $st ], array( 'booking_id' => $id, 'esito' => $note ) );
 			if ( 'sent' !== $st ) {
 				Mailer::notice( 'Alloggiati Web: ' . self::LABELS[ $st ], array( $note, '', 'Apri: ' . admin_url( 'admin.php?page=cvm-checkin' ) ) );
+			} else {
+				do_action( 'cvm_office', 'schedina alla Polizia', $b, true, $note );
 			}
 			return array( 'ok' => 'sent' === $st, 'message' => $note );
 		};

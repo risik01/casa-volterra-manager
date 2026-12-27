@@ -8,7 +8,7 @@
 	/* ---------- Mattoni ---------- */
 	var ICONS = {
 		oggi: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', messaggi: 'M4 5h16v11H9l-5 4z', ospiti: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
-		calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', pulizie: 'M12 3v8M8 11h8l1 10H7zM10.5 21v-5M13.5 21v-5', mese: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', impostazioni: 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4', altro: 'M5 12h.01M12 12h.01M19 12h.01', soldi: 'M5 20V11M11 20V4M17 20v-7M3 20h18', prezzi: 'M18 7a7 7 0 100 10M4 10.5h9M4 13.500h9', articoli: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5', recensioni: 'M12 4l2.500 5.200 5.500.8-4 4 1 5.700-5-2.700-5 2.700 1-5.700-4-4 5.500-.8z', sito: 'M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM9 12l2 2 4-4', web: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5'
+		calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', pulizie: 'M12 3v8M8 11h8l1 10H7zM10.5 21v-5M13.5 21v-5', mese: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', impostazioni: 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4', altro: 'M5 12h.01M12 12h.01M19 12h.01', soldi: 'M5 20V11M11 20V4M17 20v-7M3 20h18', prezzi: 'M18 7a7 7 0 100 10M4 10.5h9M4 13.500h9', articoli: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5', recensioni: 'M12 4l2.500 5.200 5.500.8-4 4 1 5.700-5-2.700-5 2.700 1-5.700-4-4 5.500-.8z', sito: 'M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM9 12l2 2 4-4', web: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', statistiche: 'M12 3v9h9A9 9 0 1112 3zM15 3.500A9 9 0 0120.500 9H15z', avvisi: 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4', vista: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z', invia: 'M4 12l16-8-6 16-3-7z', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5'
 	};
 	function icon(n, cls) {
 		var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -70,7 +70,13 @@
 
 	/* ---------- Cornice ---------- */
 	var CLEANER = C.role === 'clean';
-	var TABS = CLEANER ? [['pulizie', 'Pulizie'], ['mese', 'Calendario'], ['impostazioni', 'Notifiche']] : [['oggi', 'Oggi'], ['messaggi', 'Messaggi'], ['ospiti', 'Ospiti'], ['calendario', 'Calendario'], ['altro', 'Altro']];
+	var TABS = CLEANER ? [['pulizie', 'Pulizie'], ['mese', 'Calendario'], ['impostazioni', 'Notifiche']] : null;
+	var NAMES = { calendario: 'Calendario', messaggi: 'Messaggi', statistiche: 'Statistiche', ospiti: 'Ospiti', pulizie: 'Pulizie', prezzi: 'Prezzi' }, news = 0;
+	function dock() { TABS = [['oggi', 'Oggi']].concat((C.tabs || []).map(function (t) { return [t, NAMES[t]]; }), [['altro', 'Altro']]); }
+	if (!CLEANER) { dock(); }
+	/* La pagina si apre da Altro solo se non ha un pulsante suo. */
+	function home(t) { return (C.tabs || []).indexOf(t) > -1 ? t : 'altro'; }
+	function up(t) { return home(t) === 'altro' ? '#/altro' : ''; }
 	function badge(n) {
 		if (typeof n === 'number') { count = n; }
 		if (navigator.setAppBadge) { (count ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(function () {}); }
@@ -80,6 +86,7 @@
 		bar.textContent = '';
 		if (back) { bar.appendChild(h('button', { type: 'button', 'aria-label': 'Indietro', on: { click: function () { location.hash = back; } } }, icon('back'))); }
 		bar.appendChild(h('h1', { text: title }));
+		if (!CLEANER) { bar.appendChild(h('button', { type: 'button', cls: 'bell', 'aria-label': news ? news + ' avvisi nuovi' : 'Avvisi', on: { click: function () { location.hash = '#/avvisi'; } } }, icon('avvisi'), news ? h('span', { cls: 'dot', text: news > 99 ? '99' : String(news) }) : null)); }
 		tabs.textContent = '';
 		TABS.forEach(function (t) {
 			tabs.appendChild(h('a', { href: '#/' + t[0], 'aria-current': t[0] === tab ? 'page' : null }, icon(t[0]), h('span', { text: t[1] }), t[0] === 'oggi' && count ? h('span', { cls: 'dot', 'aria-label': count + ' cose da fare', text: count > 99 ? '99' : String(count) }) : null));
@@ -99,25 +106,30 @@
 
 	var STEP = { review: 'me', send: 'me', partial: 'warn', todo: '', done: 'ok' };
 	function person(b, to) {
-		return h('a', { cls: 'row', href: to || '#/ospiti/' + b.id }, h('span', { cls: 'ch', c: b.color }), h('div', {}, h('strong', { text: b.name }), h('small', { text: b.when + ' · ' + b.dates }), h('small', { text: b.channel + (b.people ? ' · ' + b.people + (b.people === 1 ? ' persona' : ' persone') : '') })), b.step ? h('span', { cls: 'tag ' + (STEP[b.step] || ''), text: b.step_label }) : null);
+		return h('a', { cls: 'row', href: to || '#/ospiti/' + b.id }, h('span', { cls: 'ch', c: b.color }), h('div', {}, h('strong', { text: b.name }), h('small', { text: b.when + ' · ' + b.dates }), h('small', { text: b.channel + (b.people ? ' · ' + b.people + (b.people === 1 ? ' persona' : ' persone') : '') })), b.steps && b.done < b.steps ? h('span', { cls: 'tag ' + (STEP[b.step] || ''), text: b.done + ' di ' + b.steps }) : (b.step ? h('span', { cls: 'tag ' + (STEP[b.step] || ''), text: b.step_label }) : null));
 	}
 	function list(items) { return h('div', { cls: 'list' }, items); }
 
 	/* ---------- Oggi ---------- */
 	function today() {
 		return get('app/home').then(function (d) {
-			badge(d.count); frame(d.date, 'oggi');
+			news = d.notices || 0; badge(d.count); frame(d.date, 'oggi');
+			var on = function (k) { return d.show.indexOf(k) > -1; }, m = d.month, auto = d.prices.mode === 'auto';
 			return [
 				!d.live ? h('p', { cls: 'note', text: 'Prenotazioni e prezzi sono già collegati ai portali. Messaggi automatici e invii a Polizia e Comune partono dalla messa in servizio.' }) : null,
-				nag(d.push, 'Le notifiche su questo telefono sono spente.'),
-				d.todo.length ? h('h2', { text: 'Da fare' }) : null,
-				d.todo.length ? list(d.todo.map(function (t) { return h('a', { cls: 'row', href: t.to || t.link, target: t.to ? null : '_blank', rel: t.to ? null : 'noopener' }, h('div', {}, h('strong', { text: t.text }), t.sub ? h('small', { text: t.sub }) : null), icon('next', 'go')); })) : null,
-				(d.clean || []).length ? h('h2', { text: 'Pulizie' }) : null,
-				(d.clean || []).length ? list(d.clean.map(function (j) { return h('a', { cls: 'row', href: '#/pulizie' }, h('div', {}, h('strong', { text: j.label }), h('small', { text: cleanWhen(j) })), j.status === 'done' ? h('span', { cls: 'tag ok', text: 'Fatta' }) : (j.issue ? h('span', { cls: 'tag warn', text: 'Problema' }) : icon('next', 'go'))); })) : null,
-				h('h2', { text: 'In casa e di passaggio' }),
-				d.today.length ? list(d.today.map(function (b) { return person(b); })) : h('p', { cls: 'empty', text: 'Oggi la casa è libera.' }),
-				d.next.length ? h('h2', { text: 'Prossimi arrivi' }) : null,
-				d.next.length ? list(d.next.map(function (b) { return person(b); })) : null
+				nag(d.push, d.quiet),
+				on('todo') && d.todo.length ? h('h2', { text: 'Da fare' }) : null,
+				on('todo') && d.todo.length ? list(d.todo.map(function (t) { return h('a', { cls: 'row', href: t.to || t.link, target: t.to ? null : '_blank', rel: t.to ? null : 'noopener' }, h('div', {}, h('strong', { text: t.text }), t.sub ? h('small', { text: t.sub }) : null), icon('next', 'go')); })) : null,
+				on('house') ? h('h2', { text: 'In casa e di passaggio' }) : null,
+				on('house') ? (d.today.length ? list(d.today.map(function (b) { return person(b); })) : h('p', { cls: 'empty', text: 'Oggi la casa è libera.' })) : null,
+				on('next') && d.next.length ? h('h2', { text: 'Prossimi arrivi' }) : null,
+				on('next') && d.next.length ? list(d.next.map(function (b) { return person(b); })) : null,
+				on('clean') && d.clean.length ? h('h2', { text: 'Pulizie' }) : null,
+				on('clean') && d.clean.length ? list(d.clean.map(function (j) { return h('a', { cls: 'row', href: '#/pulizie' }, h('div', {}, h('strong', { text: j.label }), h('small', { text: cleanWhen(j) })), j.status === 'done' ? h('span', { cls: 'tag ok', text: 'Fatta' }) : (j.issue ? h('span', { cls: 'tag warn', text: 'Problema' }) : icon('next', 'go'))); })) : null,
+				on('month') ? h('h2', { text: m.label }) : null,
+				on('month') ? h('a', { cls: 'box sum link', href: '#/statistiche' }, h('div', {}, h('small', { text: 'Incassato' }), h('strong', { text: m.gross })), h('div', {}, h('small', { text: 'Notti' }), h('strong', { text: String(m.nights) })), h('div', {}, h('small', { text: 'Occupazione' }), h('strong', { text: m.pct + '%' }))) : null,
+				on('prices') && d.prices.mode !== 'off' ? h('h2', { text: 'Prezzi' }) : null,
+				on('prices') && d.prices.mode !== 'off' ? list([h('a', { cls: 'row', href: '#/prezzi' }, h('div', {}, h('strong', { text: many(d.prices.wait, 'Una notte aspetta il tuo sì', 'notti aspettano il tuo sì', 'Nessun prezzo da approvare') }), h('small', { text: auto ? 'I prezzi cambiano da soli' : 'Ti chiedo prima di cambiarli' })), icon('next', 'go'))]) : null
 			];
 		});
 	}
@@ -125,15 +137,21 @@
 	/* ---------- Messaggi ---------- */
 	function threads() {
 		return get('app/threads').then(function (d) {
-			frame('Messaggi', 'messaggi');
+			frame('Messaggi', home('messaggi'), up('messaggi'));
+			var start = btn('Scrivi a un ospite', pickGuest, 'main');
 			var chats = (d.chats || []).length ? [h('h2', { text: 'Chat nella guida' }), list(d.chats.map(function (t) {
 				return h('a', { cls: 'row', href: '#/chat/' + t.id }, h('span', { cls: 'ch', c: t.color }), h('div', {}, h('strong', { text: t.name }), h('small', { cls: 'one', text: t.last }), h('small', { text: t.dates + ' · ' + t.at })), icon('next', 'go'));
 			}))] : [];
-			if (!d.threads.length) { return [h('p', { cls: 'empty', text: d.off ? 'Il modulo Messaggi è spento.' : 'Nessun messaggio. Quelli di Airbnb, Booking.com e Vrbo e le email compaiono qui appena qualcuno scrive.' }), d.off ? null : h('div', { cls: 'acts' }, btn('Controlla ora', function (b) { act(b, post('messages/pull')); }))].concat(chats); }
+			if (!d.threads.length) { return [h('p', { cls: 'empty', text: d.off ? 'Il modulo Messaggi è spento.' : 'Nessun messaggio. Quelli di Airbnb, Booking.com e Vrbo e le email compaiono qui appena qualcuno scrive.' }), d.off ? null : h('div', { cls: 'acts' }, start, btn('Controlla ora', function (b) { act(b, post('messages/pull')); }))].concat(chats); }
 			return [list(d.threads.map(function (t) {
 				return h('a', { cls: 'row' + (t.unread ? ' is-new' : ''), href: '#/messaggi/' + t.id }, h('span', { cls: 'ch', c: t.color }), h('div', {}, h('strong', { text: t.name }), h('small', { cls: 'one', text: t.last }), h('small', { text: t.dates + (t.at ? ' · ' + t.at : '') })), t.draft ? h('span', { cls: 'tag me', text: 'Bozza' }) : (t.unread ? h('span', { cls: 'tag warn', text: 'Nuovo' }) : null));
-			})), h('div', { cls: 'acts' }, btn('Controlla ora', function (b) { act(b, post('messages/pull')); }))].concat(chats);
+			})), h('div', { cls: 'acts' }, start, btn('Controlla ora', function (b) { act(b, post('messages/pull')); }))].concat(chats);
 		});
+	}
+	function pickGuest() {
+		get('app/guests').then(function (d) {
+			openSheet(h('h2', { text: 'A chi vuoi scrivere?' }), d.guests.length ? list(d.guests.slice(0, 40).map(function (b) { return person(b, '#/messaggi/' + b.id); })) : h('p', { cls: 'empty', text: 'Nessun ospite in arrivo.' }));
+		}).catch(function (e) { toast(e.message, true); });
 	}
 	function chat(id) {
 		return get('app/chat/' + id).then(function (d) {
@@ -200,38 +218,73 @@
 	}
 	function guests() {
 		return get('app/guests').then(function (d) {
-			frame('Ospiti', 'ospiti');
+			frame('Ospiti', home('ospiti'), up('ospiti'));
 			var old = h('div', { cls: 'acts' }, h('a', { cls: 'btn', href: '#/passati', text: 'Ospiti passati' }));
 			if (!d.guests.length) { return [h('p', { cls: 'empty', text: 'Nessun arrivo in programma.' }), old]; }
 			var me = d.guests.filter(function (b) { return b.step === 'review' || b.step === 'send'; }), rest = d.guests.filter(function (b) { return me.indexOf(b) < 0; });
 			return [me.length ? h('h2', { text: 'Tocca a te' }) : null, me.length ? list(me.map(function (b) { return person(b); })) : null, rest.length && me.length ? h('h2', { text: 'Gli altri' }) : null, rest.length ? list(rest.map(function (b) { return person(b); })) : null, old];
 		});
 	}
+	function pairs(rows) {
+		var dl = h('dl'), n = 0;
+		rows.forEach(function (r) { if (r[1]) { n++; dl.appendChild(h('dt', { text: r[0] })); dl.appendChild(h('dd', {}, r[1])); } });
+		return n ? dl : null;
+	}
+	var WHO = { ospite: 'Tocca all\'ospite', tu: 'Tocca a te', automatico: 'Parte da solo', dopo: 'Più avanti' };
 	function guest(id) {
 		return get('app/guest/' + id).then(function (d) {
-			var b = d.booking, c = d.checkin, out = [], doIt = function (what) { return function (x) { act(x, post('checkin', { booking: Number(id), 'do': what })); }; };
-			frame(b.name, 'ospiti', '#/ospiti');
+			var b = d.booking, c = d.checkin, out = [], on = function (k) { return d.show.indexOf(k) > -1; }, doIt = function (what) { return function (x) { act(x, post('checkin', { booking: Number(id), 'do': what })); }; };
+			frame(b.name, home('ospiti') === 'ospiti' ? 'ospiti' : '', '#/ospiti');
 			if (b.status === 'cancelled') { out.push(h('p', { cls: 'note bad', text: 'Prenotazione cancellata.' })); }
+			var tel = (b.phone || '').replace(/\D/g, ''), miss = d.steps.filter(function (s) { return !s.done; }), mine = miss.filter(function (s) { return s.who === 'tu'; });
+			out.push(h('div', { cls: 'box top' }, h('div', { cls: 'head' }, h('div', {}, h('strong', { cls: 'big', text: b.when }), h('small', { text: b.dates + ', ' + b.nights + (b.nights === 1 ? ' notte' : ' notti') + (b.people ? ', ' + b.people + (b.people === 1 ? ' persona' : ' persone') : '') })), h('span', { cls: 'tag', text: b.channel })),
+				h('div', { cls: 'quick' }, d.write ? h('a', { href: '#/messaggi/' + id }, icon('messaggi'), 'Messaggi') : null, tel ? h('a', { href: 'https://wa.me/' + tel, target: '_blank', rel: 'noopener' }, icon('invia'), 'WhatsApp') : null, tel ? h('a', { href: 'tel:+' + tel }, icon('ospiti'), 'Chiama') : null, d.chat ? h('a', { href: '#/chat/' + id }, icon('messaggi'), 'Chat guida') : null)));
 			if (c && c.submitted && c.review && !c.identified && c.needs_me) { out.push(photos(d, id, doIt)); }
-			var rows = [['Soggiorno', b.dates], ['', b.when + ', ' + b.nights + (b.nights === 1 ? ' notte' : ' notti')], ['Persone', String(b.people)], ['Portale', b.channel], ['Totale', b.total], ['Orario di arrivo', b.arrival_time], ['Note dell\'ospite', b.notes], ['Le tue note', b.mine]], dl = h('dl');
-			rows.forEach(function (r) { if (r[1]) { dl.appendChild(h('dt', { text: r[0] })); dl.appendChild(h('dd', { text: r[1] })); } });
-			if (b.phone) { dl.appendChild(h('dt', { text: 'Telefono' })); dl.appendChild(h('dd', {}, h('a', { href: 'tel:' + b.phone.replace(/[^\d+]/g, ''), text: b.phone }))); }
-			out.push(h('div', { cls: 'box' }, dl));
-			if (d.write || d.chat) { out.push(h('div', { cls: 'acts' }, d.write ? h('a', { cls: 'btn', href: '#/messaggi/' + id, text: 'Messaggi' }) : null, d.chat ? h('a', { cls: 'btn', href: '#/chat/' + id, text: 'Chat nella guida' }) : null)); }
+			if (d.last) { out.push(h('a', { cls: 'row box', href: '#/messaggi/' + id }, h('div', {}, h('strong', { text: d.last.from === 'guest' ? 'Ha scritto l\'ospite' : 'Ultimo messaggio tuo' }), h('small', { text: d.last.body }), h('small', { text: d.last.at })), icon('next', 'go'))); }
+			if (on('steps') && d.steps.length) {
+				out.push(h('h2', { text: miss.length ? (mine.length ? 'Tocca a te' : 'Che cosa manca') : 'Tutto fatto' }));
+				out.push(h('div', { cls: 'box' }, h('div', { cls: 'gauge' }, d.steps.map(function (s) { return h('i', { cls: s.done ? 'y' : (s.bad ? 'b' : '') }); })), h('ul', { cls: 'steps' }, d.steps.map(function (s) {
+					return h('li', { cls: s.done ? 'y' : (s.bad ? 'b' : '') }, h('div', {}, h('strong', { text: s.text }), s.sub ? h('small', { text: s.sub }) : null), !s.done && WHO[s.who] ? h('small', { cls: 'whose', text: WHO[s.who] }) : null);
+				}))));
+			}
 			if (c) {
-				var li = function (ok, t) { return h('li', { cls: ok ? 'y' : '', text: t }); };
-				out.push(h('h2', { text: 'Check-in online' }), h('div', { cls: 'box' }, h('ul', { cls: 'steps' }, li(c.submitted, c.submitted ? 'Dati delle persone ricevuti' : 'Dati delle persone: mancano'), li(c.submitted && !c.left, c.left ? 'Tassa da pagare: ' + c.left : (c.paid ? 'Tassa pagata: ' + c.paid : 'Tassa di soggiorno')), li(c.docs, c.docs ? 'Foto del documento ricevute' : 'Foto del documento: mancano'), c.needs_me ? li(c.identified, c.identified ? 'Accettato da te' : 'Da accettare') : null, li(!!c.info_at, c.info_at ? 'Informazioni inviate il ' + c.info_at : 'Informazioni non ancora inviate'))));
+				(c.offices || []).forEach(function (o) { if (o.bad && o.note) { out.push(h('p', { cls: 'note bad', text: o.name + ': ' + o.note })); } });
 				var a = [];
 				if (!c.review && d.live) { a.push(btn('Manda promemoria', function (x) { ask('Mandare all\'ospite il promemoria con il link del check-in?', 'Manda', function () { doIt('remind')(x); }); })); }
 				if (c.ready) { a.push(btn(c.info_at ? 'Rimanda le informazioni' : 'Manda le informazioni', function (x) { ask('Mandare all\'ospite la guida con tutte le informazioni?', 'Manda', function () { doIt('info')(x); }); }, c.info_at ? '' : 'main')); }
-				if (d.live) { a.push(btn('Copia link del check-in', function () { navigator.clipboard.writeText(c.link).then(function () { toast('Link copiato.'); }, function () { toast('Non riesco a copiare.', true); }); })); }
+				if (d.live) { a.push(btn('Copia link del check-in', function () { copy(c.link, 'Link copiato.'); })); }
+				if (d.guide) { a.push(btn('Copia link della guida', function () { copy(d.guide, 'Link copiato.'); })); }
+				var can = (c.offices || []).filter(function (o) { return o.can && o.on; });
+				if (can.length && c.open) { a.push(btn('Invia adesso', function (x) { ask('Inviare adesso ' + can.map(function (o) { return o.name.charAt(0).toLowerCase() + o.name.slice(1); }).join(' e ') + ' per ' + b.name + '?', 'Invia', function () { act(x, post('police', { booking: Number(id), 'do': 'send' })); }); }, 'main')); }
+				else if (can.some(function (o) { return o.bad; })) { a.push(h('a', { cls: 'btn main', href: c.web + '#invio', target: '_blank', rel: 'noopener', text: 'Controlla l\'invio' })); }
 				a.push(h('a', { cls: 'btn', href: c.web, target: '_blank', rel: 'noopener', text: 'Scheda completa sul sito' }));
 				out.push(h('div', { cls: 'acts' }, a));
-				if (c.submitted && !(c.review && !c.identified && c.needs_me) && !c.open && c.vault) { out.push(unlock('Per vedere persone e documenti serve il codice.')); }
+			}
+			if (on('stay')) {
+				out.push(h('h2', { text: 'Soggiorno' }), h('div', { cls: 'box' }, pairs([['Arrivo', d.times[0]], ['Partenza', d.times[1]], ['Persone', d.split || (b.people ? String(b.people) : 'da confermare')], ['Orario di arrivo', b.arrival_time], ['Lingua', d.lang], ['Telefono', b.phone ? h('a', { href: 'tel:' + b.phone.replace(/[^\d+]/g, ''), text: b.phone }) : ''], ['Email', b.email ? h('a', { href: 'mailto:' + b.email, text: b.email }) : ''], ['Prenotazione', d.ref], ['Prenotata il', d.booked], ['Pulizia', d.clean ? d.clean.label + (d.clean.status === 'done' ? ', fatta' : '') + (d.clean.same ? ', entro le ' + d.clean.by : '') : '']])));
+			}
+			if (on('money') && d.money) {
+				out.push(h('h2', { text: 'Importi' }), h('div', { cls: 'box' }, pairs([['Ha pagato', d.money.gross || 'Non si sa'], ['Commissione', d.money.commission], ['Ti resta', d.money.net], ['di cui pulizie', d.money.cleaning], ['A notte', d.money.night], ['Tassa di soggiorno', c ? (c.left ? 'mancano ' + c.left : (c.paid ? c.paid + ' pagata' : '')) : '']].concat(d.money.payments.map(function (p) { return [p.label, p.amount + ', ' + p.status.toLowerCase()]; })))));
+			}
+			if (on('who') && d.who) {
+				var w = d.who;
+				out.push(h('h2', { text: 'Chi è' }), h('div', { cls: 'box' }, pairs([['Già stato qui', w.before.length ? w.before.length + (w.before.length === 1 ? ' volta, il ' : ' volte, l\'ultima il ') + w.before[w.before.length - 1] : 'No'], ['Sconto Genius', w.booking ? (w.genius === null ? 'Non si sa' : (w.genius ? (w.pct ? w.pct + '%' : 'Sì') : 'No')) : ''], ['Cancellazione', w.booking ? (w.refund === null ? 'Non si sa' : (w.refund ? 'Gratuita entro il limite' : 'Non rimborsabile')) : '']]),
+					w.profile.length ? h('ul', { cls: 'plain' }, w.profile.map(function (p) { p = p.replace(/^L'ospite /, ''); return h('li', { text: p.charAt(0).toUpperCase() + p.slice(1) }); })) : null, w.profile.length ? h('p', { cls: 'why', text: 'Da Booking, visibile fino al ' + w.until + '.' }) : null));
+			}
+			if (c && on('people')) {
+				if (c.submitted && !(c.review && !c.identified && c.needs_me) && !c.open && c.vault) { out.push(h('h2', { text: 'Persone e documenti' }), unlock('Per vederli serve il codice.')); }
 				if (c.people.length) { out.push(h('h2', { text: 'Persone' }), people(c)); }
+			}
+			if (on('notes')) {
+				var t = area('Le tue note', b.mine); t.rows = 3; t.placeholder = 'Le vedi solo tu';
+				out.push(h('h2', { text: 'Note' }), b.notes ? h('div', { cls: 'box' }, h('h3', { text: 'Dall\'ospite' }), h('p', { cls: 'pre', text: b.notes })) : null, h('div', { cls: 'box' }, h('h3', { text: 'Le tue' }), t, h('div', { cls: 'acts' }, btn('Salva nota', function (x) { act(x, post('app/note', { id: Number(id), text: t.value })); }))));
 			}
 			return out;
 		});
+	}
+	function copy(text, done) {
+		var old = function () { var t = h('textarea', { cls: 'off', value: text }); document.body.appendChild(t); t.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } t.remove(); toast(ok ? done : 'Non riesco a copiare.', !ok); };
+		if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(function () { toast(done); }, old); } else { old(); }
 	}
 	function people(c) {
 		return list(c.people.map(function (p) { return h('div', { cls: 'row' }, h('div', {}, h('strong', { text: p.name }), h('small', { text: p.birth + ' · ' + p.citizen }), p.doc ? h('small', { text: p.doc }) : null, p.exempt ? h('small', { text: 'Esenzione da verificare: ' + p.exempt }) : null)); }));
@@ -258,7 +311,7 @@
 		if (!month) { var n = new Date(); month = [n.getFullYear(), n.getMonth()]; }
 		var from = iso(month[0], month[1], 1), to = iso(month[0], month[1] + 1, 1);
 		return get('calendar?from=' + from + '&to=' + to).then(function (d) {
-			frame('Calendario', 'calendario');
+			frame('Calendario', home('calendario'), up('calendario'));
 			var by = {}, grid = h('div', { cls: 'cal' }), x = from, lead = (new Date(from + 'T00:00:00Z').getUTCDay() + 6) % 7, i;
 			d.bookings.forEach(function (b) { if (b.status !== 'cancelled') { for (var k = b.arrival < from ? from : b.arrival; k < b.departure && k < to; k = plus(k, 1)) { by[k] = b; } } });
 			['L', 'M', 'M', 'G', 'V', 'S', 'D'].forEach(function (w) { grid.appendChild(h('span', { cls: 'd', text: w })); });
@@ -268,9 +321,35 @@
 			var move = function (n) { return function () { var z = new Date(Date.UTC(month[0], month[1] + n, 1)); month = [z.getUTCFullYear(), z.getUTCMonth()]; draw(true); }; };
 			var ev = (d.events || []).filter(function (e) { return e.start_date < to && e.end_date >= from; });
 			return [h('div', { cls: 'month' }, h('button', { type: 'button', 'aria-label': 'Mese prima', on: { click: move(-1) } }, icon('back')), h('strong', { text: MONTHS[month[1]] + ' ' + month[0] }), h('button', { type: 'button', 'aria-label': 'Mese dopo', on: { click: move(1) } }, icon('next'))), grid,
+				h('div', { cls: 'acts' }, btn('Manda a chi pulisce', shareClean, 'main'), h('a', { cls: 'btn', href: '#/ospiti', text: 'Elenco ospiti' }), h('a', { cls: 'btn', href: '#/prezzi', text: 'Prezzi' })),
+				h('p', { cls: 'why3', text: 'Tocca una notte libera per cambiare il prezzo o chiuderla, una prenotazione per aprirla.' }),
+				stays(d, from, to),
 				d.sync && d.sync.simulation ? h('p', { cls: 'empty', text: 'Beds24 è in simulazione: blocchi e prezzi non arrivano ai portali.' }) : null,
 				ev.length ? h('h2', { text: 'Eventi' }) : null, ev.length ? list(ev.map(function (e) { return h('div', { cls: 'row' }, h('div', {}, h('strong', { text: e.name }), h('small', { text: short(e.start_date) + (e.end_date !== e.start_date ? ' → ' + short(e.end_date) : '') }))); })) : null];
 		});
+	}
+	/* Le prenotazioni del mese in elenco: sul telefono le strisce sono corte. */
+	function stays(d, from, to) {
+		var l = d.bookings.filter(function (b) { return b.status !== 'cancelled' && b.status !== 'block' && b.arrival < to && b.departure > from; }).sort(function (a, b) { return a.arrival < b.arrival ? -1 : 1; });
+		return h('div', {}, l.length ? h('h2', { text: 'Prenotazioni del mese' }) : null, l.length ? list(l.map(function (b) {
+			var p = Number(b.adults || 0) + Number(b.children || 0);
+			return h('a', { cls: 'row' + (b.departure < d.today ? ' old' : ''), href: '#/ospiti/' + b.id }, h('span', { cls: 'ch', c: (d.channels[b.channel] || {}).color || '#7A6F8F' }), h('div', {}, h('strong', { text: short(b.arrival) + ' → ' + short(b.departure) }), h('small', { text: who(b) + (p ? ', ' + p + (p === 1 ? ' persona' : ' persone') : '') })), icon('next', 'go'));
+		})) : null);
+	}
+	/* Il messaggio per la signora delle pulizie: si vede, si ritocca, si manda. */
+	function shareClean() {
+		var now = new Date(), m = month || [now.getFullYear(), now.getMonth()], first = m[0] + '-' + ('0' + (m[1] + 1)).slice(-2);
+		var span = h('select', { 'aria-label': 'Periodo' }, h('option', { value: '1', text: 'Solo ' + MONTHS[m[1]].toLowerCase() }), h('option', { value: '2', text: 'Due mesi' }), h('option', { value: '3', text: 'Tre mesi' })), names = h('input', { type: 'checkbox' }), t = h('textarea', { 'aria-label': 'Messaggio', rows: 12, cls: 'letter' });
+		names.checked = memo('cvm_clean_names') === '1'; span.value = memo('cvm_clean_span') || '1';
+		var load = function () {
+			memo('cvm_clean_names', names.checked ? '1' : null); memo('cvm_clean_span', span.value); t.value = 'Un attimo…';
+			get('app/cleantext?month=' + first + '&months=' + span.value + (names.checked ? '&names=1' : '')).then(function (d) { t.value = d.text; }).catch(function (e) { t.value = ''; toast(e.message, true); });
+		};
+		span.addEventListener('change', load); names.addEventListener('change', load); load();
+		openSheet(h('h2', { text: 'Messaggio per le pulizie' }), h('label', { cls: 'f' }, 'Periodo', span), h('label', { cls: 'check bare' }, names, h('span', { text: 'Con i nomi degli ospiti' })), h('label', { cls: 'f' }, 'Niente prezzi. Puoi ritoccarlo prima di mandarlo.', t),
+			btn(navigator.share ? 'Manda' : 'Apri WhatsApp', function () {
+				if (navigator.share) { navigator.share({ text: t.value }).catch(function (e) { if (e.name !== 'AbortError') { copy(t.value, 'Copiato: incollalo dove vuoi.'); } }); } else { window.open('https://wa.me/?text=' + encodeURIComponent(t.value), '_blank', 'noopener'); }
+			}, 'main wide'), btn('Copia', function () { copy(t.value, 'Copiato: incollalo su WhatsApp.'); }, 'wide'));
 	}
 	function short(s) { var p = s.split('-'); return Number(p[2]) + ' ' + MONTHS[p[1] - 1].toLowerCase(); }
 	function who(b) { return b.status === 'block' ? (b.last_name || 'Blocco') : ((b.first_name + ' ' + b.last_name).trim() || 'Ospite'); }
@@ -341,7 +420,7 @@
 	}
 	function cleaning() {
 		return get('clean/list').then(function (d) {
-			frame('Pulizie', CLEANER ? 'pulizie' : 'altro', CLEANER ? '' : '#/altro');
+			frame('Pulizie', CLEANER ? 'pulizie' : home('pulizie'), CLEANER ? '' : up('pulizie'));
 			var past = d.jobs.filter(function (j) { return j.day < d.today; }), open = past.filter(function (j) { return !j.status; }), next = d.jobs.filter(function (j) { return j.day >= d.today; }), out = [];
 			if (CLEANER) { out.push(nag(d.push, 'Accendi le notifiche: saprai subito se una pulizia cambia.')); }
 			next.slice(0, 12).forEach(function (j) { out.push(cleanCard(j, d)); });
@@ -391,41 +470,77 @@
 			return r.pushManager ? r.pushManager.getSubscription().then(function (s) { reg.on = !!s; reg.sub = s; }) : null;
 		}).catch(function () { reg = null; });
 	}
-	/* iPhone ogni tanto cambia l'iscrizione da solo: la si riallinea in silenzio, senza richiedere niente. */
+	/* iPhone a volte cancella l'iscrizione da solo e non avvisa: il sito continua a spedire a vuoto. Qui ce ne accorgiamo. */
+	var lost = false;
 	function sync() {
 		if (!reg || !reg.r.pushManager || !('Notification' in window) || memo('cvm_push_off')) { return Promise.resolve(); }
-		if (!reg.sub && Notification.permission !== 'granted') { return Promise.resolve(); }
-		return post('app/device', { 'do': 'key' }).then(function (d) {
-			return ready(reg.r).then(function () { return reg.r.pushManager.getSubscription(); }).then(function (s) { return s || reg.r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(d.key) }); }).then(function (s) {
-				reg.sub = s; reg.on = true;
-				return hash(s.endpoint).then(function (id) { return id === d.mine ? null : post('app/device', { 'do': 'add', sub: s.toJSON(), label: model() }); });
+		if (Notification.permission !== 'granted') { return Promise.resolve(); }
+		return post('app/device', { 'do': 'key', ack: 1 }).then(function (d) {
+			return ready(reg.r).then(function () { return reg.r.pushManager.getSubscription(); }).then(function (s) {
+				reg.sub = s; reg.on = !!s; reg.key = d.key;
+				if (s && d.health !== 'quiet') {
+					return hash(s.endpoint).then(function (id) { return id === d.mine ? null : post('app/device', { 'do': 'add', sub: s.toJSON(), label: model() }); });
+				}
+				if (!s && !d.mine && !memo('cvm_push_was')) { return null; }
+				lost = true; draw(true);
+				document.addEventListener('click', heal, true); // iPhone permette di riattivarle solo dentro un tocco: va bene il primo, ovunque.
+				return null;
 			});
 		}).catch(function () {});
 	}
-	/* L'invito compare solo se il sito non conosce questo telefono, e "Non ora" vale un mese. */
-	function nag(known, text) {
-		if (known || (reg && reg.on) || memo('cvm_push_off') || Number(memo('cvm_push_later') || 0) > Date.now()) { return null; }
-		return h('div', { cls: 'note warn' }, h('p', { text: text }), h('div', { cls: 'acts' }, h('a', { cls: 'btn', href: '#/impostazioni', text: 'Attivale' }), btn('Non ora', function () { memo('cvm_push_later', String(Date.now() + 30 * 864e5)); draw(); }, 'plain')));
+	function heal() {
+		document.removeEventListener('click', heal, true);
+		if (!lost || !reg.key) { return; }
+		lost = false;
+		connect(reg.key, true).then(function () { toast('Notifiche ricollegate.'); draw(true); }).catch(function () { lost = true; draw(true); });
+	}
+	/* Iscrizione nuova di zecca, poi si dice al sito qual è. */
+	function connect(key, fresh) {
+		var make = function () { return reg.r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) }); };
+		var drop = function () { return reg.r.pushManager.getSubscription().then(function (s) { return s ? s.unsubscribe() : null; }); };
+		return (fresh && reg.sub ? drop().then(make) : make()).catch(function (e) { if (e.name !== 'InvalidStateError') { throw e; } return drop().then(make); }).then(function (s) {
+			reg.sub = s; reg.on = true; memo('cvm_push_off', null); memo('cvm_push_was', '1');
+			return post('app/device', { 'do': 'add', sub: s.toJSON(), label: model() });
+		});
+	}
+	function nag(known, quiet) {
+		if (memo('cvm_push_off') || !('Notification' in window) && known) { return null; }
+		var off = 'Notification' in window && Notification.permission === 'denied' && memo('cvm_push_was');
+		if (off) { return h('div', { cls: 'note bad' }, h('p', { text: 'Le notifiche sono bloccate dal telefono. Riaccendile in Impostazioni → Notifiche → ' + C.name + '.' })); }
+		if (lost || (quiet && reg && reg.on)) { return h('div', { cls: 'note bad' }, h('p', { text: 'Le notifiche si erano staccate da questo telefono.' }), h('div', { cls: 'acts' }, btn('Ricollegale', activate, 'main'))); }
+		if ((reg && reg.on) || Number(memo('cvm_push_later') || 0) > Date.now()) { return null; }
+		return h('div', { cls: 'note warn' }, h('p', { text: 'Le notifiche su questo telefono sono spente.' }), h('div', { cls: 'acts' }, h('a', { cls: 'btn', href: '#/impostazioni', text: 'Attivale' }), btn('Non ora', function () { memo('cvm_push_later', String(Date.now() + 30 * 864e5)); draw(); }, 'plain')));
 	}
 	function hash(url) {
 		return crypto.subtle.digest('SHA-256', new TextEncoder().encode(url)).then(function (b) { return [].map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 16); });
 	}
 	function activate(b) {
-		b.disabled = true;
+		b.disabled = true; lost = false;
 		// Il permesso va chiesto subito, dentro il tocco: iPhone altrimenti lo rifiuta.
 		Notification.requestPermission().then(function (p) {
 			if (p !== 'granted') { throw new Error('Permesso non dato. Si cambia nelle impostazioni del telefono, alla voce Notifiche.'); }
 			return post('app/device', { 'do': 'key' });
 		}).then(function (d) {
-			var key = bytes(d.key), make = function () { return reg.r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); };
-			return navigator.serviceWorker.getRegistration(C.scope).then(function (r) { reg.r = r || reg.r; return ready(reg.r); }).then(make).catch(function (e) {
-				if (e.name !== 'InvalidStateError') { throw e; }
-				return reg.r.pushManager.getSubscription().then(function (s) { return s ? s.unsubscribe() : null; }).then(make); // Iscrizione vecchia, fatta con un'altra chiave.
+			return navigator.serviceWorker.getRegistration(C.scope).then(function (r) { reg.r = r || reg.r; return ready(reg.r); }).then(function () { return connect(d.key, true); });
+		}).then(function (d) { return tryIt(b, d.id); }).catch(function (e) { b.disabled = false; toast(e.message, true); });
+	}
+	/* Manda una prova e aspetta che il telefono dica di averla ricevuta. */
+	function tryIt(b, id) {
+		b.disabled = true; var word = b.textContent; b.textContent = 'Aspetto il telefono…';
+		return post('app/device', { 'do': 'status', id: id }).then(function (s) {
+			return post('app/device', { 'do': 'test', id: id }).then(function () {
+				var n = 0;
+				return new Promise(function (ok) {
+					(function look2() {
+						post('app/device', { 'do': 'status', id: id }).then(function (x) { if (x.seen >= s.now) { ok(true); } else if (++n > 9) { ok(false); } else { setTimeout(look2, 1500); } }).catch(function () { ok(false); });
+					}());
+				});
 			});
-		}).then(function (s) {
-			reg.sub = s; reg.on = true; memo('cvm_push_off', null);
-			return post('app/device', { 'do': 'add', sub: s.toJSON(), label: model() });
-		}).then(function (d) { return post('app/device', { 'do': 'test', id: d.id }); }).then(function (d) { toast(d.message); draw(); }).catch(function (e) { b.disabled = false; toast(e.message, true); });
+		}).then(function (yes) {
+			b.disabled = false; b.textContent = word;
+			if (yes) { toast('Arrivata: le notifiche funzionano.'); draw(); return; }
+			openSheet(h('h2', { text: 'La prova non è arrivata' }), h('p', { cls: 'why', text: 'Il sito l\'ha spedita, ma il telefono non risponde. Prova in quest\'ordine:' }), h('ol', { cls: 'plain' }, h('li', { text: 'Controlla che non sia attiva una modalità Non disturbare o Full immersion.' }), h('li', { text: 'Impostazioni del telefono → Notifiche → ' + C.name + ': devono essere consentite.' }), h('li', { text: 'Premi Ricollega e riprova.' }), h('li', { text: 'Se non basta: togli l\'app dalla schermata Home, riaprila dal browser e aggiungila di nuovo.' })), btn('Ricollega e riprova', function (x) { sheet.close(); activate(x); }, 'main wide'));
+		});
 	}
 	function ready(r) {
 		if (r.active) { return Promise.resolve(r); }
@@ -435,9 +550,9 @@
 		return post('app/device', { 'do': 'key' }).then(function (d) {
 			return Promise.resolve(d.mine).then(function (mine) {
 				frame('Notifiche', CLEANER ? 'impostazioni' : 'altro', CLEANER ? '' : '#/altro');
-				var known = d.devices.some(function (x) { return x.id === mine; }), top, ios = /iPhone|iPad/.test(navigator.userAgent);
+				var known = d.devices.some(function (x) { return x.id === mine; }) && reg && reg.on, top, ios = /iPhone|iPad/.test(navigator.userAgent);
 				if (reg && reg.r.pushManager && 'Notification' in window) {
-					top = known ? h('div', { cls: 'box' }, h('h3', { text: 'Questo telefono riceve le notifiche' }), h('p', { cls: 'why', text: 'Se la prova non arriva, premi Ricollega.' }), h('div', { cls: 'acts' }, btn('Manda una prova', function (b) { act(b, post('app/device', { 'do': 'test', id: mine })); }), btn('Ricollega', activate), btn('Spegni qui', function (b) { memo('cvm_push_off', '1'); (reg.sub ? reg.sub.unsubscribe() : Promise.resolve()).then(function () { reg.on = false; reg.sub = null; act(b, post('app/device', { 'do': 'remove', id: mine })); }); }, 'plain')))
+					top = known ? h('div', { cls: 'box' }, h('h3', { text: 'Questo telefono riceve le notifiche' }), h('p', { cls: 'why', text: (function () { var x = d.devices.filter(function (y) { return y.id === mine; })[0]; return x && x.seen ? 'Ultima ricevuta: ' + x.seen + '.' : 'Premi "Manda una prova" per controllare.'; }()) }), h('div', { cls: 'acts' }, btn('Manda una prova', function (b) { tryIt(b, mine).catch(function (e) { b.disabled = false; toast(e.message, true); }); }, 'main'), btn('Ricollega', activate), btn('Spegni qui', function (b) { memo('cvm_push_off', '1'); (reg.sub ? reg.sub.unsubscribe() : Promise.resolve()).then(function () { reg.on = false; reg.sub = null; act(b, post('app/device', { 'do': 'remove', id: mine })); }); }, 'plain')))
 						: h('div', { cls: 'box draft' }, h('h3', { text: 'Attiva le notifiche su questo telefono' }), h('p', { cls: 'why', text: Notification.permission === 'denied' ? 'Le hai rifiutate in passato: riaccendile nelle impostazioni del telefono, poi torna qui.' : 'Il telefono ti chiederà il permesso, poi arriva subito una prova.' }), btn('Attiva le notifiche', activate, 'main wide'));
 				} else {
 					top = h('div', { cls: 'box draft' }, h('h3', { text: ios && !standalone() ? 'Prima metti l\'app sulla schermata Home' : 'Questo browser non riceve notifiche' }), h('p', { cls: 'why', text: ios ? 'Apri questa pagina con Safari, premi il tasto Condividi e scegli "Aggiungi alla schermata Home". Poi apri l\'app dalla nuova icona e torna qui. Serve iOS 16.4 o successivo.' : 'Apri questa pagina con Chrome.' }));
@@ -450,7 +565,7 @@
 				if (CLEANER) { return [top, h('p', { cls: 'empty', text: 'Ti avviso di pulizie nuove, spostate o annullate, e la mattina di quelle di oggi e domani.' }), h('div', { cls: 'acts' }, h('a', { cls: 'btn plain', href: C.logout, text: 'Esci' }))]; }
 				return [top, h('h2', { text: 'Avvisami per' }), list(evs), h('p', { cls: 'empty', text: 'Le urgenze, come un ospite che non riesce a entrare, arrivano sempre.' }), h('h2', { text: 'Riservatezza' }), list([h('label', { cls: 'check' }, priv, h('span', { text: 'Nascondi nomi e testi sulla schermata bloccata' }))]),
 					d.devices.length ? h('h2', { text: 'Dispositivi collegati' }) : null,
-					d.devices.length ? list(d.devices.map(function (x) { return h('div', { cls: 'row' }, h('div', {}, h('strong', { text: x.label + (x.id === mine ? ' (questo)' : '') }), h('small', { text: 'Dal ' + x.since + ' · ' + x.user })), x.id === mine ? null : btn('Togli', function (b) { act(b, post('app/device', { 'do': 'remove', id: x.id })); })); })) : null,
+					d.devices.length ? list(d.devices.map(function (x) { return h('div', { cls: 'row' }, h('div', {}, h('strong', { text: x.label + (x.id === mine ? ' (questo)' : '') }), h('small', { text: 'Dal ' + x.since + ' · ' + x.user }), h('small', { text: x.health === 'quiet' ? 'Non riceve più: apri l\'app su quel telefono' : (x.seen ? 'Ultima ricevuta ' + x.seen : '') })), x.id === mine ? null : btn('Togli', function (b) { act(b, post('app/device', { 'do': 'remove', id: x.id })); })); })) : null,
 					h('div', { cls: 'acts' }, h('a', { cls: 'btn', href: C.admin + 'cvm-dashboard', target: '_blank', rel: 'noopener', text: 'Apri il gestionale completo' }), h('a', { cls: 'btn plain', href: C.logout, text: 'Esci' })), h('p', { cls: 'empty', text: 'Versione ' + C.version })];
 			});
 		});
@@ -465,33 +580,108 @@
 		return get('app/more').then(function (d) {
 			frame('Altro', 'altro');
 			var ext = function (page, title) { return h('a', { cls: 'row', href: C.admin + page, target: '_blank', rel: 'noopener' }, icon('web', 'lead'), h('div', {}, h('strong', { text: title }))); };
+			var own = function (t) { return home(t) !== 'altro'; };
 			return [list([
-				item('#/incassi', 'soldi', 'Notti e incassi', d.month),
-				d.prices === null ? null : item('#/prezzi', 'prezzi', 'Prezzi da approvare', many(d.prices, 'Una notte con una proposta', 'notti con una proposta', 'Nessuna proposta')),
-				d.cleaning ? item('#/pulizie', 'pulizie', 'Pulizie', '') : null,
-				d.articles === null ? null : item('#/articoli', 'articoli', 'Articoli da approvare', d.articles ? '' : 'Nessuna bozza', d.articles),
+				own('calendario') ? null : item('#/calendario', 'calendario', 'Calendario', ''),
+				own('messaggi') ? null : item('#/messaggi', 'messaggi', 'Messaggi', ''),
+				own('ospiti') ? null : item('#/ospiti', 'ospiti', 'Ospiti', 'Check-in, schedine, documenti'),
+				own('statistiche') ? null : item('#/statistiche', 'statistiche', 'Statistiche', d.month),
+				d.prices === null || own('prezzi') ? null : item('#/prezzi', 'prezzi', 'Prezzi', many(d.prices, 'Una notte aspetta il tuo sì', 'notti aspettano il tuo sì', 'Niente da approvare')),
+				d.cleaning && !own('pulizie') ? item('#/pulizie', 'pulizie', 'Pulizie', '') : null,
 				d.reviews === null ? null : item('#/recensioni', 'recensioni', 'Recensioni', many(d.reviews, 'Una recensione', 'recensioni', 'Ancora nessuna')),
-				d.site === null ? null : item('#/sito', 'sito', 'Controllo sito', d.site ? '' : 'Niente di urgente', d.site),
-				item('#/impostazioni', 'impostazioni', 'Notifiche', '')
-			].filter(Boolean)), h('h2', { text: 'Sul gestionale completo' }), list([ext('cvm-calendar', 'Calendario e prenotazioni'), ext('cvm-direct', 'Prenotazione diretta e codici sconto'), ext('cvm-guests', 'Ospiti, email e offerte'), ext('cvm-checkin', 'Check-in, Polizia e Comune')]), h('div', { cls: 'acts' }, h('a', { cls: 'btn plain', href: C.logout, text: 'Esci' })), h('p', { cls: 'empty', text: 'Versione ' + C.version })];
+				d.articles === null ? null : item('#/articoli', 'articoli', 'Articoli da approvare', d.articles ? '' : 'Nessuna bozza', d.articles),
+				d.site === null ? null : item('#/sito', 'sito', 'Controllo sito', d.site ? '' : 'Niente di urgente', d.site)
+			].filter(Boolean)), h('h2', { text: 'Impostazioni dell\'app' }), list([item('#/vista', 'vista', 'Che cosa vedere', 'Pulsanti in basso e sezioni'), item('#/impostazioni', 'impostazioni', 'Notifiche', 'Quali ricevere, prova, telefoni')]),
+				h('h2', { text: 'Sul gestionale completo' }), list([ext('cvm-calendar', 'Calendario e prenotazioni'), ext('cvm-direct', 'Prenotazione diretta e codici sconto'), ext('cvm-guests', 'Ospiti, email e offerte'), ext('cvm-checkin', 'Adempimenti')]), h('div', { cls: 'acts' }, h('a', { cls: 'btn plain', href: C.logout, text: 'Esci' })), h('p', { cls: 'empty', text: 'Versione ' + C.version })];
 		});
 	}
-	var year = 0;
-	function money() {
-		return get('app/money' + (year ? '?year=' + year : '')).then(function (d) {
-			year = d.year; frame('Notti e incassi', 'altro', '#/altro');
-			var top = Math.max.apply(null, d.rows.map(function (r) { return r.raw; }).concat([1])), go = function (n) { return h('button', { type: 'button', 'aria-label': n < 0 ? 'Anno prima' : 'Anno dopo', disabled: n > 0 && year >= d.last, on: { click: function () { year += n; draw(true); } } }, icon(n < 0 ? 'back' : 'next')); };
-			return [h('div', { cls: 'month' }, go(-1), h('strong', { text: String(d.year) }), go(1)),
-				h('div', { cls: 'box sum' }, h('div', {}, h('small', { text: 'Incassi' }), h('strong', { text: d.total })), h('div', {}, h('small', { text: 'Notti' }), h('strong', { text: String(d.nights) })), h('div', {}, h('small', { text: 'Occupazione' }), h('strong', { text: d.pct + '%' }))),
-				h('div', { cls: 'list bars' }, d.rows.map(function (r) { var b = h('i'); b.style.width = Math.round(100 * r.raw / top) + '%'; return h('div', { cls: 'row' + (r.now ? ' now' : '') }, h('div', {}, h('strong', { text: r.month }), h('small', { text: r.nights ? r.nights + (r.nights === 1 ? ' notte, ' : ' notti, ') + r.pct + '%' : 'Nessuna notte' }), h('span', { cls: 'bar' }, b)), h('b', { text: r.revenue })); })),
-				h('p', { cls: 'empty', text: 'Totale delle prenotazioni confermate, anche future, con le commissioni dei portali comprese.' })];
+	/* ---------- Che cosa vedere ---------- */
+	function look() {
+		return post('app/view').then(function (d) {
+			frame('Che cosa vedere', 'altro', '#/altro');
+			var order = d.order.slice(), send = function (k, v) { var o = {}; o[k] = v; return post('app/view', o).then(function (r) { C.tabs = r.order; dock(); toast('Salvato.'); draw(); }).catch(function (e) { toast(e.message, true); draw(); }); };
+			var group = function (k, all, note) { return [h('h2', { text: note }), list(all.map(function (x) {
+				var i = h('input', { type: 'checkbox', value: x.id }); i.checked = x.on;
+				i.addEventListener('change', function () { send(k, all.map(function (y) { return y.id === x.id ? (i.checked ? y.id : '') : (y.on ? y.id : ''); }).filter(Boolean)); });
+				return h('label', { cls: 'check' }, i, h('span', { text: x.label }));
+			}))]; };
+			return [h('h2', { text: 'Pulsanti in basso' }), h('p', { cls: 'why3', text: 'Oggi e Altro ci sono sempre. Scegline tre: gli altri restano in Altro.' }), list(d.tabs.map(function (x) {
+				var at = order.indexOf(x.id), i = h('input', { type: 'checkbox', value: x.id }); i.checked = at > -1;
+				i.addEventListener('change', function () {
+					if (i.checked && order.length >= 3) { i.checked = false; toast('Sono già tre: togline prima uno.', true); return; }
+					send('tabs', i.checked ? order.concat(x.id) : order.filter(function (y) { return y !== x.id; }));
+				});
+				return h('label', { cls: 'check' }, icon(x.id, 'lead'), h('span', { text: x.label }), at > 0 ? h('button', { type: 'button', cls: 'mini', 'aria-label': 'Sposta prima: ' + x.label, on: { click: function (e) { e.preventDefault(); var o = order.slice(); o.splice(at, 1); o.splice(at - 1, 0, x.id); send('tabs', o); } } }, String(at + 1), icon('back')) : (at === 0 ? h('span', { cls: 'mini', text: '1' }) : null), i);
+			}))].concat(group('home', d.home, 'Nella schermata Oggi'), group('guest', d.guest, 'Nella scheda dell\'ospite'));
 		});
+	}
+	/* ---------- Avvisi ---------- */
+	function notices() {
+		return get('app/notices').then(function (d) {
+			news = 0; frame('Avvisi', '', '#/oggi');
+			return [nag(!!d.mine, d.health === 'quiet'), d.list.length ? list(d.list.map(function (n) {
+				return h('a', { cls: 'row' + (n['new'] ? ' is-new' : ''), href: '#' + (n.to || '/oggi') }, h('div', {}, h('strong', { text: n.title }), h('small', { cls: 'pre2', text: n.body }), h('small', { text: n.at + (n.got ? ' · ricevuta dal telefono' : (n.sent ? ' · spedita' : ' · non spedita')) })), icon('next', 'go'));
+			})) : h('p', { cls: 'empty', text: 'Ancora nessun avviso. Qui resta tutto quello che ti mando, anche se il telefono era spento.' }), h('div', { cls: 'acts' }, h('a', { cls: 'btn', href: '#/impostazioni', text: 'Impostazioni delle notifiche' }))];
+		});
+	}
+	var year = '', cut = 'gross';
+	function svg(tag, a) { var e = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); return e; }
+	/* Torta: ogni fetta è un arco di cerchio, con un filo di spazio tra una e l'altra. */
+	function pie(rows, key, mid, sub) {
+		var sum = rows.reduce(function (a, r) { return a + r[key]; }, 0) || 1, R = 70, L = 2 * Math.PI * R, at = 0, s = svg('svg', { viewBox: '0 0 200 200', role: 'img', 'aria-label': rows.map(function (r) { return r.label + ' ' + Math.round(100 * r[key] / sum) + '%'; }).join(', ') });
+		rows.forEach(function (r) {
+			var part = L * r[key] / sum, gap = rows.filter(function (x) { return x[key] > 0; }).length > 1 ? 2 : 0;
+			if (r[key] > 0) { s.appendChild(svg('circle', { cx: 100, cy: 100, r: R, fill: 'none', stroke: r.color, 'stroke-width': 42, 'stroke-dasharray': Math.max(.5, part - gap) + ' ' + L, 'stroke-dashoffset': -at, transform: 'rotate(-90 100 100)' })); }
+			at += part;
+		});
+		return h('div', { cls: 'pie' }, s, h('div', {}, h('strong', { text: mid }), h('small', { text: sub })));
+	}
+	function stats() {
+		return get('app/stats' + (year ? '?year=' + year : '')).then(function (d) {
+			year = d.year; frame('Statistiche', home('statistiche'), up('statistiche'));
+			var pick = h('select', { 'aria-label': 'Anno' }, d.years.map(function (y) { return h('option', { value: String(y), text: String(y) }); }), h('option', { value: 'tutto', text: 'Tutti gli anni' }));
+			pick.value = d.year; pick.addEventListener('change', function () { year = pick.value; draw(true); });
+			if (!d.n) { return [h('label', { cls: 'f' }, pick), h('p', { cls: 'empty', text: 'Nessuna prenotazione in questo periodo.' })]; }
+			var MODES = { gross: ['Incassato', d.gross, 'incassato'], net: ['Ti resta', d.net, 'ti resta'], n: ['Prenotazioni', String(d.n), 'prenotazioni'], nights: ['Notti', String(d.nights), 'notti'] };
+			var top = Math.max.apply(null, d.cols.map(function (r) { return r.gross; }).concat([1])), sum = d.by.reduce(function (a, r) { return a + r[cut]; }, 0) || 1;
+			var tile = function (l, v, n) { return h('div', {}, h('small', { text: l }), h('strong', { text: v }), n ? h('small', { text: n }) : null); };
+			var share = function (x, yes, no) { return x ? h('div', { cls: 'box' }, h('div', { cls: 'split' }, h('i', { cls: 'y' }), h('i')), h('p', { text: yes + ': ' + x.yes + ' su ' + x.all + (no ? '. ' + no + ': ' + (x.all - x.yes) : '') })) : null; };
+			var gen = share(d.genius, 'Con sconto Genius'), ref = share(d.refund, 'Cancellazione gratuita', 'Non rimborsabile');
+			[[gen, d.genius], [ref, d.refund]].forEach(function (x) { if (x[0]) { x[0].querySelector('.y').style.width = 100 * x[1].yes / x[1].all + '%'; } });
+			return [h('label', { cls: 'f' }, pick),
+				h('div', { cls: 'box' }, h('div', { cls: 'hero' }, h('small', { text: 'Incassato dagli ospiti' }), h('strong', { text: d.gross }), d.up !== null ? h('small', { cls: d.up >= 0 ? 'up' : 'down', text: (d.up >= 0 ? '▲ +' : '▼ ') + d.up + '% sul ' + d.before }) : null, d.next ? h('small', { text: 'di cui ' + d.next.gross + ' da ' + d.next.n + (d.next.n === 1 ? ' arrivo futuro' : ' arrivi futuri') }) : null),
+					h('div', { cls: 'tiles' }, tile('Commissioni', d.commission), tile('Ti resta', d.net, d.cost ? 'tolte pulizie per ' + d.cost : ''), tile('Prenotazioni', String(d.n), d.cancelled ? d.cancelled + ' cancellate' : ''), tile('Notti', String(d.nights), 'media ' + d.stay), tile('A notte', d.adr), tile('Ospiti', String(d.guests)), tile('Tassa di soggiorno', d.tax), tile('Pulizie pagate', d.cleaning))),
+				h('h2', { text: 'Da dove arrivano' }),
+				h('div', { cls: 'box' }, h('div', { cls: 'seg', role: 'group', 'aria-label': 'Che cosa mostra la torta' }, Object.keys(MODES).map(function (k) { return h('button', { type: 'button', 'aria-pressed': k === cut ? 'true' : 'false', text: MODES[k][0], on: { click: function () { cut = k; draw(true); } } }); })),
+					pie(d.by, cut, MODES[cut][1], MODES[cut][2]),
+					h('div', { cls: 'keys' }, d.by.map(function (r) { return h('div', {}, h('i', { c: r.color }), h('span', { text: r.label }), h('b', { text: cut === 'gross' ? r.gross_label : (cut === 'net' ? r.net_label : String(r[cut])) }), h('small', { text: Math.round(100 * r[cut] / sum) + '%' })); }))),
+				h('h2', { text: d.year === 'tutto' ? 'Anno per anno' : 'Mese per mese' }),
+				h('div', { cls: 'list bars' }, d.cols.map(function (r) { var b = h('i'); b.style.width = Math.round(100 * r.gross / top) + '%'; return h('div', { cls: 'row' + (r.now ? ' now' : '') }, h('div', {}, h('strong', { text: r.label }), h('small', { text: r.n ? r.n + (r.n === 1 ? ' prenotazione' : ' prenotazioni') + (r.pct !== null ? ', casa piena al ' + r.pct + '%' : '') : 'Nessun arrivo' }), h('span', { cls: 'bar' }, b)), h('b', { text: r.text })); })),
+				gen || ref ? h('h2', { text: 'Booking' }) : null, gen, ref,
+				h('p', { cls: 'empty', text: 'Ogni prenotazione conta nel mese di arrivo. Le cancellate non entrano negli importi.' }), h('div', { cls: 'acts' }, h('a', { cls: 'btn', href: d.web, target: '_blank', rel: 'noopener', text: 'Tutto il dettaglio sul sito' }))];
+		});
+	}
+	/* Da soli o con il tuo sì: si decide qui. */
+	function priceMode(d) {
+		var OPT = [['suggest', 'Chiedimi prima', 'Calcolo i prezzi, ma cambiano solo quando li approvi.'], ['auto', 'Cambiali da solo', 'Ogni notte e dopo ogni prenotazione, senza chiedere.'], ['off', 'Prezzi fermi', 'Nessun calcolo: li decidi tu dal calendario.']];
+		var ask1 = h('select', { 'aria-label': 'Quando chiedere comunque' }, h('option', { value: '0', text: 'Mai, fai sempre da solo' }), [5, 10, 15, 20].map(function (n) { return h('option', { value: String(n), text: 'Se cambia più del ' + n + '%' }); }));
+		if (d.ask && ![].some.call(ask1.options, function (o) { return Number(o.value) === d.ask; })) { ask1.appendChild(h('option', { value: String(d.ask), text: 'Se cambia più del ' + d.ask + '%' })); }
+		ask1.value = String(d.ask);
+		var save = function (b, m) { act(b, post('app/mode', { mode: m, ask: Number(ask1.value) })); };
+		ask1.addEventListener('change', function () { save(ask1, 'auto'); });
+		return h('div', { cls: 'box' }, h('h3', { text: 'Come cambiano i prezzi' }), h('div', { cls: 'opts', role: 'radiogroup', 'aria-label': 'Come cambiano i prezzi' }, OPT.map(function (o) {
+			return h('button', { type: 'button', role: 'radio', 'aria-checked': d.mode === o[0] ? 'true' : 'false', on: { click: function (e) {
+				var b = e.currentTarget; if (d.mode === o[0]) { return; }
+				if (o[0] === 'auto') { ask('I prezzi cambieranno da soli sul sito e sui portali. Mai sotto ' + d.min + (d.step ? ' e al massimo del ' + d.step + '% per volta' : '') + '. Le notti con un prezzo messo da te non si toccano.', 'Va bene, fai da solo', function () { save(b, 'auto'); }); } else { save(b, o[0]); }
+			} } }, h('strong', { text: o[1] }), h('small', { text: o[2] }));
+		})), d.mode === 'auto' ? h('label', { cls: 'f gap' }, 'Chiedimi comunque', ask1) : null);
 	}
 	function prices() {
 		return get('app/prices').then(function (d) {
-			frame('Prezzi da approvare', 'altro', '#/altro');
-			if (!d.days.length) { return [h('p', { cls: 'empty', text: d.mode === 'off' ? 'I prezzi automatici sono spenti.' : 'Nessuna proposta: i prezzi sono già quelli consigliati.' })]; }
-			var out = [h('p', { cls: 'note', text: 'I prezzi che approvi vanno subito sul sito e sui portali.' })], by = {}, order = [];
+			frame('Prezzi', home('prezzi'), up('prezzi'));
+			var how = priceMode(d);
+			if (!d.days.length) { return [how, h('p', { cls: 'empty', text: d.mode === 'off' ? 'I prezzi dinamici sono spenti: li decidi tu dal calendario.' : 'Nessuna proposta in attesa: i prezzi sono già quelli consigliati.' }), h('div', { cls: 'acts' }, h('a', { cls: 'btn', href: '#/calendario', text: 'Cambia un prezzo a mano' }))]; }
+			var out = [how, h('h2', { text: many(d.days.length, 'Una notte da approvare', 'notti da approvare', '') }), h('p', { cls: 'note', text: 'I prezzi che approvi vanno subito sul sito e sui portali.' })], by = {}, order = [];
 			d.days.forEach(function (x) { if (!by[x.month]) { by[x.month] = []; order.push(x.month); } by[x.month].push(x); });
 			order.forEach(function (m, i) {
 				var days = by[m], boxes = [], b = h('details', { cls: 'fold', open: i === 0 }, h('summary', {}, h('strong', { text: m }), h('span', { cls: 'tag', text: String(days.length) })));
@@ -547,7 +737,7 @@
 	var shown = '';
 	function draw(keep) {
 		var p = (location.hash.replace(/^#\/?/, '') || (CLEANER ? 'pulizie' : 'oggi')).split('/'), me = ++turn, id = (p[0] === 'messaggi' ? /^m?\d+$/ : /^\d+$/).test(p[1] || '') ? p[1] : '', key = p.join('/');
-		var page = CLEANER ? ({ mese: cleanMonth, impostazioni: settings }[p[0]] || cleaning) : { pulizie: cleaning, altro: more, incassi: money, prezzi: prices, articoli: id ? article : articles, recensioni: reviews, sito: site, passati: past, oggi: today, messaggi: id ? thread : threads, chat: id ? chat : threads, ospiti: id ? guest : guests, prenotazione: id ? guest : guests, calendario: calendar, impostazioni: settings }[p[0]] || today;
+		var page = CLEANER ? ({ mese: cleanMonth, impostazioni: settings }[p[0]] || cleaning) : { pulizie: cleaning, altro: more, incassi: stats, statistiche: stats, vista: look, avvisi: notices, prezzi: prices, articoli: id ? article : articles, recensioni: reviews, sito: site, passati: past, oggi: today, messaggi: id ? thread : threads, chat: id ? chat : threads, ospiti: id ? guest : guests, prenotazione: id ? guest : guests, calendario: calendar, impostazioni: settings }[p[0]] || today;
 		if (key !== shown) { if (keep !== true) { fill(h('p', { cls: 'wait', text: 'Un attimo…' })); } scrollTo(0, 0); }
 		return page(id).then(function (nodes) {
 			if (me !== turn) { return; }
@@ -565,6 +755,7 @@
 	function refresh() { if (document.visibilityState === 'visible' && !dirty && !sheet.open && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { draw(); } }
 	document.addEventListener('visibilitychange', refresh);
 	setInterval(refresh, 120000);
+	setInterval(function () { if (/^#\/messaggi\/\d+$/.test(location.hash)) { refresh(); } }, 25000); // Con la conversazione aperta le risposte compaiono presto.
 	if ('serviceWorker' in navigator) {
 		navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.go) { location.hash = '#' + e.data.go; } else if (e.data && e.data.refresh) { refresh(); } });
 	}

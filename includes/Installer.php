@@ -48,6 +48,9 @@ final class Installer {
 			update_option( 'cvm_db_version', CVM_DB_VERSION, false );
 			Messages\Templates::migrate();
 			Repo\Bookings::inherit_lang();
+			if ( $installed && $installed < 28 ) {
+				App\Module::migrate();
+			}
 		}
 	}
 

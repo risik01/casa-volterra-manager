@@ -102,6 +102,11 @@ final class PricingPage {
 		if ( Modules::enabled( 'smoobu' ) && Settings::get( 'smoobu.live', true ) && \CVM\Secrets::has( 'smoobu_api_key' ) ) {
 			\CVM\Import\SmoobuRates::card();
 		}
+		echo '<section class="cvm-card cvm-section"><h2>Come cambiano i prezzi</h2>';
+		Form::open( 'pricing-mode', array( 'pricing.mode', 'pricing.auto_ask_pct' ), 'cvm-pricing' );
+		Form::table( array( 'pricing.mode', 'pricing.auto_ask_pct' ) );
+		Form::close( 'Salva' );
+		echo '</section>';
 		$today = Util::today();
 		$horiz = Util::add_days( $today, max( 30, (int) Settings::get( 'pricing.horizon_days', 365 ) ) );
 		$all   = Engine::stored( $today, $horiz );
@@ -245,7 +250,7 @@ final class PricingPage {
 
 	private static function rules_tab(): void {
 		$groups = array(
-			'Come lavora'              => array( 'Calcola ogni notte e dopo ogni prenotazione. In "Propone" decidi tu cosa applicare; in "Automatico" i prezzi partono da soli verso i portali, sempre dentro i limiti qui sotto.', array( 'pricing.mode', 'pricing.horizon_days', 'pricing.min_change', 'pricing.email_summary' ) ),
+			'Come lavora'              => array( 'Calcola ogni notte e dopo ogni prenotazione. In "Propone" decidi tu cosa applicare; in "Automatico" i prezzi partono da soli verso i portali, sempre dentro i limiti qui sotto.', array( 'pricing.mode', 'pricing.auto_ask_pct', 'pricing.horizon_days', 'pricing.min_change', 'pricing.email_summary' ) ),
 			'Prezzo base e limiti'     => array( 'Il prezzo base di partenza e i paletti che nessuna regola supera.', array( 'pricing.base_price', 'pricing.min_price', 'pricing.max_price', 'pricing.event_max_price', 'pricing.absolute_min', 'pricing.min_stay', 'pricing.max_change_pct', 'pricing.rounding' ) ),
 			'Stagioni'                 => array( '', array( 'pricing.seasons' ) ),
 			'Giorni della settimana'   => array( 'Variazione rispetto al prezzo di stagione per la notte di quel giorno (la notte di venerdì è quella tra venerdì e sabato).', array( 'pricing.dow_mon', 'pricing.dow_tue', 'pricing.dow_wed', 'pricing.dow_thu', 'pricing.dow_fri', 'pricing.dow_sat', 'pricing.dow_sun' ) ),

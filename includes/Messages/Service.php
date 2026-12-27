@@ -99,7 +99,8 @@ final class Service {
 			);
 			if ( $id ) {
 				++$out['new'];
-				if ( $guest && ! $m['read'] && ! $initial ) {
+				// Letto altrove, per esempio nell'app di Booking: se è di poco fa ti avviso lo stesso.
+				if ( $guest && ! $initial && ( ! $m['read'] || Util::mysql_to_ts( (string) $m['time'] ) > time() - 6 * HOUR_IN_SECONDS ) ) {
 					self::notify( $b, $m['body'] );
 					do_action( 'cvm_message_received', $b, $m['body'] );
 				}

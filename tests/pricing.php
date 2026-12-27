@@ -289,6 +289,13 @@ check( 'pricing' === Rates::range_full( 1, $sat, Util::add_days( $sat, 1 ) )[ $s
 Settings::update( array( 'pricing' => array( 'mode' => 'auto' ) ) );
 $run = Engine::run( 'test' );
 check( $run['applied'] > 300 && 0 === count( Engine::changes( Engine::compute() ) ), 'modalità automatica: applica tutto, poi niente da cambiare', $run );
+Settings::update( array( 'pricing' => array( 'mode' => 'auto', 'auto_ask_pct' => 5, 'base_price' => 130 ) ) );
+$told = array();
+add_action( 'cvm_prices', static function ( $n, $w ) use ( &$told ) { $told[] = array( $n, $w ); }, 10, 2 );
+$run  = Engine::run( 'cron' );
+$wait = Engine::changes( Engine::stored( Util::today(), Util::add_days( Util::today(), 365 ) ) );
+check( count( $wait ) > 0 && ! array_filter( $wait, static fn( $r ) => $r['current'] > 0 && $r['price'] !== $r['current'] && abs( $r['price'] - $r['current'] ) / $r['current'] <= 0.05 ) && $told[0][1] === count( $wait ), 'automatica con soglia: le variazioni grandi aspettano il tuo sì', array( $run, count( $wait ), $told ) );
+Settings::update( array( 'pricing' => array( 'auto_ask_pct' => 0, 'base_price' => 100 ) ) );
 Settings::update( array( 'pricing' => array( 'mode' => 'off' ) ) );
 check( 0 === Engine::run( 'test' )['computed'], 'pricing spento: nessun ricalcolo automatico' );
 Settings::update( array( 'pricing' => array( 'mode' => 'suggest' ) ) );

@@ -19,6 +19,9 @@ self.addEventListener('push', function (e) {
 	if (self.navigator.setAppBadge && typeof d.count === 'number') {
 		jobs.push((d.count ? self.navigator.setAppBadge(d.count) : self.navigator.clearAppBadge()).catch(function () {}));
 	}
+	if (d.n && d.d) { // Dice al sito che la notifica è arrivata davvero.
+		jobs.push(fetch(ACK, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ n: d.n, d: d.d }) }).catch(function () {}));
+	}
 	jobs.push(self.clients.matchAll({ type: 'window' }).then(function (all) { all.forEach(function (c) { c.postMessage({ refresh: true }); }); }));
 	e.waitUntil(Promise.all(jobs));
 });

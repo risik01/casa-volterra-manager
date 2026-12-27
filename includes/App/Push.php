@@ -15,6 +15,8 @@ final class Push {
 
 	private const OPTION = 'cvm_push';
 	private const RETRY  = 'cvm_push_retry';
+	public const LOG     = 'cvm_push_log';
+	private const KEEP   = 80;
 	private const MAX    = 10;
 	private const COOKIE = 'cvm_phone';
 	/** Solo i servizi di notifica dei browser: l'indirizzo arriva dal telefono, il server non deve chiamarne altri. */
@@ -150,7 +152,7 @@ final class Push {
 		if ( ! isset( $all[ $id ] ) && count( $all ) >= self::MAX ) {
 			throw new \InvalidArgumentException( 'Ci sono già ' . self::MAX . ' dispositivi: togline uno.' );
 		}
-		$all[ $id ] = array( 'endpoint' => $url, 'p256dh' => (string) $k['p256dh'], 'auth' => (string) $k['auth'], 'user' => get_current_user_id(), 'label' => $label, 'phone' => $me, 'since' => $all[ $id ]['since'] ?? time() );
+		$all[ $id ] = array( 'endpoint' => $url, 'p256dh' => (string) $k['p256dh'], 'auth' => (string) $k['auth'], 'user' => get_current_user_id(), 'label' => $label, 'phone' => $me, 'since' => $all[ $id ]['since'] ?? time(), 'seen' => $all[ $id ]['seen'] ?? 0, 'ack' => ! empty( $all[ $id ]['ack'] ) );
 		update_option( self::OPTION, $all, false );
 		return $id;
 	}
@@ -169,9 +171,6 @@ final class Push {
 	 * @param array{title:string,body:string,url:string,tag:string,urgent?:bool} $n
 	 */
 	public static function queue( array $n ): void {
-		if ( ! self::devices() ) {
-			return;
-		}
 		$n['urgent'] = ! empty( $n['urgent'] ) || ! empty( self::$queue[ $n['tag'] ]['urgent'] );
 		self::$queue[ $n['tag'] ] = $n;
 		if ( ! self::$hooked ) {
@@ -189,6 +188,48 @@ final class Push {
 		foreach ( $q as $n ) {
 			self::send( $n );
 		}
+	}
+
+	/** Le ultime notifiche, le più nuove per prime: si rileggono nell'app anche se il telefono non le ha mostrate. @return array<int,array<string,mixed>> */
+	public static function log(): array {
+		$l = get_option( self::LOG, array() );
+		return is_array( $l ) ? $l : array();
+	}
+
+	/** Il telefono dice "ricevuta": è l'unica prova che la notifica è arrivata davvero. */
+	public static function ack( string $n, string $device ): bool {
+		$all = self::devices();
+		if ( ! isset( $all[ $device ] ) || ! preg_match( '/^[a-f0-9]{12}$/', $n ) ) {
+			return false;
+		}
+		$all[ $device ] = array( 'seen' => time(), 'ack' => true, 'lost' => 0 ) + $all[ $device ];
+		update_option( self::OPTION, $all, false );
+		$l = self::log();
+		foreach ( $l as $i => $x ) {
+			if ( $x['id'] === $n ) {
+				$l[ $i ]['got'][ $device ] = time();
+				update_option( self::LOG, $l, false );
+				break;
+			}
+		}
+		return true;
+	}
+
+	/** Questo telefono sa rispondere "ricevuta": da qui in poi un silenzio vuol dire che qualcosa non va. */
+	public static function can_ack( string $device ): void {
+		$all = self::devices();
+		if ( isset( $all[ $device ] ) && empty( $all[ $device ]['ack'] ) ) {
+			$all[ $device ]['ack'] = true;
+			update_option( self::OPTION, $all, false );
+		}
+	}
+
+	/** ok, quiet (spedite ma mai ricevute) o '' se non si sa. @param array<string,mixed> $d */
+	public static function health( array $d ): string {
+		if ( ! empty( $d['lost'] ) && (int) $d['lost'] < time() - 15 * MINUTE_IN_SECONDS ) {
+			return 'quiet';
+		}
+		return empty( $d['seen'] ) ? '' : 'ok';
 	}
 
 	/** Quello che non è partito per un guasto di rete si riprova per un'ora. */
@@ -212,11 +253,14 @@ final class Push {
 	 */
 	public static function send( array $n, array $only = array(), int $at = 0 ): array {
 		$out = array( 'ok' => 0, 'failed' => 0, 'error' => '' );
-		$body = array( 'title' => mb_substr( $n['title'], 0, 120 ), 'body' => mb_substr( $n['body'], 0, 500 ), 'url' => $n['url'], 'tag' => $n['tag'], 'urgent' => ! empty( $n['urgent'] ), 'count' => Module::count() );
+		$new = empty( $n['nid'] );
+		$start = time();
+		$n['nid'] = $n['nid'] ?? bin2hex( random_bytes( 6 ) );
+		$lost = array();
+		$body = array( 'n' => $n['nid'], 'title' => mb_substr( $n['title'], 0, 120 ), 'body' => mb_substr( $n['body'], 0, 500 ), 'url' => $n['url'], 'tag' => $n['tag'], 'urgent' => ! empty( $n['urgent'] ), 'count' => Module::count() );
 		if ( 'clean' === ( $n['for'] ?? '' ) ) {
 			unset( $body['count'] );
 		}
-		$msg = (string) wp_json_encode( $body, JSON_UNESCAPED_UNICODE );
 		foreach ( self::devices() as $id => $d ) {
 			if ( $only && ! in_array( $id, $only, true ) ) {
 				continue;
@@ -230,6 +274,7 @@ final class Push {
 			if ( 'all' !== ( $n['for'] ?? 'manage' ) && $manage !== ( 'manage' === ( $n['for'] ?? 'manage' ) ) ) {
 				continue;
 			}
+			$msg = (string) wp_json_encode( $body + array( 'd' => $id ), JSON_UNESCAPED_UNICODE );
 			try {
 				$r = wp_safe_remote_post(
 					$d['endpoint'],
@@ -253,6 +298,7 @@ final class Push {
 			$code = is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
 			if ( $code >= 200 && $code < 300 ) {
 				++$out['ok'];
+				$lost[] = $id;
 				continue;
 			}
 			++$out['failed'];
@@ -268,6 +314,22 @@ final class Push {
 				$q[] = array( 'id' => $id, 'n' => $n, 'at' => $at ?: time() );
 				update_option( self::RETRY, array_slice( $q, -20 ), false );
 			}
+		}
+		$all = self::devices(); // Riletti: nel frattempo il telefono può aver già risposto.
+		$ch  = false;
+		foreach ( $lost as $id ) {
+			if ( ! empty( $all[ $id ]['ack'] ) && empty( $all[ $id ]['lost'] ) && (int) ( $all[ $id ]['seen'] ?? 0 ) < $start ) {
+				$all[ $id ]['lost'] = $start;
+				$ch                 = true;
+			}
+		}
+		if ( $ch ) {
+			update_option( self::OPTION, $all, false );
+		}
+		if ( $new && 'test' !== $n['tag'] && 'clean' !== ( $n['for'] ?? '' ) ) {
+			$l = self::log();
+			array_unshift( $l, array( 'id' => $n['nid'], 'at' => $start, 'title' => $body['title'], 'body' => $body['body'], 'to' => (string) ( explode( '#', $n['url'] )[1] ?? '' ), 'urgent' => $body['urgent'], 'sent' => $out['ok'], 'error' => $out['error'], 'got' => array_filter( array_map( static fn( $d ) => (int) ( $d['seen'] ?? 0 ), $all ), static fn( $x ) => $x >= $start ) ) );
+			update_option( self::LOG, array_slice( $l, 0, self::KEEP ), false );
 		}
 		return $out;
 	}

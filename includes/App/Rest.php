@@ -23,6 +23,8 @@ use CVM\Pricing\Claude;
 use CVM\Pricing\Engine;
 use CVM\Repo\Bookings;
 use CVM\Repo\Messages;
+use CVM\Repo\Payments;
+use CVM\Stats\Report;
 use CVM\Settings;
 use CVM\Util;
 use CVM\Vault;
@@ -33,9 +35,16 @@ defined( 'ABSPATH' ) || exit;
 final class Rest {
 
 	public static function register(): void {
-		foreach ( array( 'home' => 'GET', 'threads' => 'GET', 'thread/(?P<id>\d+)' => 'GET', 'mail/(?P<id>\d+)' => 'GET', 'chat/(?P<id>\d+)' => 'GET', 'guests' => 'GET', 'guest/(?P<id>\d+)' => 'GET', 'device' => 'POST', 'prefs' => 'POST', 'more' => 'GET', 'money' => 'GET', 'prices' => 'GET', 'articles' => 'GET', 'article/(?P<id>\d+)' => 'GET', 'reviews' => 'GET', 'site' => 'GET' ) as $path => $m ) {
+		register_rest_route( 'cvm/v1', '/app/ack', array( 'methods' => 'POST', 'callback' => array( self::class, 'ack' ), 'permission_callback' => '__return_true' ) );
+		foreach ( array( 'home' => 'GET', 'threads' => 'GET', 'thread/(?P<id>\d+)' => 'GET', 'mail/(?P<id>\d+)' => 'GET', 'chat/(?P<id>\d+)' => 'GET', 'guests' => 'GET', 'guest/(?P<id>\d+)' => 'GET', 'device' => 'POST', 'prefs' => 'POST', 'view' => 'POST', 'mode' => 'POST', 'note' => 'POST', 'notices' => 'GET', 'stats' => 'GET', 'cleantext' => 'GET', 'more' => 'GET', 'money' => 'GET', 'prices' => 'GET', 'articles' => 'GET', 'article/(?P<id>\d+)' => 'GET', 'reviews' => 'GET', 'site' => 'GET' ) as $path => $m ) {
 			register_rest_route( 'cvm/v1', '/admin/app/' . $path, array( 'methods' => $m, 'callback' => array( self::class, (string) strtok( $path, '/' ) ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) || ( 'device' === $path && current_user_can( Installer::CAP_CLEAN ) ) ) );
 		}
+	}
+
+	/** Il telefono conferma di aver mostrato una notifica. Senza accesso: vale solo per un dispositivo collegato, e non dà nessun dato. */
+	public static function ack( \WP_REST_Request $req ): \WP_REST_Response {
+		$ok = is_string( $req->get_param( 'n' ) ) && is_string( $req->get_param( 'd' ) ) && Push::ack( $req->get_param( 'n' ), $req->get_param( 'd' ) );
+		return new \WP_REST_Response( array( 'ok' => $ok ), $ok ? 200 : 404 );
 	}
 
 	/** @param array<string,mixed> $d */
@@ -97,6 +106,13 @@ final class Rest {
 		return $c;
 	}
 
+	/** La scheda breve con il passo che manca. @param array<string,mixed> $b @return array<string,mixed> */
+	private static function full( array $b ): array {
+		$c = self::card( $b );
+		$l = '' === $c['step'] ? array() : Todo::of( $b );
+		return $c + array( 'steps' => count( $l ), 'done' => count( array_filter( $l, static fn( $x ) => $x['done'] ) ) );
+	}
+
 	public static function home(): \WP_REST_Response {
 		$t    = Util::today();
 		$rows = self::upcoming( 120 );
@@ -120,12 +136,21 @@ final class Rest {
 			}
 		}
 		$next = array_values( array_filter( $rows, static fn( $b ) => $b['arrival'] > $t ) );
+		$m    = substr( $t, 0, 7 );
+		$mon  = Report::sum( Report::pick( Report::data()['stays'], $m ) );
+		$wait = Modules::enabled( 'pricing' ) ? count( self::proposals() ) : 0;
+		$seen = (int) get_user_meta( get_current_user_id(), 'cvm_notices_seen', true );
 		return self::ok(
 			array(
+				'show'    => (array) Settings::get( 'app.home', array_keys( Module::HOME ) ),
+				'month'   => array( 'label' => ucfirst( wp_date( 'F' ) ), 'gross' => Util::money( $mon['gross'] ), 'net' => Util::money( $mon['net'] ), 'n' => $mon['n'], 'nights' => (int) $mon['nights'], 'pct' => (int) round( 100 * ( Report::slept()[ $m ] ?? 0 ) / (int) gmdate( 't' ) ) ),
+				'prices'  => array( 'wait' => $wait, 'mode' => Engine::mode() ),
+				'notices' => count( array_filter( Push::log(), static fn( $x ) => $x['at'] > $seen ) ),
+				'quiet'   => 'quiet' === Push::health( Push::devices()[ Push::mine() ] ?? array() ),
 				'date'  => ucfirst( wp_date( 'l j F' ) ),
 				'live'  => GoLive::live(),
-				'today' => array_map( array( self::class, 'card' ), array_values( array_filter( $rows, static fn( $b ) => $b['arrival'] <= $t ) ) ),
-				'next'  => array_map( array( self::class, 'card' ), array_slice( $next, 0, 4 ) ),
+				'today' => array_map( array( self::class, 'full' ), array_values( array_filter( $rows, static fn( $b ) => $b['arrival'] <= $t ) ) ),
+				'next'  => array_map( array( self::class, 'full' ), array_slice( $next, 0, 4 ) ),
 				'todo'  => $todo,
 				'clean' => Modules::enabled( 'cleaning' ) ? array_map( static fn( $j ) => \CVM\Cleaning\Service::view( $j, true ), array_slice( array_values( array_filter( \CVM\Cleaning\Service::jobs( $t, Util::add_days( $t, 60 ) ), static fn( $j ) => 'skipped' !== $j['row']['status'] ) ), 0, 2 ) ) : array(),
 				'count' => Module::count(),
@@ -250,7 +275,29 @@ final class Rest {
 			return self::error( 'Prenotazione non trovata.', 404 );
 		}
 		$id  = (int) $b['id'];
+		$st  = Report::of( $id );
+		$pay = array();
+		foreach ( 'direct' === $b['source'] ? Payments::for_booking( $id ) : array() as $p ) {
+			$pay[] = array( 'label' => Payments::KIND_LABELS[ $p['kind'] ] ?? (string) $p['kind'], 'amount' => Util::money( (float) $p['amount'] ), 'status' => Payments::STATUS_LABELS[ $p['status'] ] ?? (string) $p['status'] );
+		}
+		$job  = Modules::enabled( 'cleaning' ) ? \CVM\Cleaning\Service::find( 'd:' . $b['departure'] ) : null;
+		$last = null;
+		foreach ( Modules::enabled( 'messages' ) ? Messages::for_booking( $id ) : array() as $m ) {
+			$last = in_array( $m['status'], array( 'sent', 'received' ), true ) ? $m : $last;
+		}
 		$out = array(
+			'show'    => (array) Settings::get( 'app.guest', array_keys( Module::GUEST ) ),
+			'steps'   => Todo::of( $b ),
+			'money'   => $st ? array( 'gross' => $st['gross'] > 0 ? Util::money( $st['gross'] ) : '', 'commission' => 'manca' === $st['how'] ? 'Non si sa' : Util::money( $st['commission'] ) . ( 'stima' === $st['how'] ? ' (stimata)' : '' ), 'net' => $st['gross'] > 0 ? Util::money( $st['net'] ) : '', 'cleaning' => $st['cleaning'] ? Util::money( $st['cleaning'] ) : '', 'night' => $st['gross'] > 0 && $st['nights'] ? Util::money( $st['gross'] / $st['nights'] ) : '', 'payments' => $pay ) : null,
+			'who'     => $st ? array( 'before' => array_map( static fn( $d ) => Util::format_date_it( $d, false ), Report::before( $st ) ), 'booking' => 'booking' === $st['channel'], 'genius' => $st['genius'], 'pct' => $st['pct'], 'refund' => $st['refund'], 'profile' => $st['profile'], 'until' => $st['profile'] ? Util::format_date_it( $st['profile_until'], false ) : '' ) : null,
+			'ref'     => (string) $b['channel_ref'],
+			'booked'  => $b['booked_at'] ? Admin::format_dt( (string) $b['booked_at'] ) : '',
+			'lang'    => '' !== (string) $b['lang'] && class_exists( 'Locale' ) ? ucfirst( (string) \Locale::getDisplayLanguage( (string) $b['lang'], 'it' ) ) : strtoupper( (string) $b['lang'] ),
+			'split'   => \CVM\Cleaning\Service::people( $b ),
+			'times'   => array( Util::format_date_it( (string) $b['arrival'] ) . ', dalle ' . Settings::get( 'property.checkin_time', '15:00' ), Util::format_date_it( (string) $b['departure'] ) . ', entro le ' . Settings::get( 'property.checkout_time', '11:00' ) ),
+			'clean'   => $job ? \CVM\Cleaning\Service::view( $job, true ) : null,
+			'last'    => $last ? array( 'from' => (string) $last['direction'], 'body' => wp_html_excerpt( (string) $last['body'], 120, '…' ), 'at' => Admin::format_dt( (string) $last['message_at'] ) ) : null,
+			'guide'   => Modules::enabled( 'guide' ) && 'confirmed' === $b['status'] ? \CVM\Guide\Service::url( $b ) : '',
 			'booking' => self::card( $b ) + array( 'phone' => (string) $b['phone'], 'email' => (string) $b['email'], 'total' => (float) $b['total'] > 0 ? Util::money( (float) $b['total'] ) : '', 'status' => (string) $b['status'], 'notes' => (string) ( $b['guest_notes'] ?? '' ), 'mine' => (string) ( $b['internal_notes'] ?? '' ), 'arrival_time' => (string) $b['arrival_time'] ),
 			'write'   => Modules::enabled( 'messages' ) && null !== Service::route( $b ),
 			'chat'    => Modules::enabled( 'guide' ) ? Chat::count( $id ) : 0,
@@ -275,6 +322,7 @@ final class Rest {
 			'paid'       => $s['paid'] > 0 ? Util::money( $s['paid'] ) : '',
 			'info_at'    => $s['row']['info_at'] ? Admin::format_dt( (string) $s['row']['info_at'] ) : '',
 			'open'       => $open,
+			'offices'    => Modules::enabled( 'compliance' ) ? Todo::offices( $b, $s ) : array(),
 			'vault'      => Vault::configured(),
 			'link'       => Checkin::url( $b ),
 			'web'        => admin_url( 'admin.php?page=cvm-checkin&booking=' . $id ),
@@ -322,6 +370,108 @@ final class Rest {
 		);
 	}
 
+	/** Le statistiche del plugin, in piccolo. */
+	public static function stats( \WP_REST_Request $req ): \WP_REST_Response {
+		$years = Report::years();
+		$now   = substr( Util::today(), 0, 4 );
+		$y     = (string) $req->get_param( 'year' );
+		$y     = 'tutto' === $y ? '' : ( in_array( (int) $y, $years, true ) ? $y : $now );
+		$d     = Report::data();
+		$rows  = Report::pick( $d['stays'], $y );
+		$s     = Report::sum( $rows, Report::pick( $d['orphans'], $y ), count( Report::pick( $d['cancelled'], $y ) ) );
+		$next  = Report::sum( array_filter( $rows, static fn( $r ) => $r['arrival'] > Util::today() ) );
+		$prev  = '' !== $y ? Report::sum( Report::pick( $d['stays'], (string) ( (int) $y - 1 ) ) ) : null;
+		$by    = array();
+		foreach ( Report::CHANNELS as $c => $color ) {
+			$x = Report::sum( Report::pick( $rows, '', $c ) );
+			if ( $x['n'] ) {
+				$by[] = array( 'label' => Channels::label( $c ), 'color' => $color, 'n' => $x['n'], 'nights' => (int) $x['nights'], 'gross' => $x['gross'], 'net' => $x['net'], 'gross_label' => Util::money( $x['gross'] ), 'net_label' => Util::money( $x['net'] ), 'adr' => Util::money( $x['adr'] ) );
+			}
+		}
+		$cols  = array();
+		$slept = Report::slept();
+		if ( '' !== $y ) {
+			for ( $i = 1; $i <= 12; $i++ ) {
+				$m = sprintf( '%s-%02d', $y, $i );
+				$x = Report::sum( Report::pick( $rows, $m ) );
+				$cols[] = array( 'label' => ucfirst( wp_date( 'F', (int) strtotime( $m . '-15 12:00 UTC' ) ) ), 'gross' => $x['gross'], 'text' => Util::money( $x['gross'] ), 'n' => $x['n'], 'pct' => (int) round( 100 * ( $slept[ $m ] ?? 0 ) / (int) gmdate( 't', (int) strtotime( $m . '-01 UTC' ) ) ), 'now' => $m === substr( Util::today(), 0, 7 ) );
+			}
+		} else {
+			foreach ( array_reverse( $years ) as $o ) {
+				$x      = Report::sum( Report::pick( $rows, (string) $o ) );
+				$cols[] = array( 'label' => (string) $o, 'gross' => $x['gross'], 'text' => Util::money( $x['gross'] ), 'n' => $x['n'], 'pct' => null, 'now' => (string) $o === $now );
+			}
+		}
+		$split = static function ( string $k ) use ( $rows ): ?array {
+			$known = array_filter( $rows, static fn( $r ) => null !== $r[ $k ] );
+			return $known ? array( 'yes' => count( array_filter( $known, static fn( $r ) => $r[ $k ] ) ), 'all' => count( $known ) ) : null;
+		};
+		$up = static fn( float $a, float $b ): ?int => $b > 0 ? (int) round( ( $a - $b ) / $b * 100 ) : null;
+		return self::ok( array(
+			'year' => $y ?: 'tutto', 'years' => $years, 'n' => $s['n'], 'cancelled' => $s['cancelled'], 'nights' => (int) $s['nights'], 'stay' => number_format_i18n( $s['stay'], 1 ), 'guests' => (int) $s['guests'],
+			'gross' => Util::money( $s['gross'] ), 'commission' => Util::money( $s['commission'] ), 'net' => Util::money( $s['net'] - $s['cost'] ), 'cost' => $s['cost'] > 0 ? Util::money( $s['cost'] ) : '', 'adr' => Util::money( $s['adr'] ), 'tax' => Util::money( $s['tax'] ), 'cleaning' => Util::money( $s['cleaning'] ),
+			'next' => $next['n'] ? array( 'n' => $next['n'], 'gross' => Util::money( $next['gross'] ) ) : null, 'up' => $prev ? $up( $s['gross'], $prev['gross'] ) : null, 'before' => '' !== $y ? (string) ( (int) $y - 1 ) : '',
+			'by' => $by, 'cols' => $cols, 'genius' => $split( 'genius' ), 'refund' => $split( 'refund' ), 'back' => count( Report::returning() ), 'web' => admin_url( 'admin.php?page=cvm-stats&anno=' . ( $y ?: 'tutto' ) ),
+		) );
+	}
+
+	/** Le notifiche già mandate. Aprendo l'elenco diventano lette. */
+	public static function notices(): \WP_REST_Response {
+		$u    = get_current_user_id();
+		$seen = (int) get_user_meta( $u, 'cvm_notices_seen', true );
+		$me   = Push::mine();
+		update_user_meta( $u, 'cvm_notices_seen', time() );
+		return self::ok( array( 'mine' => $me, 'health' => Push::health( Push::devices()[ $me ] ?? array() ), 'list' => array_map( static fn( $x ) => array( 'title' => $x['title'], 'body' => $x['body'], 'to' => $x['to'], 'urgent' => $x['urgent'], 'at' => Admin::format_dt( Util::ts_to_mysql( (int) $x['at'] ) ), 'new' => $x['at'] > $seen, 'got' => ! empty( $x['got'] ), 'sent' => (int) $x['sent'], 'error' => $x['error'] ), Push::log() ) ) );
+	}
+
+	/** Il testo per chi pulisce. @return \WP_REST_Response|\WP_Error */
+	public static function cleantext( \WP_REST_Request $req ) {
+		$m = (string) $req->get_param( 'month' );
+		if ( ! Modules::enabled( 'cleaning' ) || ! preg_match( '/^20\d\d-(0[1-9]|1[0-2])$/', $m ) ) {
+			return self::error( 'Mese non valido.' );
+		}
+		return self::ok( array( 'text' => \CVM\Cleaning\Service::message( $m, (int) $req->get_param( 'months' ), (bool) $req->get_param( 'names' ) ) ) );
+	}
+
+	/** Note interne scritte dal telefono. @return \WP_REST_Response|\WP_Error */
+	public static function note( \WP_REST_Request $req ) {
+		$id = (int) $req->get_param( 'id' );
+		if ( ! Bookings::find( $id ) || ! is_string( $req->get_param( 'text' ) ) ) {
+			return self::error( 'Prenotazione non trovata.', 404 );
+		}
+		Bookings::set_internal_notes( $id, sanitize_textarea_field( $req->get_param( 'text' ) ) );
+		return self::ok( array( 'message' => 'Nota salvata.' ) );
+	}
+
+	/** Prezzi: da soli o dopo il tuo sì. @return \WP_REST_Response|\WP_Error */
+	public static function mode( \WP_REST_Request $req ) {
+		$m = (string) $req->get_param( 'mode' );
+		if ( ! in_array( $m, array( 'off', 'suggest', 'auto' ), true ) ) {
+			return self::error( 'Scelta non valida.' );
+		}
+		Settings::update( array( 'pricing' => array( 'mode' => $m, 'auto_ask_pct' => max( 0, min( 100, (float) $req->get_param( 'ask' ) ) ) ) ) );
+		\CVM\Log::info( 'pricing', 'Modalità dei prezzi cambiata dall\'app', array( 'mode' => $m, 'ask' => Settings::get( 'pricing.auto_ask_pct' ) ) );
+		return self::ok( array( 'message' => array( 'off' => 'Prezzi dinamici spenti.', 'suggest' => 'D\'ora in poi ti chiedo prima.', 'auto' => 'D\'ora in poi li cambio da solo.' )[ $m ] ) );
+	}
+
+	/** Che cosa vedere nell'app. */
+	public static function view( \WP_REST_Request $req ): \WP_REST_Response {
+		$new = array();
+		foreach ( array( 'tabs' => Module::TABS, 'home' => Module::HOME, 'guest' => Module::GUEST ) as $k => $all ) {
+			if ( is_array( $req->get_param( $k ) ) ) {
+				$new[ $k ] = array_values( array_intersect( $req->get_param( $k ), array_keys( $all ) ) );
+			}
+		}
+		if ( isset( $new['tabs'] ) ) {
+			$new['tabs'] = array_slice( $new['tabs'], 0, 3 );
+		}
+		if ( $new ) {
+			Settings::update( array( 'app' => $new ) );
+		}
+		$l = static fn( array $all, array $on ): array => array_map( static fn( $k, $t ) => array( 'id' => $k, 'label' => $t, 'on' => in_array( $k, $on, true ) ), array_keys( $all ), $all );
+		return self::ok( array( 'order' => Module::tabs(), 'tabs' => $l( Module::TABS, Module::tabs() ), 'home' => $l( Module::HOME, (array) Settings::get( 'app.home' ) ), 'guest' => $l( Module::GUEST, (array) Settings::get( 'app.guest' ) ) ) );
+	}
+
 	/** Notti e incassi mese per mese. */
 	public static function money( \WP_REST_Request $req ): \WP_REST_Response {
 		$now  = (int) substr( Util::today(), 0, 4 );
@@ -345,7 +495,7 @@ final class Rest {
 			$ts    = (int) strtotime( $d . ' 12:00 UTC' );
 			$out[] = array( 'day' => $d, 'month' => ucfirst( wp_date( 'F Y', $ts ) ), 'label' => ucfirst( wp_date( 'D j', $ts ) ), 'now' => null === $r['current'] ? '' : Util::money( (float) $r['current'] ), 'price' => Util::money( (float) $r['price'] ), 'up' => null !== $r['current'] ? (float) $r['price'] <=> (float) $r['current'] : 0, 'min' => (int) $r['min_stay'], 'min_now' => (int) ( $r['current_min_stay'] ?? 0 ) );
 		}
-		return self::ok( array( 'days' => $out, 'mode' => Engine::mode() ) );
+		return self::ok( array( 'days' => $out, 'mode' => Engine::mode(), 'ask' => (float) Settings::get( 'pricing.auto_ask_pct', 0 ), 'min' => Util::money( (float) Settings::get( 'pricing.absolute_min', 60 ) ), 'step' => (int) Settings::get( 'pricing.max_change_pct', 20 ) ) );
 	}
 
 	public static function articles(): \WP_REST_Response {
@@ -401,12 +551,19 @@ final class Rest {
 		$do  = (string) $req->get_param( 'do' );
 		$id  = sanitize_key( (string) $req->get_param( 'id' ) );
 		$own = (int) ( Push::devices()[ $id ]['user'] ?? 0 ) === get_current_user_id();
-		if ( in_array( $do, array( 'remove', 'test' ), true ) && ! $own && ! current_user_can( Installer::CAP_MANAGE ) ) {
+		if ( in_array( $do, array( 'remove', 'test', 'status' ), true ) && ! $own && ! current_user_can( Installer::CAP_MANAGE ) ) {
 			return self::error( 'Dispositivo non trovato.', 404 );
 		}
 		try {
 			if ( 'key' === $do ) {
-				return self::ok( array( 'key' => Push::public_key(), 'mine' => Push::mine() ) + self::settings() );
+				$me = Push::mine();
+				if ( '' !== $me && $req->get_param( 'ack' ) ) {
+					Push::can_ack( $me );
+				}
+				return self::ok( array( 'key' => Push::public_key(), 'mine' => $me, 'health' => Push::health( Push::devices()[ $me ] ?? array() ) ) + self::settings() );
+			}
+			if ( 'status' === $do ) {
+				return self::ok( array( 'seen' => (int) ( Push::devices()[ $id ]['seen'] ?? 0 ), 'now' => time() ) );
 			}
 			if ( 'add' === $do ) {
 				$id = Push::subscribe( (array) $req->get_param( 'sub' ), (string) $req->get_param( 'label' ) );
@@ -441,7 +598,7 @@ final class Rest {
 				continue;
 			}
 			$u      = get_userdata( (int) $d['user'] );
-			$devs[] = array( 'id' => $id, 'label' => $d['label'], 'since' => wp_date( 'j M Y', (int) $d['since'] ), 'user' => $u ? $u->user_login : '' );
+			$devs[] = array( 'id' => $id, 'label' => $d['label'], 'since' => wp_date( 'j M Y', (int) $d['since'] ), 'seen' => empty( $d['seen'] ) ? '' : wp_date( 'j M, H:i', (int) $d['seen'] ), 'health' => Push::health( $d ), 'user' => $u ? $u->user_login : '' );
 		}
 		if ( ! $all ) {
 			return array( 'events' => array(), 'private' => false, 'devices' => $devs );

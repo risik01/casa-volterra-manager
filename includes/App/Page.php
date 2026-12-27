@@ -34,7 +34,8 @@ final class Page {
 		if ( 'sw' === $what ) {
 			header( 'Content-Type: text/javascript; charset=utf-8' );
 			header( 'Service-Worker-Allowed: /' );
-			echo 'var VERSION=' . wp_json_encode( CVM_VERSION ) . ',HOME=' . wp_json_encode( Module::url() ) . ',ICON=' . wp_json_encode( CVM_URL . 'assets/app/icon-192.png' ) . ',BADGE=' . wp_json_encode( CVM_URL . 'assets/app/badge.png' ) . ";\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			// Niente numero di versione: se questo file cambia a ogni aggiornamento, iPhone lo sostituisce e può cancellare l'iscrizione alle notifiche.
+			echo 'var HOME=' . wp_json_encode( Module::url() ) . ',ACK=' . wp_json_encode( esc_url_raw( rest_url( 'cvm/v1/app/ack' ) ) ) . ',ICON=' . wp_json_encode( CVM_URL . 'assets/app/icon-192.png' ) . ',BADGE=' . wp_json_encode( CVM_URL . 'assets/app/badge.png' ) . ";\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			readfile( CVM_DIR . 'assets/app/sw.js' );
 			exit;
 		}
@@ -102,6 +103,7 @@ final class Page {
 			'cleaning' => Modules::enabled( 'cleaning' ),
 			'name'   => $name,
 			'version' => CVM_VERSION,
+			'tabs'   => Module::tabs(),
 		);
 		return '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( $name ) . '</title>'
 			. '<meta name="theme-color" content="#234B5E" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1B3A49" media="(prefers-color-scheme: dark)">'

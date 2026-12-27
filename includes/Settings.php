@@ -216,6 +216,7 @@ final class Settings {
 		$dow  = array( 'mon' => 0, 'tue' => 0, 'wed' => 0, 'thu' => 0, 'fri' => 10, 'sat' => 15, 'sun' => -5 );
 		$s    = array(
 			'pricing.mode'             => array( 'type' => 'select', 'default' => 'suggest', 'options' => array( 'off' => 'Spento: decido io i prezzi', 'suggest' => 'Propone: calcola, tu approvi', 'auto' => 'Automatico: applica da solo ogni notte' ), 'label' => 'Modalità' ),
+			'pricing.auto_ask_pct'     => array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 100, 'step' => 1, 'label' => 'In automatico, chiedimi se il prezzo cambia più del (%)', 'help' => '0 = non chiedere mai. Per esempio 15: le variazioni piccole partono da sole, quelle grandi aspettano il tuo sì.' ),
 			'pricing.horizon_days'     => array( 'type' => 'int', 'default' => 365, 'min' => 30, 'max' => 540, 'label' => 'Calcola per i prossimi (giorni)' ),
 			'pricing.base_price'       => array( 'type' => 'float', 'default' => 100.0, 'min' => 1, 'max' => 10000, 'step' => 1, 'label' => 'Prezzo base', 'help' => 'Vale fuori dalle stagioni qui sotto.' ),
 			'pricing.min_price'        => array( 'type' => 'float', 'default' => 70.0, 'min' => 1, 'max' => 10000, 'step' => 1, 'label' => 'Minimo' ),

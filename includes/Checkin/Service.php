@@ -162,6 +162,7 @@ final class Service {
 			)
 		);
 		Log::info( 'checkin', 'Check-in compilato', array( 'booking_id' => (int) $b['id'], 'ospiti' => count( $guests ) ) );
+		do_action( 'cvm_checkin_submitted', $b, count( $guests ) );
 		self::advance( $b );
 	}
 
@@ -276,6 +277,7 @@ final class Service {
 			Log::info( 'checkin', 'Tassa di soggiorno pagata', array( 'booking_id' => (int) $row['booking_id'] ) );
 			$b = Bookings::find( (int) $row['booking_id'] );
 			if ( $b ) {
+				do_action( 'cvm_checkin_paid', $b, Stripe::from_cents( (int) ( $session['amount_total'] ?? 0 ) ) );
 				self::advance( $b );
 			}
 		}

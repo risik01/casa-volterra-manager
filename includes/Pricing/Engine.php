@@ -494,11 +494,18 @@ final class Engine {
 			'applied' => 0,
 			'warning' => '',
 		);
+		$wait = count( $changes );
 		if ( 'auto' === self::mode() && $changes ) {
-			$applied = self::apply( null, $results );
+			$ask     = (float) Settings::get( 'pricing.auto_ask_pct', 0 );
+			$changes = $ask > 0 ? array_filter( $changes, static fn( $r ) => ! ( $r['current'] > 0 ) || abs( (float) $r['price'] - (float) $r['current'] ) / (float) $r['current'] * 100 <= $ask ) : $changes;
+			$wait   -= count( $changes );
+			$applied = $changes ? self::apply( array_keys( $changes ), $results ) : $applied;
 			if ( $applied['applied'] && Settings::get( 'pricing.email_summary', false ) ) {
 				self::email_summary( $changes );
 			}
+		}
+		if ( 'cron' === $why || $applied['applied'] ) {
+			do_action( 'cvm_prices', (int) $applied['applied'], $wait );
 		}
 		Log::info( 'pricing', 'Prezzi ricalcolati', array( 'why' => $why, 'days' => count( $results ), 'changes' => count( $changes ), 'applied' => $applied['applied'] ) );
 		return array(

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+- App: centro di controllo. Scheda ospite con tutti i passi (check-in, documenti, tassa, Polizia, Comune) e a chi tocca, importi, chi è, note modificabili.
+- App: statistiche con grafico a torta per portale; messaggio con le prenotazioni per chi pulisce, da copiare o mandare; elenco degli avvisi già mandati.
+- App: scegli i pulsanti in basso e le sezioni da vedere.
+- Prezzi: dall'app si decide se cambiano da soli o dopo la tua approvazione, anche solo oltre una certa variazione.
+- Notifiche: il telefono conferma la ricezione; se iPhone cancella l'iscrizione l'app se ne accorge e si ricollega. Nuovi avvisi per check-in compilato, tassa pagata, invii riusciti, ospiti in ritardo e prezzi.
+
 ## 1.2.1
 - Un soggiorno passato che Smoobu dà ancora confermato si può segnare come cancellato dalla sua scheda. I dati restano.
 - Controllo sito: dopo ogni aggiornamento ricontrolla da solo pagine ed errori, così non restano avvisi già risolti.

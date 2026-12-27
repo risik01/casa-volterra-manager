@@ -290,9 +290,10 @@ final class Service {
 		if ( 1 !== (int) $wpdb->query( $wpdb->prepare( 'UPDATE ' . Store::table() . " SET stat_status = 'sending', stat_at = %s WHERE booking_id = %d AND stat_status = %s", Util::now_mysql(), $id, $old ) ) ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 			return array( 'ok' => false, 'message' => 'Un altro invio è già in corso.' );
 		}
-		$end = static function ( string $st, string $note, string $hash = '' ) use ( $id ): array {
+		$end = static function ( string $st, string $note, string $hash = '' ) use ( $id, $b ): array {
 			Store::put( $id, array( 'stat_status' => $st, 'stat_at' => Util::now_mysql(), 'stat_note' => $note ) + ( '' !== $hash ? array( 'stat_hash' => $hash, 'stat_ref' => self::ref( array( 'id' => $id ), Store::get( $id ) ) ) : array() ) );
 			Log::write( 'sent' === $st ? 'info' : 'error', 'motourist', 'Comune: ' . self::LABELS[ $st ], array( 'booking_id' => $id, 'esito' => $note ) );
+			do_action( 'cvm_office', 'dati al Comune', $b, '' !== $hash, $note ); // Solo l'invio riuscito ha l'impronta.
 			return array( 'ok' => 'sent' === $st, 'message' => $note );
 		};
 		$back = $new ? 'error' : 'sent'; // Un aggiornamento fallito lascia sul portale la versione di prima.
