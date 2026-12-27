@@ -97,7 +97,7 @@ final class DirectPage {
 				self::guard( $redirect );
 				\CVM\Pricing\GuestExtra::box();
 				self::example();
-				self::section( 'Soggiorno', 'Il soggiorno minimo di ogni giorno arriva da Beds24 e dal calendario; qui c\'è quello di riserva.', array( 'direct.min_nights_default', 'direct.max_nights', 'direct.min_advance_days', 'direct.same_day_cutoff', 'direct.max_advance_days', 'direct.arrival_days', 'direct.departure_days' ), $redirect, 'stay' );
+				self::section( 'Soggiorno', 'Il soggiorno minimo di ogni giorno arriva da Beds24 e dal calendario; qui c\'è quello di riserva. ' . \CVM\Channels\Advance::line(), array( 'direct.min_nights_default', 'direct.max_nights', 'direct.min_advance_days', 'direct.same_day_cutoff', 'direct.advance_portals', 'direct.max_advance_days', 'direct.arrival_days', 'direct.departure_days' ), $redirect, 'stay' );
 				self::section( 'Ospiti', 'Il numero massimo di ospiti si imposta in Impostazioni → Struttura (ora: ' . (int) Settings::get( 'property.max_guests', 4 ) . ').', array( 'direct.allow_children', 'direct.allow_infants', 'direct.infants_count', 'direct.allow_pets', 'direct.pet_fee' ), $redirect, 'guests' );
 		}
 		echo '<p class="cvm-version">Casa Volterra Manager ' . esc_html( CVM_VERSION ) . '</p></div>';

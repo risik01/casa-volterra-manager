@@ -19,6 +19,8 @@ final class Module {
 
 		// Ogni 5 minuti: date non pagate da liberare, invii a Beds24 da riprovare.
 		add_action( 'cvm_tick', array( self::class, 'tick' ) );
+		// Stesso anticipo minimo anche sui portali: a mezzanotte chiude l'arrivo del giorno.
+		add_action( 'cvm_tick', array( \CVM\Channels\Advance::class, 'tick' ), 12 );
 		// Ogni mattina: saldi, cauzioni.
 		add_action( 'cvm_daily_tasks', array( self::class, 'daily' ) );
 

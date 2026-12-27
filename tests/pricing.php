@@ -259,7 +259,20 @@ $gap = next_dow( Util::add_days( $today, 80 ), 3 );
 Bookings::upsert( array( 'uid' => 'test:g1', 'source' => 'manual', 'channel' => 'booking', 'status' => 'confirmed', 'arrival' => Util::add_days( $gap, -3 ), 'departure' => $gap, 'last_name' => 'Prima', 'total' => 300 ) );
 Bookings::upsert( array( 'uid' => 'test:g2', 'source' => 'manual', 'channel' => 'airbnb', 'status' => 'confirmed', 'arrival' => Util::add_days( $gap, 1 ), 'departure' => Util::add_days( $gap, 4 ), 'last_name' => 'Dopo', 'total' => 300 ) );
 $res = Engine::compute( null, null, true );
-check( 94.0 === $res[ $gap ]['price'] && 1 === $res[ $gap ]['min_stay'], 'notte isolata: −15%, date intorno piene +10%, soggiorno minimo 1', $res[ $gap ] );
+check( 94.0 === $res[ $gap ]['price'] && 2 === $res[ $gap ]['min_stay'], 'notte isolata: −15%, date intorno piene +10%, il minimo non scende sotto quello generale', $res[ $gap ] );
+Settings::update( array( 'pricing' => array( 'min_stay' => 1 ) ) );
+check( 1 === Engine::compute( null, null, true )[ $gap ]['min_stay'], 'notte isolata con minimo generale 1: si vende da sola' );
+Settings::update( array( 'pricing' => array( 'min_stay' => 2 ) ) );
+// Due notti libere in una stagione da 3 notti: il minimo scende a 2, non sotto.
+$gap2 = Util::add_days( $gap, 4 );
+Bookings::upsert( array( 'uid' => 'test:g3', 'source' => 'manual', 'channel' => 'booking', 'status' => 'confirmed', 'arrival' => Util::add_days( $gap2, 2 ), 'departure' => Util::add_days( $gap2, 5 ), 'last_name' => 'Ancora', 'total' => 300 ) );
+$md = static fn( string $d ) => substr( $d, 5, 5 );
+Settings::update( array( 'pricing' => array( 'seasons' => array( array( 'name' => 'Alta', 'from' => $md( Util::add_days( $gap, -10 ) ), 'to' => $md( Util::add_days( $gap, 20 ) ), 'base' => 100, 'min' => 0, 'max' => 0, 'min_stay' => 3 ) ) ) ) );
+$res2 = Engine::compute( null, null, true );
+check( 2 === $res2[ $gap2 ]['min_stay'] && 2 === $res2[ Util::add_days( $gap2, 1 ) ]['min_stay'] && 2 === $res2[ $gap ]['min_stay'] && 3 === $res2[ Util::add_days( $gap2, 7 ) ]['min_stay'], 'stagione da 3 notti: il buco di 2 si vende a 2, la notte singola resta a 2, fuori dal buco restano 3', array( $res2[ $gap2 ]['min_stay'], $res2[ $gap ]['min_stay'], $res2[ Util::add_days( $gap2, 7 ) ]['min_stay'] ) );
+Settings::update( array( 'pricing' => array( 'seasons' => array() ) ) );
+Bookings::upsert( array( 'uid' => 'test:g3', 'source' => 'manual', 'channel' => 'booking', 'status' => 'cancelled', 'arrival' => Util::add_days( $gap2, 2 ), 'departure' => Util::add_days( $gap2, 5 ), 'last_name' => 'Ancora', 'total' => 300 ) );
+$res = Engine::compute( null, null, true );
 check( $res[ Util::add_days( $gap, 1 ) ]['booked'] && ! isset( Engine::changes( $res )[ Util::add_days( $gap, 1 ) ] ), 'notti prenotate: nessuna modifica' );
 
 // Limite di variazione e giorni bloccati.

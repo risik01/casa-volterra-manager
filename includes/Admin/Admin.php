@@ -361,6 +361,10 @@ final class Admin {
 				$note = $extra;
 			}
 		}
+		if ( array_intersect( array( 'direct.min_advance_days', 'direct.same_day_cutoff', 'direct.advance_portals' ), $paths ) && Modules::enabled( 'direct' ) ) {
+			// L'anticipo minimo cambiato vale subito anche sui portali.
+			\CVM\Channels\Advance::apply( true );
+		}
 		foreach ( $paths as $p ) {
 			if ( str_starts_with( $p, 'modules.' ) ) {
 				// Un connettore riacceso riparte come al primo giro, senza notifiche a raffica.

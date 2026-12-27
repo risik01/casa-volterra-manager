@@ -304,6 +304,25 @@ final class Beds24Client {
 	}
 
 	/**
+	 * Blocchi del calendario giorno per giorno (none, blackout, noCheckIn, noCheckOut...).
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function get_overrides( string $room_id, string $start, string $end ): array {
+		$json = $this->request(
+			'GET',
+			'/inventory/rooms/calendar',
+			array(
+				'roomId'          => $room_id,
+				'startDate'       => $start,
+				'endDate'         => $end,
+				'includeOverride' => true,
+			)
+		);
+		return (array) ( $json['data'] ?? array() );
+	}
+
+	/**
 	 * Notti prenotabili secondo Beds24. È il dato affidabile: il campo numAvail del calendario
 	 * può valere 0 anche con la camera libera.
 	 *
@@ -334,7 +353,7 @@ final class Beds24Client {
 	}
 
 	/**
-	 * @param array<int,array<string,mixed>> $calendar Voci {from, to, price1..price16, minStay}.
+	 * @param array<int,array<string,mixed>> $calendar Voci {from, to, price1..price16, minStay, override}.
 	 * @return array<string,mixed>
 	 */
 	public function set_calendar( string $room_id, array $calendar ): array {

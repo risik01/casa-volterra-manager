@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+- Anticipo minimo anche sui portali: nei giorni in cui non si può più arrivare (oggi, con un giorno di anticipo) il plugin chiude l'arrivo sul calendario di Beds24, che lo passa a Booking e Airbnb. Lo fa a mezzanotte e lo ricontrolla ogni sei ore; non tocca prezzi, notti minime né i blocchi messi a mano su Beds24. Si spegne da Prenotazione diretta → Soggiorno.
+- Notti isolate: il soggiorno minimo scende alla lunghezza del buco ma mai sotto il soggiorno minimo generale. Con minimo 2, due notti libere in una stagione da 3 si vendono a 2; una notte singola resta a 2 e non viene più mandata ai portali con minimo 1.
+
 ## 1.3.9
 - Prezzi in automatico: quando cambi le regole dei prezzi, quelli nuovi vengono applicati subito. Prima venivano solo preparati e restavano fermi fino al ricalcolo del mattino.
 

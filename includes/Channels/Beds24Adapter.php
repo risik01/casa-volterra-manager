@@ -218,6 +218,52 @@ final class Beds24Adapter implements ChannelAdapter {
 	}
 
 	/**
+	 * Blocco del calendario di ogni giorno ('' o 'none' = nessuno).
+	 *
+	 * @return array<string,string>
+	 */
+	public function fetch_overrides( string $from, string $to ): array {
+		$out = array();
+		foreach ( $this->api->get_overrides( $this->room_id(), $from, $to ) as $room ) {
+			foreach ( (array) ( $room['calendar'] ?? array() ) as $entry ) {
+				$start = Util::to_date( (string) ( $entry['from'] ?? '' ) );
+				$end   = Util::to_date( (string) ( $entry['to'] ?? $entry['from'] ?? '' ) );
+				if ( '' === $start || '' === $end ) {
+					continue;
+				}
+				for ( $d = max( $start, $from ); $d <= $end && $d <= $to; $d = Util::add_days( $d, 1 ) ) {
+					$out[ $d ] = is_string( $entry['override'] ?? null ) ? $entry['override'] : '';
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Imposta il blocco del calendario nei giorni indicati, senza toccare prezzi e notti minime.
+	 *
+	 * @param array<string,string> $days giorno => none | noCheckIn | ...
+	 * @return array<string,mixed>
+	 */
+	public function push_overrides( array $days ): array {
+		ksort( $days );
+		$entries = array();
+		foreach ( $days as $d => $o ) {
+			$last = count( $entries ) - 1;
+			if ( $last >= 0 && $entries[ $last ]['override'] === $o && Util::add_days( $entries[ $last ]['to'], 1 ) === $d ) {
+				$entries[ $last ]['to'] = $d;
+				continue;
+			}
+			$entries[] = array(
+				'from'     => $d,
+				'to'       => $d,
+				'override' => $o,
+			);
+		}
+		return $entries ? $this->api->set_calendar( $this->room_id(), $entries ) : array( 'success' => true );
+	}
+
+	/**
 	 * Invia prezzi e soggiorno minimo, raggruppando i giorni consecutivi uguali.
 	 *
 	 * @param array<string,array{price?:?float,min_stay?:?int}> $days

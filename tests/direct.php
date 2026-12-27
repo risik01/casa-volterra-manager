@@ -769,5 +769,73 @@ $bx = ob_get_clean();
 check( str_contains( $bx, 'Consiglio:' ) && str_contains( $bx, 'Prezzi per ospite' ), 'riquadro del consiglio e istruzioni per i portali' );
 check( array( \CVM\Pricing\ChannelPricing::base_slot() ) === array_keys( GuestExtra::slots() ), 'il supplemento non va nei prezzi di Airbnb e Booking' );
 Settings::update( array( 'direct' => array( 'extra_guest_from' => 0, 'extra_guest_fee' => 0 ) ) );
+
+// Anticipo minimo anche sui portali: l'arrivo di oggi si chiude su Beds24.
+use CVM\Channels\Advance;
+$adv_keep = array(
+	'rates' => get_option( Beds24Simulator::RATES_OPTION, array() ),
+	'adv'   => Settings::get( 'direct.min_advance_days', 0 ),
+	'cut'   => Settings::get( 'direct.same_day_cutoff', '12:00' ),
+);
+$ovr   = static fn( string $d ) => (string) ( ( (array) get_option( Beds24Simulator::RATES_OPTION, array() ) )[ $d ]['override'] ?? 'none' );
+$noon  = strtotime( wp_date( 'Y-m-d' ) . ' 12:00:00 ' . wp_timezone_string() );
+$t0    = wp_date( 'Y-m-d', $noon );
+$t1    = Util::add_days( $t0, 1 );
+$t2    = Util::add_days( $t0, 2 );
+delete_option( Advance::STATE );
+Settings::update( array( 'direct' => array( 'min_advance_days' => 1, 'advance_portals' => true ) ) );
+check( array( $t0 ) === Advance::dates( $noon ), 'anticipo di 1 giorno: sui portali si chiude l\'arrivo di oggi', Advance::dates( $noon ) );
+$r = Advance::apply( false, $noon );
+check( $r['changed'] && array( $t0 ) === $r['closed'] && 'noCheckIn' === $ovr( $t0 ) && 'none' === $ovr( $t1 ), 'Beds24 riceve arrivo chiuso per oggi, domani resta aperto', array( $r, $ovr( $t0 ), $ovr( $t1 ) ) );
+$sim_rates = (array) get_option( Beds24Simulator::RATES_OPTION, array() );
+check( ! isset( $sim_rates[ $t0 ]['price1'] ) || ( $adv_keep['rates'][ $t0 ]['price1'] ?? null ) === $sim_rates[ $t0 ]['price1'], 'prezzi e notti minime non vengono toccati' );
+$r = Advance::apply( false, $noon + 600 );
+check( $r['skipped'] && ! $r['changed'], 'nessuna chiamata a Beds24 finché il giorno non cambia', $r );
+// Qualcuno toglie il blocco su Beds24: al controllo delle sei ore torna.
+$sim_rates[ $t0 ]['override'] = 'none';
+update_option( Beds24Simulator::RATES_OPTION, $sim_rates, false );
+$r = Advance::apply( false, $noon + 7 * HOUR_IN_SECONDS );
+check( array( $t0 ) === $r['closed'] && 'noCheckIn' === $ovr( $t0 ), 'blocco tolto a mano: rimesso al controllo successivo', $r );
+// Mezzanotte: tocca al giorno nuovo, quello vecchio è passato.
+$r = Advance::apply( false, $noon + DAY_IN_SECONDS );
+check( array( $t1 ) === $r['closed'] && 'noCheckIn' === $ovr( $t1 ) && array( $t1 ) === Advance::state( $noon + DAY_IN_SECONDS )['own'], 'il giorno dopo si chiude il nuovo oggi', array( $r, Advance::state( $noon + DAY_IN_SECONDS ) ) );
+// Un blocco messo a mano su Beds24 non viene sostituito né riaperto.
+$sim_rates = (array) get_option( Beds24Simulator::RATES_OPTION, array() );
+$sim_rates[ $t2 ]['override'] = 'blackout';
+update_option( Beds24Simulator::RATES_OPTION, $sim_rates, false );
+$r = Advance::apply( false, $noon + 2 * DAY_IN_SECONDS );
+check( ! $r['closed'] && 'blackout' === $ovr( $t2 ) && array() === Advance::state( $noon + 2 * DAY_IN_SECONDS )['own'], 'giorno chiuso a mano su Beds24: resta com\'è', array( $r, $ovr( $t2 ) ) );
+// Anticipo tolto: l'arrivo chiuso dal plugin si riapre, entro l'orario limite.
+$sim_rates = (array) get_option( Beds24Simulator::RATES_OPTION, array() );
+$sim_rates[ $t0 ]['override'] = 'none';
+update_option( Beds24Simulator::RATES_OPTION, $sim_rates, false );
+delete_option( Advance::STATE );
+Advance::apply( false, $noon );
+Settings::update( array( 'direct' => array( 'min_advance_days' => 0, 'same_day_cutoff' => '18:00' ) ) );
+$r = Advance::apply( false, $noon + 60 );
+check( array( $t0 ) === $r['opened'] && 'none' === $ovr( $t0 ), 'anticipo tolto: l\'arrivo di oggi si riapre', array( $r, $ovr( $t0 ) ) );
+$r = Advance::apply( false, $noon + 7 * HOUR_IN_SECONDS );
+check( array( $t0 ) === $r['closed'] && 'noCheckIn' === $ovr( $t0 ), 'senza anticipo: dopo l\'orario limite l\'arrivo di oggi si chiude', $r );
+Settings::update( array( 'direct' => array( 'min_advance_days' => 1, 'advance_portals' => false ) ) );
+$r = Advance::apply( false, $noon + 7 * HOUR_IN_SECONDS + 60 );
+check( array( $t0 ) === $r['opened'] && 'none' === $ovr( $t0 ) && str_contains( Advance::line( $noon ), 'non viene imposto' ), 'interruttore spento: il plugin riapre e non impone più nulla', $r );
+// Beds24 non risponde: lo stato resta, un solo avviso, si riprova.
+Settings::update( array( 'direct' => array( 'advance_portals' => true ), 'beds24' => array( 'simulation' => false ) ) );
+$adv_http = static fn() => new WP_Error( 'http_request_failed', 'giù' );
+add_filter( 'pre_http_request', $adv_http, 99 );
+$logs_before = count( \CVM\Log::query( 'warning', 'beds24', 1, 200 )['items'] ?? array() );
+$r1 = Advance::apply( false, $noon + 8 * HOUR_IN_SECONDS );
+$r2 = Advance::apply( false, $noon + 8 * HOUR_IN_SECONDS + 300 );
+remove_filter( 'pre_http_request', $adv_http, 99 );
+$adv_state = Advance::state( $noon );
+check( $r1['skipped'] && $r2['skipped'] && ( '' !== $adv_state['error'] || ! Beds24Adapter::make()->is_ready() ), 'Beds24 giù: niente cambia e si riprova al giro dopo', array( $r1, $adv_state ) );
+Settings::update( array( 'beds24' => array( 'simulation' => true ) ) );
+$r = Advance::apply( false, $noon + 8 * HOUR_IN_SECONDS + 600 );
+check( 'noCheckIn' === $ovr( $t0 ) && '' === Advance::state( $noon )['error'] && str_contains( Advance::line( $noon ), 'arrivo chiuso per oggi' ), 'Beds24 torna: l\'arrivo di oggi viene chiuso', array( $r, $ovr( $t0 ), Advance::line( $noon ) ) );
+// Ripristino.
+update_option( Beds24Simulator::RATES_OPTION, $adv_keep['rates'], false );
+delete_option( Advance::STATE );
+Settings::update( array( 'direct' => array( 'min_advance_days' => $adv_keep['adv'], 'same_day_cutoff' => $adv_keep['cut'], 'advance_portals' => true ) ) );
+
 echo "\n{$GLOBALS['cvm_passed']} superati, {$GLOBALS['cvm_failed']} falliti\n";
 exit( $GLOBALS['cvm_failed'] > 0 ? 1 : 0 );

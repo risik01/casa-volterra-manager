@@ -162,6 +162,7 @@ final class Engine {
 			'gap'        => (bool) Settings::get( 'pricing.gap_enabled', true ),
 			'gap_pct'    => (float) Settings::get( 'pricing.gap_pct', -15 ),
 			'gap_ms'     => (bool) Settings::get( 'pricing.gap_min_stay', true ),
+			'floor'      => max( 1, (int) Settings::get( 'pricing.min_stay', 2 ) ),
 			'market'     => (float) Settings::get( 'pricing.market_pct', 0 ),
 			'abs_min'    => (float) Settings::get( 'pricing.absolute_min', 60 ),
 			'ev_max'     => (float) Settings::get( 'pricing.event_max_price', 450 ),
@@ -254,7 +255,8 @@ final class Engine {
 					$G         = 1 + $cfg['gap_pct'] / 100;
 					$reasons[] = 'Notti isolate (' . $gap_len . ' tra due prenotazioni) ' . self::pct( $G );
 					if ( $cfg['gap_ms'] ) {
-						$min_stay = max( 1, $gap_len );
+						// Il buco abbassa il minimo di stagione, mai sotto il soggiorno minimo generale.
+						$min_stay = min( $base_ms, max( $cfg['floor'], $gap_len ) );
 					}
 				}
 			}

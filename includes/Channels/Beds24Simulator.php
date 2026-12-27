@@ -227,6 +227,29 @@ final class Beds24Simulator {
 	}
 
 	/**
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function get_overrides( string $room_id, string $start, string $end ): array {
+		$this->spend( 1 );
+		$overrides = get_option( self::RATES_OPTION, array() );
+		$overrides = is_array( $overrides ) ? $overrides : array();
+		$calendar  = array();
+		for ( $d = $start; $d <= $end; $d = Util::add_days( $d, 1 ) ) {
+			$calendar[] = array(
+				'from'     => $d,
+				'to'       => $d,
+				'override' => (string) ( $overrides[ $d ]['override'] ?? 'none' ),
+			);
+		}
+		return array(
+			array(
+				'roomId'   => (int) $room_id,
+				'calendar' => $calendar,
+			),
+		);
+	}
+
+	/**
 	 * @return array<string,bool>
 	 */
 	public function get_availability( string $room_id, string $start, string $end ): array {
@@ -253,7 +276,7 @@ final class Beds24Simulator {
 			}
 			for ( $d = $from; $d <= $to; $d = Util::add_days( $d, 1 ) ) {
 				foreach ( $entry as $k => $v ) {
-					if ( 'minStay' === $k || preg_match( '/^price\d+$/', (string) $k ) ) {
+					if ( 'minStay' === $k || 'override' === $k || preg_match( '/^price\d+$/', (string) $k ) ) {
 						$overrides[ $d ][ $k ] = $v;
 					}
 				}
