@@ -61,6 +61,7 @@ final class SitePage {
 			echo '<div class="notice notice-success inline"><p>Salvato.</p></div>';
 		}
 		echo '<section class="cvm-card cvm-section"><h2>Anteprima</h2><p>La vedi solo tu, dopo l\'accesso.</p><p><a class="button button-primary" target="_blank" href="' . esc_url( Module::preview_url( 'it' ) ) . '">Apri in italiano</a> <a class="button" target="_blank" href="' . esc_url( Module::preview_url( 'en' ) ) . '">Apri in inglese</a></p><p class="description">Prezzi, date, regole, telefono, CIN ed eventi arrivano dal resto del plugin: non vanno riscritti qui.</p></section>';
+		\CVM\Site\Sources::card();
 		self::online();
 		self::addresses();
 		self::english();

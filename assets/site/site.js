@@ -91,11 +91,12 @@
 		};
 		/* Chi non ha accettato si conta lo stesso, dal nostro server e senza cookie. */
 		window.cvmVisit = function (n, p) {
-			if (typeof window.gtag === 'function') { p = p || {}; p.transport_type = 'beacon'; window.gtag('event', n, p); return; }
+			var g = typeof window.gtag === 'function';
+			if (g && n !== 'page_view') { p = p || {}; p.transport_type = 'beacon'; window.gtag('event', n, p); }
 			if (!ck.dataset.all || !navigator.sendBeacon) { return; }
-			navigator.sendBeacon(ck.dataset.all, new Blob([JSON.stringify({ e: n, u: clean(), t: document.title, r: document.referrer, l: navigator.language || '', p: p || {} })], { type: 'text/plain' }));
+			navigator.sendBeacon(ck.dataset.all, new Blob([JSON.stringify({ e: n, u: clean(), t: document.title, r: document.referrer, l: navigator.language || '', g: g ? 1 : 0, p: p || {} })], { type: 'text/plain' }));
 		};
-		if (had === 'si') { load(); } else { window.cvmVisit('page_view'); if (!had) { ck.hidden = false; } }
+		if (had === 'si') { load(); window.cvmVisit('page_view'); } else { window.cvmVisit('page_view'); if (!had) { ck.hidden = false; } }
 		ck.querySelector('[data-yes]').addEventListener('click', function () { choose('si'); });
 		ck.querySelector('[data-no]').addEventListener('click', function () { choose('no'); });
 		each('[data-cookie]', function (b) { b.addEventListener('click', function () { wasOpen = b; ck.hidden = false; ck.querySelector('h2').focus(); }); });

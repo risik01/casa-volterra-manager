@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.46.0
+- Email: tutte quelle del sito possono partire dalla casella del dominio, in Prenotazione diretta → Email. Si accende solo se l'accesso riesce. Non serve più un altro plugin per spedire.
+- Sito nuovo: tabella con la provenienza di visite e prenotazioni (Google, ChatGPT, portali, altri siti) e l'ultimo passaggio dei motori di ricerca e delle IA.
+- Sito: la casa raccontata in breve, domande frequenti anche nella pagina della casa, titoli e dati per Google più precisi, invito a dormire a Casa Volterra dentro gli articoli.
+
 ## 0.45.1
 - Controllo sito: non segnala più errori di plugin poi aggiornati, spenti o tolti. L'email dice subito che cosa non va.
 

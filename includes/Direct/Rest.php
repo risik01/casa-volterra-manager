@@ -172,6 +172,7 @@ final class Rest {
 		$guest['terms'] = ! empty( $body['guest']['terms'] ) && 'false' !== $body['guest']['terms'];
 		try {
 			$out = Service::create( (array) ( $body['stay'] ?? array() ), $guest, $lang, (string) ( $body['return_url'] ?? '' ) );
+			\CVM\Site\Sources::booked( (int) $out['booking_id'] );
 		} catch ( DirectException $e ) {
 			return self::error(
 				$e->error_code,
@@ -454,7 +455,7 @@ final class Rest {
 		}
 		return Mailer::test( $template, $lang, $to )
 			? new \WP_REST_Response( array( 'ok' => true, 'message' => 'Email di prova inviata a ' . $to . '.' ) )
-			: self::admin_error( 'Invio non riuscito: controlla la configurazione email del sito (consigliato un plugin SMTP).', 502 );
+			: self::admin_error( 'Invio non riuscito: controlla la casella che spedisce, in Prenotazione diretta → Email.', 502 );
 	}
 
 	public static function admin_cancel( \WP_REST_Request $req ) {

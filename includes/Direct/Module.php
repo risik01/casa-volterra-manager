@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 final class Module {
 
 	public static function init(): void {
+		Smtp::init();
 		add_action( 'init', array( Frontend::class, 'register' ) );
 		add_action( 'template_redirect', array( Frontend::class, 'maybe_embed' ), 1 );
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );

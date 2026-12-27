@@ -183,7 +183,11 @@ final class Page {
 			default:
 				$body = self::home();
 		}
-		$base = 'en' === self::$l ? 'holiday apartment in the old town of Volterra' : 'casa vacanze nel centro storico di Volterra';
+		$base = 'en' === self::$l ? 'holiday apartment in the old town of Volterra' : 'casa vacanze e appartamento nel centro di Volterra';
+		if ( 'casa' === $page ) {
+			$n   = max( 1, (int) Settings::get( 'property.max_guests', 4 ) );
+			$sub = 'en' === self::$l ? "Apartment for {$n} in the old town of Volterra" : "Appartamento per {$n} persone nel centro storico di Volterra";
+		}
 		$sub  = '' !== $sub ? $sub : ( 'home' === $page ? '' : self::UI[ $page ][ 'en' === self::$l ? 1 : 0 ] ?? '' );
 		return self::head( '' === $sub ? "{$name}, {$base}" : "{$sub} | {$name}", $page, $id, $preview, $name ) . '<main id="main">' . $body . '</main>' . self::foot( $name );
 	}
@@ -195,6 +199,9 @@ final class Page {
 		if ( $post ) {
 			$rm   = 'it' === self::$l ? (string) get_post_meta( $post->ID, 'rank_math_description', true ) : '';
 			$desc = '' !== $rm && ! str_contains( $rm, '%' ) ? $rm : self::summary( $post, 26 );
+		}
+		if ( in_array( $page, array( 'home', 'casa' ), true ) ) {
+			$desc = Content::text( 'brief_desc', self::$l );
 		}
 		$hero = Content::photos( 'hero' );
 		$h    = '<!doctype html><html lang="' . esc_attr( self::$l ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . esc_html( $title ) . '</title><meta name="description" content="' . esc_attr( $desc ) . '">';
@@ -216,7 +223,7 @@ final class Page {
 			$h .= '<link rel="stylesheet" href="' . esc_url( CVM_URL . 'assets/front/booking.css?ver=' . CVM_VERSION ) . '"><style>' . Frontend::inline_css() . '</style>';
 		}
 		$h .= '<link rel="stylesheet" href="' . esc_url( CVM_URL . 'assets/site/site.css?ver=' . CVM_VERSION ) . '">';
-		$h .= '<script type="application/ld+json">' . wp_json_encode( self::schema( self::$l, ( self::$url )( self::$l, 'home', 0 ), $name, Content::text( 'lead', self::$l ), (string) Settings::get( 'property.address', '' ), (string) Settings::get( 'property.phone', '' ), (string) Settings::get( 'property.email', '' ), max( 1, (int) Settings::get( 'property.max_guests', 4 ) ), $hero ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . '</script>' . ( 'articolo' === $page && $post ? '<script type="application/ld+json">' . wp_json_encode( array( '@context' => 'https://schema.org', '@type' => 'Article', 'headline' => self::words( $post )['title'], 'description' => $desc, 'inLanguage' => self::words( $post )['lang'], 'datePublished' => get_the_date( 'c', $post ), 'dateModified' => get_the_modified_date( 'c', $post ), 'image' => array_values( array_filter( array( get_the_post_thumbnail_url( $post, 'large' ) ) ) ), 'mainEntityOfPage' => ( self::$url )( self::$l, $page, $id ), 'author' => array( '@type' => 'Organization', 'name' => $name ) ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . '</script>' : '' ) . '</head><body class="p-' . esc_attr( $page ) . '">';
+		$h .= '<script type="application/ld+json">' . wp_json_encode( self::schema( self::$l, ( self::$url )( self::$l, 'home', 0 ), $name, Content::text( 'lead', self::$l ), (string) Settings::get( 'property.address', '' ), (string) Settings::get( 'property.phone', '' ), (string) Settings::get( 'property.email', '' ), max( 1, (int) Settings::get( 'property.max_guests', 4 ) ), $hero ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . '</script>' . ( 'articolo' === $page && $post ? '<script type="application/ld+json">' . wp_json_encode( array( '@context' => 'https://schema.org', '@type' => 'Article', 'headline' => self::words( $post )['title'], 'description' => $desc, 'inLanguage' => self::words( $post )['lang'], 'datePublished' => get_the_date( 'c', $post ), 'dateModified' => get_the_modified_date( 'c', $post ), 'image' => array_values( array_filter( array( get_the_post_thumbnail_url( $post, 'large' ) ) ) ), 'mainEntityOfPage' => ( self::$url )( self::$l, $page, $id ), 'author' => array( '@type' => 'Organization', 'name' => $name ) ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . '</script>' : '' ) . ( in_array( $page, array( 'casa', 'servizi', 'contatti' ), true ) ? '<script type="application/ld+json">' . wp_json_encode( array( '@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map( static fn( $q ) => array( '@type' => 'Question', 'name' => $q[0], 'acceptedAnswer' => array( '@type' => 'Answer', 'text' => $q[1] ) ), Content::faq( self::$l ) ) ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . '</script>' : '' ) . '</head><body class="p-' . esc_attr( $page ) . '">';
 		$h .= $preview ? '<p class="s-preview">' . self::t( 'preview' ) . '</p>' : '';
 		$logo = self::logo();
 		$h   .= '<a class="s-skip" href="#main">' . self::t( 'skip' ) . '</a><header class="s-head"><a class="s-logo" href="' . self::link( 'home' ) . '">' . ( $logo ? '<img src="' . esc_url( $logo ) . '" alt="' . esc_attr( $name ) . '">' : esc_html( $name ) ) . '</a><button type="button" class="s-burger" aria-expanded="false" aria-controls="menu" aria-label="' . self::t( 'menu' ) . '">' . Icons::get( 'menu' ) . '</button><nav id="menu">';
@@ -249,7 +256,7 @@ final class Page {
 		$h .= '<section class="s-house">' . self::title( self::c( 'house' ) ) . '<p class="s-sub">' . self::c( 'house_text' ) . '</p>' . self::rooms() . '</section>';
 		$h .= self::services() . self::gallery( 6 ) . self::around() . self::events( 6 ) . self::latest( 6 );
 		$h .= '<section id="prenota" class="s-book">' . self::title( self::c( 'book' ) ) . '<p class="s-sub">' . self::c( 'book_text' ) . '</p>' . Frontend::container( 'booking', self::$l, Frontend::config( 'booking', self::$l, array( 'lang' => self::$l, 'title' => '0' ) ) ) . '</section>';
-		return $h . self::know();
+		return $h . self::brief() . self::know();
 	}
 
 	private static function hero(): string {
@@ -453,7 +460,7 @@ final class Page {
 		$h   = '<article class="s-article"><header class="s-banner">' . ( $img ? Images::tag( $img, '100vw', '', true ) : '' ) . '<div><p>' . esc_html( self::day( substr( $p->post_date, 0, 10 ) ) ) . '</p><h1 lang="' . $w['lang'] . '">' . esc_html( $w['title'] ) . '</h1></div></header>';
 		$m   = get_post_meta( $p->ID, Articles::META, true );
 		$old = is_array( $m ) && '' !== (string) ( $m['until'] ?? '' ) && $m['until'] < Util::today();
-		$h  .= ( $w['lang'] !== self::$l ? '<p class="s-sub">' . self::t( 'only_it' ) . '</p>' : '' ) . '<div class="s-prose" lang="' . $w['lang'] . '">' . ( $old ? '<p><strong>' . self::t( 'past' ) . '</strong></p>' : '' ) . self::prose( $w['content'] ) . '</div></article>';
+		$h  .= ( $w['lang'] !== self::$l ? '<p class="s-sub">' . self::t( 'only_it' ) . '</p>' : '' ) . '<div class="s-prose" lang="' . $w['lang'] . '">' . ( $old ? '<p><strong>' . self::t( 'past' ) . '</strong></p>' : '' ) . self::stay( self::prose( $w['content'] ) ) . '</div></article>';
 		$h  .= self::cta() . '<section class="s-news">' . self::title( self::t( 'others' ) ) . '<div class="s-grid">';
 		foreach ( get_posts( array( 'numberposts' => 3, 'post_status' => 'publish', 'exclude' => array( $p->ID ), 'category__in' => wp_get_post_categories( $p->ID ), 'has_password' => false ) ) as $o ) {
 			$h .= self::teaser( $o );
@@ -485,7 +492,7 @@ final class Page {
 			}
 			$h .= '</div><div class="s-detail-text" data-in="up"><h2>' . self::c( $r ) . '</h2><p>' . self::c( $r . '_t' ) . '</p></div></section>';
 		}
-		return $h . self::services() . self::cta();
+		return $h . self::brief() . self::services() . self::know() . self::faq() . self::cta();
 	}
 
 	private static function contact(): string {
@@ -569,6 +576,24 @@ final class Page {
 		return $h . '</ul></section>';
 	}
 
+	/** La casa in poche frasi complete: utili a chi legge, a Google e agli assistenti che rispondono con un testo. */
+	private static function brief(): string {
+		return '<section class="s-brief">' . self::title( self::c( 'brief' ) ) . '<div class="s-brief-in">' . self::paras( 'brief_text' ) . '</div></section>';
+	}
+
+	/** Dentro gli articoli, dopo i primi paragrafi: chi cerca notizie su Volterra scopre che c'è anche una casa. */
+	private static function stay( string $html ): string {
+		$en   = 'en' === self::$l;
+		$n    = max( 1, (int) Settings::get( 'property.max_guests', 4 ) );
+		$from = (int) ceil( self::from_price() );
+		$box  = '<aside class="s-stay" lang="' . esc_attr( self::$l ) . '"><p><strong>' . ( $en ? 'Staying in Volterra?' : 'Dormite a Volterra?' ) . '</strong> ' . ( $en ? 'Casa Volterra is a ' : 'Casa Volterra è un ' ) . '<a href="' . self::link( 'casa' ) . '">' . esc_html( $en ? "whole apartment for {$n} in the old town" : "appartamento intero per {$n} persone nel centro storico" ) . '</a>' . ( $from ? ( $en ? ", from €{$from} a night for two" : ", da {$from} € a notte in due" ) : '' ) . '.</p><a class="s-btn" href="' . self::link( 'home' ) . '#prenota">' . ( $en ? 'See dates and prices' : 'Vedi date e prezzi' ) . '</a></aside>';
+		if ( preg_match_all( '#</p>(?=\s*<(?:p|h2|h3)\b)#i', $html, $m, PREG_OFFSET_CAPTURE ) && count( $m[0] ) > 1 ) {
+			$at = $m[0][1][1] + 4;
+			return substr( $html, 0, $at ) . $box . substr( $html, $at );
+		}
+		return $html . $box;
+	}
+
 	private static function faq(): string {
 		$h = '<section class="s-faq">' . self::title( self::t( 'faq' ) ) . '<div>';
 		foreach ( Content::faq( self::$l ) as [ $q, $a ] ) {
@@ -646,12 +671,14 @@ final class Page {
 
 	/** @param int[] $hero @return array<string,mixed> */
 	private static function schema( string $l, string $url, string $name, string $desc, string $addr, string $phone, string $mail, int $max, array $hero ): array {
+		$s    = \CVM\Guide\Store::get()['settings'];
 		$zip  = preg_match( '/\b(\d{5})\b/', $addr, $m ) ? $m[1] : '';
 		$imgs = array_values( array_filter( array_map( static fn( $id ) => wp_get_attachment_image_url( $id, 'large' ), array_merge( $hero, ...array_map( array( Content::class, 'photos' ), Content::ROOMS ) ) ) ) );
 		return array_filter(
 			array(
 				'@context'     => 'https://schema.org',
-				'@type'        => 'LodgingBusiness',
+				'@type'        => 'VacationRental',
+				'additionalType' => 'Apartment',
 				'name'         => $name,
 				'url'          => $url,
 				'description'  => $desc,
@@ -663,7 +690,9 @@ final class Page {
 				'checkoutTime' => (string) Settings::get( 'property.checkout_time', '10:00' ),
 				'petsAllowed'  => (bool) Settings::get( 'direct.allow_pets', false ),
 				'identifier'   => (string) Settings::get( 'property.cin', '' ),
-				'containsPlace' => array( '@type' => 'Accommodation', 'numberOfBedrooms' => 2, 'numberOfBathroomsTotal' => 1, 'floorSize' => array( '@type' => 'QuantitativeValue', 'value' => 96, 'unitCode' => 'MTK' ), 'occupancy' => array( '@type' => 'QuantitativeValue', 'maxValue' => $max ) ),
+				'geo'          => array( '@type' => 'GeoCoordinates', 'latitude' => (float) $s['lat'], 'longitude' => (float) $s['lng'] ),
+				'amenityFeature' => array_map( static fn( $r ) => array( '@type' => 'LocationFeatureSpecification', 'name' => $r[1], 'value' => true ), self::rows( 'services_t', 2 ) ),
+				'containsPlace' => array( '@type' => 'Accommodation', 'additionalType' => 'EntirePlace', 'bed' => array( '@type' => 'BedDetails', 'numberOfBeds' => 2, 'typeOfBed' => 'Double' ), 'numberOfBedrooms' => 2, 'numberOfBathroomsTotal' => 1, 'floorSize' => array( '@type' => 'QuantitativeValue', 'value' => 96, 'unitCode' => 'MTK' ), 'occupancy' => array( '@type' => 'QuantitativeValue', 'maxValue' => $max ) ),
 			),
 			static fn( $v ) => '' !== $v && array() !== $v
 		);

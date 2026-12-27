@@ -48,6 +48,20 @@ final class Visits {
 		return (string) $s['salt'];
 	}
 
+	private static function who( string $ip, string $ua ): string {
+		return hash_hmac( 'sha256', $ip . '|' . $ua, self::salt() );
+	}
+
+	private static function ip(): string {
+		return trim( explode( ',', (string) ( $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '' ) )[0] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	}
+
+	/** La visita in corso di chi sta chiamando, se c'è. @return array<string,mixed> */
+	public static function current(): array {
+		$v = self::on() ? get_transient( 'cvm_vis_' . substr( self::who( self::ip(), (string) ( $_SERVER['HTTP_USER_AGENT'] ?? '' ) ), 0, 20 ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		return is_array( $v ) ? $v : array();
+	}
+
 	/** Solo l'indirizzo: date, codici e link personali non escono. Restano i nomi delle campagne. */
 	private static function clean( string $u, bool $campaign ): string {
 		$p = wp_parse_url( $u );
@@ -85,7 +99,7 @@ final class Visits {
 		$x = json_decode( (string) $req->get_body(), true );
 		// phpcs:disable WordPress.Security.ValidatedSanitizedInput
 		$ua  = (string) ( $_SERVER['HTTP_USER_AGENT'] ?? '' );
-		$ip  = trim( explode( ',', (string) ( $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '' ) )[0] );
+		$ip  = self::ip();
 		$own = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 		// phpcs:enable
 		if ( ! self::on() || ! is_array( $x ) || strlen( (string) $req->get_body() ) > 4000 || isset( $_COOKIE[ LOGGED_IN_COOKIE ] ) || strlen( $ua ) < 20 || preg_match( '/bot|crawl|spider|slurp|preview|headless|lighthouse|monitor|curl|python|wget/i', $ua ) ) {
@@ -97,15 +111,27 @@ final class Visits {
 		if ( ! isset( self::EVENTS[ $name ] ) || '' === $page || wp_parse_url( $page, PHP_URL_HOST ) !== $own ) {
 			return $out;
 		}
-		$h = hash_hmac( 'sha256', $ip . '|' . $ua, self::salt() );
+		$h = self::who( $ip, $ua );
 		$k = 'cvm_vis_' . substr( $h, 0, 20 );
 		$v = get_transient( $k );
 		$v = is_array( $v ) ? $v : array( 's' => time(), 'n' => 0 );
 		if ( ++$v['n'] > 120 ) {
 			return $out;
 		}
-		set_transient( $k, $v, 30 * MINUTE_IN_SECONDS ); // Una visita finisce dopo mezz'ora senza pagine nuove.
 		$ref = self::clean( is_string( $x['r'] ?? null ) ? $x['r'] : '', false );
+		if ( ! isset( $v['src'] ) ) {
+			parse_str( (string) wp_parse_url( $page, PHP_URL_QUERY ), $q );
+			$v['src'] = Sources::name( $ref, (string) ( $q['utm_source'] ?? '' ) );
+			Sources::add( $v['src'], 'v' );
+		}
+		if ( empty( $v['go'] ) && in_array( $name, array( 'guest_smoobu_start', 'begin_checkout' ), true ) ) {
+			$v['go'] = 1;
+			Sources::add( $v['src'], 's' );
+		}
+		set_transient( $k, $v, 30 * MINUTE_IN_SECONDS ); // Una visita finisce dopo mezz'ora senza pagine nuove.
+		if ( ! empty( $x['g'] ) ) {
+			return $out; // Chi ha accettato i cookie è già contato da Google.
+		}
 		$par = array( 'session_id' => (string) $v['s'], 'engagement_time_msec' => 100, 'page_location' => $page, 'page_title' => $s( 't', 200 ), 'cookies' => 'no' );
 		if ( '' !== $ref && wp_parse_url( $ref, PHP_URL_HOST ) !== $own ) {
 			$par['page_referrer'] = $ref;
