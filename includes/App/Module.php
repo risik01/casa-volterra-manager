@@ -107,7 +107,7 @@ final class Module {
 		foreach ( Messages::for_booking( (int) $b['id'] ) as $m ) {
 			$last = 'guest' === $m['direction'] ? (string) $m['body'] : $last;
 		}
-		$say = array( 'reply' => 'Bozza pronta da approvare.', 'owner' => 'Decidi tu: ' . $r['reason'], 'none' => 'Non serve rispondere.' )[ $r['action'] ];
+		$say = array( 'reply' => empty( $r['sent'] ) ? 'Bozza pronta da approvare.' : 'L\'assistente ha risposto.', 'owner' => 'Decidi tu: ' . $r['reason'], 'none' => 'Non serve rispondere.' )[ $r['action'] ];
 		self::push( 'message', ( $r['urgent'] ? '⚠️ ' : '' ) . self::name( $b ) . ' · ' . Channels::label( (string) $b['channel'] ), mb_substr( $last, 0, 220 ) . "\n" . $say, '#/messaggi/' . (int) $b['id'], 'msg-' . (int) $b['id'], (bool) $r['urgent'] );
 	}
 

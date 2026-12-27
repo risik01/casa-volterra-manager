@@ -284,6 +284,17 @@ final class Service {
 		return $due;
 	}
 
+	/** Il link del check-in è già arrivato negli ultimi due giorni? @param array<string,mixed> $b */
+	private static function just_told( array $b, int $now ): bool {
+		$from = Util::ts_to_mysql( $now - 2 * DAY_IN_SECONDS );
+		foreach ( Messages::for_booking( (int) $b['id'] ) as $m ) {
+			if ( 'host' === $m['direction'] && 'sent' === $m['status'] && (string) $m['message_at'] > $from && str_contains( (string) $m['body'], 'cvm_checkin=' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public static function quiet( int $now ): bool {
 		$t    = wp_date( 'H:i', $now );
 		$from = (string) Settings::get( 'messages.quiet_from', '21:00' );
@@ -327,6 +338,9 @@ final class Service {
 				}
 				if ( str_starts_with( $key, 'documents' ) && \CVM\Checkin\Module::done( $b ) ) {
 					continue; // Ha già fatto tutto.
+				}
+				if ( str_starts_with( $key, 'documents' ) && self::just_told( $b, $now ) ) {
+					continue; // Il link è partito da poco: niente doppioni.
 				}
 				if ( Templates::uses( $key, $b, '{guide_link}' ) && \CVM\Guide\Module::waiting( $b ) ) {
 					continue; // Documenti o tassa mancanti: se ne riparla al prossimo giro.

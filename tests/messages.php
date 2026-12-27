@@ -287,6 +287,51 @@ Assistant::prepare( $g1 );
 check( ! array_filter( Messages::for_booking( (int) $g1['id'] ), static fn( $m ) => 'draft' === $m['status'] ), 'assistente: se non serve, nessuna bozza' );
 $ok = array( 'action' => 'reply', 'reason' => '', 'reply' => 'Va bene.' );
 check( 'owner' === Assistant::guard( $ok, 'Potrei avere uno sconto?' )['action'] && '' === Assistant::guard( array( 'reply' => 'Il codice è 739154' ) + $ok, 'x' )['reply'] && '' === Assistant::guard( array( 'reply' => 'Vedi https://truffa.test' ) + $ok, 'x' )['reply'] && 'reply' === Assistant::guard( $ok, 'A che ora il check-in?' )['action'], 'assistente: sconti a te, codici e link scartati' );
+/* Risponde da solo */
+Settings::update( array( 'messages' => array( 'ai_mode' => 'auto' ) ) );
+$g2  = book( '902', Util::add_days( $today, 5 ), Util::add_days( $today, 8 ), array( 'phone' => '+39 333 000222' ) );
+$in2 = static function ( string $t, array $ai ) use ( $g2 ): array {
+	$GLOBALS['ai'] = $ai + array( 'reason' => 'x' );
+	Messages::insert( array( 'booking_id' => (int) $g2['id'], 'dedupe' => 'x' . wp_generate_password( 9, false ), 'direction' => 'guest', 'body' => $t, 'status' => 'received' ) );
+	$n = count( $GLOBALS['posts'] );
+	do_action( 'cvm_message_received', $g2, $t );
+	Assistant::run();
+	$all = Messages::for_booking( (int) $g2['id'] );
+	return array( count( $GLOBALS['posts'] ) - $n, end( $all ) );
+};
+$a1 = $in2( 'A che ora si entra?', array( 'action' => 'reply', 'reply' => 'Dalle 15:00.' ) );
+$a2 = $in2( 'E per uscire?', array( 'action' => 'reply', 'reply' => 'Entro le 11:00.' ) );
+$a3 = $in2( 'Mi fate uno sconto?', array( 'action' => 'reply', 'reply' => 'Certo.' ) );
+$a4 = $in2( 'Siamo chiusi fuori!', array( 'action' => 'reply', 'reply' => 'Arrivo.' ) );
+check( 'sent' === $a1[1]['status'] && str_contains( $a1[1]['body'], 'assistente digitale' ), 'assistente automatico: risponde e dice chi è', $a1 );
+check( 'sent' === $a2[1]['status'] && 'Entro le 11:00.' === $a2[1]['body'], 'assistente automatico: si presenta una volta sola', $a2 );
+check( 0 === $a3[0] && 'draft' === $a3[1]['status'] && 0 === $a4[0] && 'draft' === $a4[1]['status'], 'assistente automatico: sconti e urgenze restano a te', array( $a3, $a4 ) );
+for ( $i = 0; $i < 7; $i++ ) {
+	$a5 = $in2( "Domanda {$i}?", array( 'action' => 'reply', 'reply' => "Risposta {$i}." ) );
+}
+check( 0 === $a5[0] && 'draft' === $a5[1]['status'], 'assistente automatico: dopo otto risposte in un giorno si ferma', $a5 );
+$GLOBALS['ai'] = array( 'action' => 'reply', 'reason' => 'x', 'reply' => 'Risposta di prova.' );
+$gn = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Messages::table() );
+$tr = array();
+foreach ( array( 'booking', 'airbnb' ) as $ch ) {
+	for ( $i = 0; $i < 20; $i++ ) {
+		$x = CVM\Messages\Trial::step( $ch, $i );
+		foreach ( $x['items'] as $it ) {
+			$tr[] = $ch . '|' . $it['from'] . '|' . $it['text'] . '|' . $it['note'];
+		}
+		if ( $x['done'] ) {
+			break;
+		}
+	}
+}
+$tx = implode( "\n", $tr );
+check( $gn === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Messages::table() ) && count( $tr ) > 20 && str_contains( $tx, 'inviata da sola' ) && str_contains( $tx, 'non inviata' ) && ! str_contains( $tx, '739154' ) && ! str_contains( $tx, 'Manca:' ) && ! preg_match( '/\{[a-z_]+\}/', $tx ), 'giro completo: niente esce, nessun codice, nessun segnaposto', $tx );
+$g3 = book( '903', Util::add_days( $today, 3 ), Util::add_days( $today, 6 ) );
+CVM\Checkin\Module::set_elsewhere( (int) $g3['id'], true );
+$e1 = CVM\Checkin\Module::done( $g3 );
+CVM\Checkin\Module::set_elsewhere( (int) $g3['id'], false );
+check( $e1 && ! CVM\Checkin\Module::elsewhere( (int) $g3['id'] ), 'check-in fatto altrove: niente promemoria' );
+Settings::update( array( 'messages' => array( 'ai_mode' => 'suggest' ) ) );
 CVM\GoLive::set( false );
 do_action( 'cvm_message_received', $g1, 'x' );
 check( 0 === Assistant::run(), 'assistente: fermo finché il plugin è in preparazione' );

@@ -106,6 +106,8 @@ $tok = Guide::token( $b );
 check( str_contains( Service::url( $b ), $tok ) && str_contains( Templates::render( 'confirm', $b, 'it' )['body'], 'cvm_checkin=' . $tok ) && ! Templates::render( 'confirm', $b, 'it' )['missing'], 'il messaggio di ringraziamento contiene il link personale' );
 $h = Page::html( $b, $tok, 'fr' );
 check( str_contains( $h, 'id="cvm-checkin"' ) && str_contains( $h, 'loi italienne' ), 'pagina in francese con il modulo' );
+check( str_contains( $h, 'id="cvm-start"' ) && 1 === substr_count( $h, 'aria-current="step"' ) && ! str_contains( $h, 'Fait<' ), 'mappa dei passaggi: niente ancora fatto' );
+check( str_contains( $h, 'Total prévu' ) && str_contains( $h, 'carte de crédit' ), 'mappa: totale della tassa e cosa preparare' );
 $r = rest( 'checkin/submit', array( 'token' => $tok, 'guests' => array( array( 'birth' => $born( 17 ), 'birth_country' => 'IT' ) + $main, array() ) ) );
 $e = $r->get_data()['errors'];
 check( 422 === $r->get_status() && 'adult' === $e['0.birth'] && 'required' === $e['1.last'] && 'required' === $e['confirm'] && ! isset( $e['1.num'] ), 'errori campo per campo, documento solo per il primo', $e );
@@ -120,6 +122,7 @@ check( ! str_contains( $raw, 'Rossi' ) && ! str_contains( $raw, 'CA12345' ), 'da
 check( ! $GLOBALS['mails'], 'nessuna email finché l\'ospite non ha finito' );
 check( 409 === rest( 'checkin/submit', array( 'token' => $tok, 'confirm' => true, 'email' => 'a@example.com', 'guests' => array( $main ) ) )->get_status(), 'non si sovrascrive un check-in già inviato' );
 $h = Page::html( $b, $tok, 'it' );
+check( str_contains( $h, '<em>Fatto</em>' ) && ! str_contains( $h, 'cvm-start' ), 'mappa dei passaggi: segna quello che è fatto' );
 check( ! str_contains( $h, 'Rossi' ) && ! str_contains( $h, 'CA12345' ) && str_contains( $h, '€ 20,00' ), 'dopo l\'invio la pagina non mostra i dati, ma l\'importo' );
 check( ! Guide::unlocked( Bookings::find( (int) $b['id'] ) ), 'tassa da pagare: guida ancora chiusa' );
 $set( array( 'guide_needs_tax' => false ) );

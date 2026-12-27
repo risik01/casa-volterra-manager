@@ -81,7 +81,7 @@ final class Module {
 		foreach ( \CVM\GoLive::live() ? Service::arrivals( 2, 1 ) : array() as $b ) {
 			$s = Checkin::state( $b );
 			$t = Service::status( $s['row'] );
-			if ( 'smoobu' === $b['source'] && ! $s['submitted'] ) {
+			if ( ! $s['submitted'] && ( 'smoobu' === $b['source'] || \CVM\Checkin\Module::elsewhere( (int) $b['id'] ) ) ) {
 				continue; // Ha fatto il check-in altrove, per esempio con MyVikey.
 			}
 			if ( ! Service::is_test( $b ) && $b['arrival'] <= Util::today() && ! in_array( $t, array( 'sent', 'manual', 'sending' ), true ) ) {

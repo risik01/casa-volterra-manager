@@ -75,6 +75,57 @@ final class Page {
 		return '€ ' . number_format( $v, 2, ',', '.' );
 	}
 
+	/**
+	 * La mappa in cima: che cosa serve, perché, e che cosa è già fatto.
+	 *
+	 * @param array<string,mixed> $b
+	 * @param array<string,mixed> $s
+	 */
+	private static function map( array $b, array $s, callable $t ): string {
+		$tax  = Settings::get( 'checkin.tax_enabled', true ) && ! Settings::get( 'checkin.tax_by_' . $b['channel'], false );
+		$need = Contract::need( $b )['mode'];
+		$sign = '' !== $need ? Contract::signed( $s['row'] ) : null;
+		$rows = array( array( 's1', $t( 'map_guests' ), $t( 'map_guests2' ), $s['submitted'], false ) );
+		if ( $tax ) {
+			$why = $t( 'map_tax2', array( '{c}' => 'Volterra' ) );
+			if ( ! $s['submitted'] ) {
+				$p    = max( 1, (int) $b['adults'] + (int) $b['children'] );
+				$n    = min( Util::nights( (string) $b['arrival'], (string) $b['departure'] ), (int) Settings::get( 'checkin.tax_max_nights', 5 ) );
+				$r    = Tax::rate( (string) $b['arrival'] );
+				$why .= '<b>' . $t( 'map_est', array( '{a}' => str_replace( ' ', "\u{00A0}", self::money( $p * $n * $r ) ) ) ) . '</b>' . $t( 'map_est2', array( '{p}' => (string) $p, '{n}' => (string) $n, '{r}' => self::money( $r ), '{y}' => (string) (int) Settings::get( 'checkin.tax_child_age', 12 ) ) );
+			} elseif ( $s['left'] >= 0.01 ) {
+				$why .= '<b>' . $t( 'map_sum', array( '{a}' => self::money( $s['left'] ) ) ) . '</b>';
+			} elseif ( $s['paid'] > 0 ) {
+				$why .= '<b>' . $t( 'map_paid', array( '{a}' => self::money( $s['paid'] ) ) ) . '</b>';
+			}
+			$rows[] = array( 's2', $t( 'step2' ), $why, $s['submitted'] && $s['left'] < 0.01, false );
+		}
+		if ( 'off' !== Documents::mode() ) {
+			$rows[] = array( 's3', $t( 'map_doc' ), $t( 'map_doc2' ), $s['submitted'] && $s['docs'], false );
+		}
+		if ( '' !== $need ) {
+			$rows[] = array( 's4', $t( 'step_ct' ), $t( 'map_ct2' ), $sign && ( 'sign' === $sign['kind'] || 'sign' !== $need ), false );
+		}
+		if ( Settings::get( 'checkin.require_id', true ) ) {
+			$rows[] = array( 's5', $t( 'step4' ), $t( 'map_check2' ), $s['identified'], true );
+		}
+		$rows[] = array( 's6', $t( 'map_in' ), $t( 'map_in2' ), $s['ready'], true );
+		$h      = '<section class="card map"><h2>' . $t( 'map_title' ) . '</h2><p>' . $t( 'map_lead' ) . '</p><ol>';
+		$next   = '';
+		foreach ( $rows as $i => [ $id, $title, $why, $ok, $us ] ) {
+			$now  = ! $ok && '' === $next;
+			$next = $now ? $id : $next;
+			$h   .= '<li class="' . ( $ok ? 'is-done' : ( $now ? 'is-now' : '' ) ) . '"' . ( $now ? ' aria-current="step"' : '' ) . '><span class="num" aria-hidden="true">' . ( $ok ? '✓' : $i + 1 ) . '</span><div><strong>' . $title . '</strong><span>' . $why . '</span></div><em>' . $t( $ok ? 'map_done' : ( $us ? 'map_us' : ( $now ? 'map_now' : 'map_todo' ) ) ) . '</em></li>';
+		}
+		$h .= '</ol>';
+		if ( ! $s['submitted'] ) {
+			$h .= '<div class="have"><strong>' . $t( 'map_have' ) . '</strong><ul><li>' . $t( 'map_have1' ) . '</li>' . ( $tax ? '<li>' . $t( 'map_have2' ) . '</li>' : '' ) . '</ul></div><button type="button" class="act main" id="cvm-start">' . $t( 'map_start' ) . '</button>';
+		} elseif ( in_array( $next, array( 's2', 's3', 's4' ), true ) ) {
+			$h .= '<a class="act main" href="#' . $next . '">' . $t( 'map_go' ) . '</a>';
+		}
+		return $h . '</section>';
+	}
+
 	/** @param array<string,mixed>|null $b */
 	public static function html( ?array $b, string $token, string $asked = '', string $browser = '', bool $returned = false ): string {
 		$gs   = GuideStore::get()['settings'];
@@ -86,8 +137,8 @@ final class Page {
 			return $h . '<section class="card note"><h1>' . esc_html( GuideTexts::get( 'missing', $lang ) ) . '</h1><p>' . esc_html( GuideTexts::get( 'missing2', $lang ) ) . '</p>' . $wa . '</section></main></body></html>';
 		}
 		$s    = Service::state( $b );
-		$step = static fn( int $n, string $k, bool $ok, string $body ): string => '<section class="card step' . ( $ok ? ' is-done' : '' ) . '"><h2><span class="num">' . ( $ok ? '✓' : $n ) . '</span>' . $t( $k ) . '</h2>' . $body . '</section>';
-		$h   .= '<h1>' . $t( 'title' ) . '</h1><p class="lead">' . esc_html( GuidePage::date( (string) $b['arrival'], $lang ) . ' → ' . GuidePage::date( (string) $b['departure'], $lang ) ) . '</p>';
+		$step = static fn( int $n, string $k, bool $ok, string $body ): string => '<section id="' . ( array( 'step1' => 's1', 'step2' => 's2', 'step3' => 's3', 'step_ct' => 's4', 'step4' => 's5' )[ $k ] ?? 'sx' ) . '" class="card step' . ( $ok ? ' is-done' : '' ) . '"><h2><span class="num">' . ( $ok ? '✓' : $n ) . '</span>' . $t( $k ) . '</h2>' . $body . '</section>';
+		$h   .= '<h1>' . $t( 'title' ) . '</h1><p class="lead">' . esc_html( GuidePage::date( (string) $b['arrival'], $lang ) . ' → ' . GuidePage::date( (string) $b['departure'], $lang ) ) . '</p>' . self::map( $b, $s, $t );
 
 		if ( ! $s['submitted'] ) {
 			$ex = array();
@@ -109,7 +160,7 @@ final class Page {
 				'today'     => Util::today(),
 				'mail'      => array( 'label' => \CVM\Guests\Page::t( 'mail', $lang ), 'why' => \CVM\Guests\Page::t( 'why', $lang ), 'value' => \CVM\Guests\Store::real_email( (string) $b['email'] ), 'promo' => \CVM\Guests\Module::ask( $b ) ? \CVM\Guests\Page::t( 'promo', $lang ) : '' ),
 			);
-			$h  .= '<p>' . $t( 'intro' ) . '</p><form id="cvm-checkin" class="card step" novalidate data-config="' . esc_attr( (string) wp_json_encode( $cfg ) ) . '"><noscript>JavaScript</noscript></form><script src="' . esc_url( CVM_URL . 'assets/front/checkin.js?ver=' . CVM_VERSION ) . '"></script>';
+			$h  .= '<div id="cvm-form" tabindex="-1"><p>' . $t( 'intro' ) . '</p><form id="cvm-checkin" class="card step" novalidate data-config="' . esc_attr( (string) wp_json_encode( $cfg ) ) . '"><noscript>JavaScript</noscript></form></div><script src="' . esc_url( CVM_URL . 'assets/front/checkin.js?ver=' . CVM_VERSION ) . '"></script>';
 			return $h . $wa . '</main></body></html>';
 		}
 

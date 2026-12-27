@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+Versione definitiva: il plugin prende il posto di Smoobu, MyVikey, PriceLabs, MailPoet e dei vecchi plugin del sito.
+- Assistente: può rispondere da solo ai messaggi semplici, prima, durante e dopo il soggiorno. Lo dice all'ospite nella prima risposta. Sconti, rimborsi, reclami, guasti, urgenze e ogni decisione restano a te. Al massimo otto risposte al giorno per prenotazione.
+- Check-in dell'ospite: prima pagina con i passaggi da fare, il perché di ognuno e la scritta "Fatto" su quelli completati.
+- Messaggi → Assistente → "Giro completo di prova": due ospiti inventati, Booking.com e Airbnb, dalla prenotazione al dopo partenza. Niente esce.
+- Ospiti: "Ha già fatto il check-in altrove" ferma i promemoria. Il promemoria non parte se il link è arrivato negli ultimi due giorni.
+
 ## 0.48.1
 - La lingua dell'ospite non si perde più quando la prenotazione passa da Smoobu a Beds24; a quelle già passate viene rimessa. Nella conversazione si può cambiare.
 

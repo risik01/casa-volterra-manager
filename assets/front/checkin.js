@@ -12,6 +12,16 @@
 				.catch(function () { pay.disabled = false; pay.textContent = label; box.textContent = pay.dataset.error; });
 		});
 	}
+	/* Prima la mappa dei passaggi, poi il modulo. */
+	var start = document.getElementById('cvm-start'), form = document.getElementById('cvm-form');
+	if (start && form) {
+		form.hidden = true;
+		start.addEventListener('click', function () {
+			form.hidden = false; start.hidden = true;
+			form.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+			form.focus({ preventScroll: true });
+		});
+	}
 	/* Pulsanti che chiamano il server e poi vanno alla pagina indicata, o ricaricano. */
 	['identity'].forEach(function (what) {
 		var b = document.getElementById('cvm-' + what); if (!b) { return; }

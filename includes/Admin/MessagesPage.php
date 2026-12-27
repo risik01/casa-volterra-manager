@@ -224,7 +224,7 @@ final class MessagesPage {
 		if ( ! Claude::configured() ) {
 			echo '<div class="notice notice-warning inline"><p>Manca la chiave API di Anthropic. <a href="' . esc_url( admin_url( 'admin.php?page=cvm-pricing&tab=eventi' ) ) . '">Inseriscila in Prezzi → Eventi</a>.</p></div>';
 		}
-		echo '<section class="cvm-card cvm-section"><h2>Assistente per le risposte</h2><p>Legge i messaggi degli ospiti, decide se serve rispondere e prepara la bozza. <strong>Non invia mai niente da solo.</strong></p>';
+		echo '<section class="cvm-card cvm-section"><h2>Assistente per le risposte</h2><p>Legge i messaggi degli ospiti, decide se serve rispondere e prepara la risposta. ' . ( 'auto' === Settings::get( 'messages.ai_mode', 'off' ) ? '<strong>Le risposte semplici partono da sole</strong>; sconti, reclami, guasti e ogni decisione restano a te.' : '<strong>Adesso non invia niente da solo.</strong>' ) . '</p>';
 		Form::open( 'messages-ai', $p, 'cvm-messages&tab=assistente' );
 		Form::table( $p );
 		Form::close();
@@ -272,6 +272,7 @@ final class MessagesPage {
 		self::card( array( 'id' => '', 'title' => '', 'body' => '', 'active' => true ), true );
 		echo '</template><p class="submit"><button class="button button-primary">Salva le schede</button> <span class="cvm-result" aria-live="polite"></span></p></form></section>';
 
+		echo '<section class="cvm-card cvm-section"><h2>Giro completo di prova</h2><p>Due ospiti inventati, uno di Booking.com e uno di Airbnb, dalla prenotazione al dopo partenza. I messaggi automatici e l\'assistente sono quelli veri, con le impostazioni salvate. Non si salva e non parte niente.</p><p><button type="button" class="button button-primary" data-giro>Fai il giro</button> <span class="cvm-result" aria-live="polite"></span></p><div data-giro-out hidden><h3>Booking.com, ospite italiana</h3><div class="cvm-msg-flow" style="max-height:none" data-ch="booking"></div><h3>Airbnb, ospite inglese</h3><div class="cvm-msg-flow" style="max-height:none" data-ch="airbnb"></div></div></section>';
 		echo '<section class="cvm-card cvm-section"><h2>Provalo</h2><p>Scrivi come farebbe un ospite. Non si salva e non parte niente. Usa le schede già salvate.</p><form data-ai-test><p><label>L\'ospite <select name="phase"><option value="before">arriva tra 5 giorni</option><option value="during">è in casa</option><option value="after">è già partito</option></select></label></p><textarea rows="4" class="large-text" maxlength="2000" required aria-label="Messaggio di prova"></textarea><p><button class="button button-primary">Vedi cosa risponderebbe</button> <span class="cvm-result" aria-live="polite"></span></p><div class="cvm-ai-out" hidden><p><strong></strong> <span></span></p><blockquote style="white-space:pre-wrap;margin:0;padding:12px 16px;background:#f6f7f7;border-radius:8px"></blockquote></div></form></section>';
 	}
 

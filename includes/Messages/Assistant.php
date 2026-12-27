@@ -17,7 +17,8 @@ use CVM\Util;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Legge i messaggi degli ospiti, decide se serve rispondere e prepara una bozza. Non invia mai niente da solo.
+ * Legge i messaggi degli ospiti, decide se serve rispondere e prepara una bozza.
+ * Con "Risponde da solo" invia le risposte semplici; sconti, reclami, guasti, urgenze e ogni decisione restano a chi gestisce.
  */
 final class Assistant {
 
@@ -28,13 +29,26 @@ final class Assistant {
 	/** Situazioni in cui l'avviso deve arrivare subito, anche se il modello non risponde. */
 	private const URGENT = '/(\b(?:odore|puzza|fuga|sentiamo) (?:di |del )?gas\b|gas leak|smell\w* (?:of )?gas|\bincendi\w*|c.è (?:del |molto )?fumo|odore di (?:fumo|bruciato)|smoke alarm|(?:is|see|smell) smoke|\bon fire\b|there.?s a fire|monossido|carbon monoxide|\ballaga\w*|\bflood\w*|\bambulan\w*|chius[ioa] fuori|locked out|ausgesperrt|non (?:riusc\w+|riesc\w+|si riesce) (?:a|ad) (?:entrar\w*|aprir\w*+(?! (?:il |la |l.)?(?:link|guida|pagina|file|app|sito|modulo)))|(?:can.?t|cannot|can not|unable to) (?:get in(?:side)?\b|enter the (?:house|apartment|flat|home)|open the (?:door|key|lock|box))|code (?:does ?|is)n.?t work|codice non (?:funziona|va\b)|(?:non c.è|manca|senza) (?:più )?(?:la |l.)?(?:corrente|acqua|luce)\b|no (?:power|water|electricity)\b)/iu';
 
+	/** Risposte inviate da solo alla stessa prenotazione in 24 ore: oltre, tocca a te. */
+	private const MAX_DAY = 8;
+
+	/** Chi scrive va detto: compare sotto la prima risposta automatica. */
+	private const SIGN = array(
+		'it' => 'Risposta dell\'assistente digitale di {property}. {host} legge tutti i messaggi.',
+		'en' => 'Reply from the digital assistant of {property}. {host} reads every message.',
+		'de' => 'Antwort des digitalen Assistenten von {property}. {host} liest alle Nachrichten.',
+		'fr' => 'Réponse de l\'assistant numérique de {property}. {host} lit tous les messages.',
+		'es' => 'Respuesta del asistente digital de {property}. {host} lee todos los mensajes.',
+		'nl' => 'Antwoord van de digitale assistent van {property}. {host} leest alle berichten.',
+	);
+
 	/** Argomenti che restano sempre a chi gestisce, qualunque cosa dica il modello. */
 	private const OWNER = '/\b(sconto|scontat\w*|rimbors\w*|risarciment\w*|cancell\w*|annull\w*|disdi\w*|avvocat\w*|denunci\w*|discount\w*|refund\w*|compensat\w*|cancel\w*|lawyer|rabatt\w*|erstatt\w*|stornier\w*|rembours\w*|annul\w*|descuento\w*|reembols\w*|korting\w*|terugbeta\w*)\b/iu';
 
 	/** @return array<string,array<string,mixed>> */
 	public static function schema(): array {
 		return array(
-			'messages.ai_mode'  => array( 'type' => 'select', 'default' => 'off', 'options' => array( 'off' => 'Spento', 'suggest' => 'Prepara la bozza, approvo io' ), 'label' => 'Assistente' ),
+			'messages.ai_mode'  => array( 'type' => 'select', 'default' => 'off', 'options' => array( 'off' => 'Spento', 'suggest' => 'Prepara la bozza, approvo io', 'auto' => 'Risponde da solo, le cose delicate le lascia a me' ), 'label' => 'Assistente' ),
 			'messages.ai_web'   => array( 'type' => 'bool', 'default' => false, 'label' => 'Può cercare sul web', 'help' => 'Solo per orari, eventi, trasporti e tariffe, con al massimo 3 ricerche a risposta. Ogni ricerca costa circa un centesimo.' ),
 			'messages.ai_notes' => array( 'type' => 'textarea', 'default' => '', 'label' => 'Avvisi del momento', 'help' => 'Cose che valgono solo adesso, per esempio lavori in strada o un locale chiuso. Il resto va nelle schede qui sotto. Niente codici o password.' ),
 		);
@@ -69,7 +83,8 @@ final class Assistant {
 				continue;
 			}
 			try {
-				$r = self::prepare( $b );
+				$r         = self::prepare( $b );
+				$r['sent'] = self::sends( $r ) && self::deliver( $b );
 				do_action( 'cvm_assistant_ready', $b, $r );
 				if ( '' !== $r['missing'] ) {
 					Cards::gap( $r['missing'] );
@@ -85,6 +100,50 @@ final class Assistant {
 			update_option( self::QUEUE, $q, false );
 		}
 		return $n;
+	}
+
+	/** Questa risposta può partire senza approvazione? @param array<string,mixed> $r */
+	public static function sends( array $r ): bool {
+		return 'auto' === Settings::get( 'messages.ai_mode', 'off' ) && 'reply' === $r['action'] && ! $r['urgent'] && '' !== $r['reply'];
+	}
+
+	/** @param array<string,mixed> $b @param array<int,array{from:string,text:string}> $history */
+	public static function sign( string $reply, array $b, array $history ): string {
+		$v    = array( '{property}' => (string) Settings::get( 'property.name', '' ), '{host}' => (string) Settings::get( 'messages.signature', '' ) ?: 'Riccardo' );
+		$line = array_map( static fn( $t ) => strtr( $t, $v ), self::SIGN );
+		foreach ( $history as $m ) {
+			foreach ( $line as $l ) {
+				if ( 'host' === $m['from'] && str_contains( $m['text'], $l ) ) {
+					return $reply;
+				}
+			}
+		}
+		return $reply . "\n\n" . $line[ Templates::lang( $b ) ];
+	}
+
+	/** Invia la bozza appena preparata. @param array<string,mixed> $b */
+	private static function deliver( array $b ): bool {
+		$all   = Messages::for_booking( (int) $b['id'] );
+		$draft = null;
+		$n     = 0;
+		$hist  = array();
+		foreach ( $all as $m ) {
+			$ai    = self::TEMPLATE === $m['template'];
+			$draft = $ai && 'draft' === $m['status'] ? $m : $draft;
+			$n    += $ai && 'sent' === $m['status'] && (string) $m['message_at'] > Util::ts_to_mysql( time() - DAY_IN_SECONDS ) ? 1 : 0;
+			if ( 'sent' === $m['status'] ) {
+				$hist[] = array( 'from' => (string) $m['direction'], 'text' => (string) $m['body'] );
+			}
+		}
+		if ( ! $draft ) {
+			return false;
+		}
+		if ( $n >= self::MAX_DAY ) {
+			Messages::update( (int) $draft['id'], array( 'error' => 'Decidi tu: ha già risposto molte volte oggi.' ) );
+			return false;
+		}
+		Messages::update( (int) $draft['id'], array( 'body' => self::sign( (string) $draft['body'], $b, $hist ) ) );
+		return Service::send( (int) $draft['id'] )['ok'];
 	}
 
 	/** Ultimo messaggio dell'ospite rimasto senza risposta. @return array<string,mixed>|null */
@@ -145,6 +204,11 @@ final class Assistant {
 	public static function rehearse( string $text, string $phase = 'before' ): array {
 		$in = Util::add_days( Util::today(), array( 'during' => -1, 'after' => -4 )[ $phase ] ?? 5 );
 		return self::ask( array( 'id' => 0, 'first_name' => 'Sabrina', 'channel' => 'booking', 'arrival' => $in, 'departure' => Util::add_days( $in, 3 ), 'adults' => 2, 'children' => 0, 'status' => 'confirmed' ), array( array( 'from' => 'guest', 'text' => $text ) ) );
+	}
+
+	/** @param array<string,mixed> $b @param array<int,array{from:string,text:string}> $history @return array{action:string,reason:string,reply:string,missing:string,urgent:bool} */
+	public static function judge( array $b, array $history ): array {
+		return self::ask( $b, $history );
 	}
 
 	public static function urgent( string $text ): bool {

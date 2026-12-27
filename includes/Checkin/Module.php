@@ -35,7 +35,17 @@ final class Module {
 
 	/** @param array<string,mixed> $b */
 	public static function done( array $b ): bool {
-		return \CVM\Modules::enabled( 'checkin' ) && '' === (string) Settings::get( 'messages.checkin_url', '' ) && Service::state( $b )['complete'];
+		return self::elsewhere( (int) $b['id'] ) || \CVM\Modules::enabled( 'checkin' ) && '' === (string) Settings::get( 'messages.checkin_url', '' ) && Service::state( $b )['complete'];
+	}
+
+	/** Check-in già fatto con un altro servizio: niente promemoria. */
+	public static function elsewhere( int $id ): bool {
+		return in_array( $id, array_map( 'intval', (array) get_option( 'cvm_checkin_elsewhere', array() ) ), true );
+	}
+
+	public static function set_elsewhere( int $id, bool $on ): void {
+		$l = array_diff( array_map( 'intval', (array) get_option( 'cvm_checkin_elsewhere', array() ) ), array( $id ) );
+		update_option( 'cvm_checkin_elsewhere', array_values( $on ? array_merge( $l, array( $id ) ) : $l ), false );
 	}
 
 	/** Foto del documento, solo ad archivio aperto. */
@@ -83,7 +93,7 @@ final class Module {
 		$soon = 0;
 		$id   = 0;
 		foreach ( Bookings::dedupe( Bookings::in_range( Util::today(), Util::add_days( Util::today(), 3 ) ) ) as $b ) {
-			if ( 'confirmed' !== $b['status'] || $b['departure'] <= Util::today() ) {
+			if ( 'confirmed' !== $b['status'] || $b['departure'] <= Util::today() || self::elsewhere( (int) $b['id'] ) ) {
 				continue;
 			}
 			$s = Service::state( $b );

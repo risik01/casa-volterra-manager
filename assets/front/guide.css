@@ -114,3 +114,27 @@ input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline
 .chat textarea{flex:1;min-width:0;min-height:48px;padding:10px 12px;border:1px solid #a8b0b8;border-radius:12px;background:#fff;color:inherit;font:inherit;resize:none}
 .chat textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .js .map:not(.live) iframe{pointer-events:none}
+
+/* Mappa dei passaggi del check-in */
+.map{padding:20px 22px;margin-bottom:14px}
+.map h2{margin:0 0 6px;font-size:20px}
+.map>ol{list-style:none;margin:16px 0 0;padding:0}
+.map li{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:4px 14px;align-items:start;padding-bottom:20px}
+.map li:not(:last-child)::before{content:"";position:absolute;left:15px;top:32px;bottom:0;width:2px;background:var(--line)}
+.map li.is-done:not(:last-child)::before{background:#2E7D4F}
+.map li>div{display:block;margin:0;padding:0;min-width:0;background:none;border:0}
+.map li strong{display:block;font-weight:600;line-height:1.35;padding-top:4px}
+.map li div span{display:block;color:var(--soft);font-size:15px;line-height:1.45}
+.map li em{font-style:normal;font-size:13px;font-weight:600;padding:3px 10px;margin-top:3px;border-radius:12px;background:#fff;color:var(--soft);white-space:nowrap}
+.map li.is-done em{background:#2E7D4F;color:#fff}
+.map li.is-now .num,.map li.is-now em{background:var(--ink);color:#fff}
+.map li:last-child{padding-bottom:6px}
+.map li b{display:block;margin:4px 0 2px;color:var(--ink);font-weight:700;font-size:16px}
+.map .have{display:block;margin-top:8px;padding:14px 16px;border-radius:12px;background:#fff}
+.map .have ul{margin:6px 0 0;padding-left:20px}
+.map .have li{display:list-item;padding:0 0 4px;line-height:1.45}
+.map .have li::before{display:none}
+.map .act{margin-top:14px}
+@media(max-width:560px){.map li{grid-template-columns:32px minmax(0,1fr);padding-bottom:16px}.map li em{grid-column:2;grid-row:1;justify-self:start}.map li>div{grid-column:2;grid-row:2}.map li .num{grid-row:1}}
+#cvm-form{outline:0;scroll-margin-top:16px}
+.step{scroll-margin-top:16px}

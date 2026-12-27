@@ -99,6 +99,9 @@ final class CheckinPage {
 	/** A che punto è una prenotazione. @param array<string,mixed> $b @param array<string,mixed> $s */
 	public static function step( array $b, array $s ): string {
 		if ( ! $s['submitted'] ) {
+			if ( \CVM\Checkin\Module::elsewhere( (int) $b['id'] ) ) {
+				return 'done';
+			}
 			return 'todo';
 		}
 		if ( ! $s['review'] ) {
@@ -242,6 +245,9 @@ final class CheckinPage {
 		$ref = (string) $b['channel_ref'] ?: ( in_array( $b['source'], array( 'direct', 'beds24' ), true ) ? (string) $b['external_id'] : '' );
 		$sub = Channels::label( (string) $b['channel'] ) . ( '' !== $ref ? ' · ' . $ref : '' ) . ( Police::is_test( $b ) ? ' · prova' : '' );
 		$chk = '<span class="cvm-ci is-' . $k . '">' . esc_html( 'send' === $k || 'done' === $k ? 'Completato' : self::STEPS[ $k ] ) . '</span>';
+		if ( 'done' === $k && ! $s['submitted'] ) {
+			$chk .= '<br><small>Fatto con un altro servizio</small>';
+		}
 		if ( 'partial' === $k ) {
 			$chk .= '<br><small>Manca: ' . esc_html( implode( ', ', self::missing( $s ) ) ) . '</small>';
 		}
@@ -280,6 +286,9 @@ final class CheckinPage {
 		$btn = static fn( string $do, string $l, bool $main = false, string $ask = '' ): string => '<button type="button" class="button' . ( $main ? ' button-primary' : '' ) . '" data-ci-do="' . $do . '" data-ask="' . esc_attr( $ask ) . '">' . esc_html( $l ) . '</button> ';
 		echo '<p><a href="' . esc_url( self::url() ) . '">‹ Tutti gli ospiti</a></p><section class="cvm-card cvm-section" data-ci-booking="' . (int) $b['id'] . '"><h2>' . esc_html( self::name( $b ) ) . '</h2><p>' . esc_html( Util::format_date_it( (string) $b['arrival'] ) . ' → ' . Util::format_date_it( (string) $b['departure'] ) ) . '</p><p>' . self::pills( $s ) . '</p><p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		$h = '<button type="button" class="button" data-ci-copy="' . esc_url( Service::url( $b ) ) . '">Copia link del check-in</button> ';
+		if ( ! $s['submitted'] ) {
+			$h .= \CVM\Checkin\Module::elsewhere( (int) $b['id'] ) ? $btn( 'elsewhere-off', 'Non l\'ha fatto altrove' ) : $btn( 'elsewhere', 'Ha già fatto il check-in altrove', false, 'Non riceverà più promemoria, e schedina e Comune restano a te. Continuare?' );
+		}
 		if ( $s['submitted'] ) {
 			if ( Settings::get( 'checkin.require_id', true ) ) {
 				$h .= $s['identified'] ? $btn( 'unidentify', 'Annulla accettazione', false, 'La guida si chiude di nuovo. Continuare?' ) : '';

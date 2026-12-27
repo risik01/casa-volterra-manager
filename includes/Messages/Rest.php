@@ -19,6 +19,7 @@ final class Rest {
 			array( '/admin/messages/template-test', 'template_test' ),
 			array( '/admin/messages/ai-test', 'ai_test' ),
 			array( '/admin/messages/ai-cards', 'ai_cards' ),
+			array( '/admin/messages/giro', 'trial' ),
 			array( '/admin/messages/(?P<id>\d+)/send', 'send' ),
 			array( '/admin/messages/(?P<id>\d+)/skip', 'skip' ),
 		);
@@ -89,6 +90,15 @@ final class Rest {
 			return self::error( 'Assistente: ' . $e->getMessage(), 502 );
 		}
 		return new \WP_REST_Response( array( 'ok' => true, 'label' => Assistant::ACTIONS[ $r['action'] ] ) + $r );
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public static function trial( \WP_REST_Request $req ) {
+		try {
+			return new \WP_REST_Response( array( 'ok' => true ) + Trial::step( (string) $req->get_param( 'channel' ), max( 0, (int) $req->get_param( 'step' ) ) ) );
+		} catch ( \Throwable $e ) {
+			return self::error( 'Assistente: ' . $e->getMessage(), 502 );
+		}
 	}
 
 	/** @return \WP_REST_Response|\WP_Error */

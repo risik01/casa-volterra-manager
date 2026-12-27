@@ -31,6 +31,32 @@
 	var flow = document.querySelector('.cvm-msg-flow');
 	if (flow) { flow.scrollTop = flow.scrollHeight; }
 
+	var giro = document.querySelector('[data-giro]');
+	if (giro) {
+		giro.addEventListener('click', function () {
+			var box = giro.parentNode.querySelector('.cvm-result'), out = document.querySelector('[data-giro-out]');
+			var say = function (to, cls, text, note) {
+				var d = document.createElement('div'), t = document.createElement('div'), s = document.createElement('small');
+				d.className = 'cvm-msg cvm-msg-' + cls; t.textContent = text; t.style.whiteSpace = 'pre-line'; s.textContent = note || '';
+				d.appendChild(t); if (note) { d.appendChild(s); } to.appendChild(d);
+			};
+			var go = function (ch, n, last) {
+				var to = out.querySelector('[data-ch="' + ch + '"]');
+				if (!n) { to.textContent = ''; }
+				box.textContent = 'Passo ' + (n + 1) + ', ' + (ch === 'booking' ? 'Booking.com' : 'Airbnb') + '…';
+				return post('messages/giro', { channel: ch, step: n }).then(function (d) {
+					if (d.label && d.label !== last) { var h = document.createElement('p'); h.className = 'cvm-muted'; h.textContent = d.label; to.appendChild(h); }
+					d.items.forEach(function (i) { say(to, i.from, i.text, i.note); });
+					return d.done ? null : go(ch, n + 1, d.label);
+				});
+			};
+			giro.disabled = true; out.hidden = false; box.className = 'cvm-result';
+			go('booking', 0, '').then(function () { return go('airbnb', 0, ''); }).then(function () {
+				box.textContent = 'Giro finito.'; box.className = 'cvm-result cvm-result-ok';
+			}).catch(function (x) { box.textContent = x.message; box.className = 'cvm-result cvm-result-error'; }).then(function () { giro.disabled = false; });
+		});
+	}
+
 	document.addEventListener('submit', function (e) {
 		var f = e.target;
 		if (f.hasAttribute('data-ai-test')) {

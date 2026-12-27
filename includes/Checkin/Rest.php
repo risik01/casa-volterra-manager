@@ -177,6 +177,10 @@ final class Rest {
 		}
 		$s  = Service::state( $b );
 		$id = (int) $b['id'];
+		if ( 'elsewhere' === $do || 'elsewhere-off' === $do ) {
+			Module::set_elsewhere( $id, 'elsewhere' === $do );
+			return new \WP_REST_Response( array( 'ok' => true, 'message' => 'elsewhere' === $do ? 'Segnato: niente promemoria.' : 'Riceverà di nuovo i promemoria.' ) );
+		}
 		if ( ! in_array( $do, array( 'reopen', 'remind' ), true ) && ! $s['submitted'] ) {
 			return new \WP_Error( 'cvm_error', 'L\'ospite non ha ancora compilato il check-in.', array( 'status' => 409 ) );
 		}
