@@ -24,7 +24,12 @@ final class Shelf {
 
 	/** File della cartella principale che si possono togliere. @return string[] */
 	public static function strays(): array {
-		return array_values( array_filter( (array) scandir( ABSPATH ), static fn( $f ) => preg_match( '/\.(zip|gz|tar|tgz|rar|7z|sql)$/i', (string) $f ) && is_file( ABSPATH . $f ) && ! is_link( ABSPATH . $f ) ) );
+		return array_values( array_filter( (array) scandir( ABSPATH ), static fn( $f ) => ( preg_match( '/\.(zip|gz|tar|tgz|rar|7z|sql)$/i', (string) $f ) || self::info( (string) $f ) ) && is_file( ABSPATH . $f ) && ! is_link( ABSPATH . $f ) ) );
+	}
+
+	/** Pagina di prova che mostra a chiunque la configurazione del server (phpinfo). */
+	private static function info( string $f ): bool {
+		return str_ends_with( strtolower( $f ), '.php' ) && is_file( ABSPATH . $f ) && filesize( ABSPATH . $f ) < 1000 && (bool) preg_match( '/\bphpinfo\s*\(/i', (string) file_get_contents( ABSPATH . $f ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 	}
 
 	/** Cartelle di plugin in cui è tutto spento. @return array<string,array<string,mixed>> */
@@ -32,6 +37,7 @@ final class Shelf {
 		$o = array();
 		$on = array( CVM_SLUG => true );
 		foreach ( Checks::plugins() as $p ) {
+			$p['slug'] = explode( '/', $p['slug'] )[0]; // Con una barra rovesciata nel nome del file WordPress vede una cartella in più.
 			if ( $p['active'] ) {
 				$on[ $p['slug'] ] = true;
 			}
@@ -145,6 +151,9 @@ final class Shelf {
 
 	/** Che cosa non si può leggere, con proprietario e permessi: serve per chiedere aiuto ad Aruba. @return string[] */
 	private static function closed( string $dir ): array {
+		if ( ! is_dir( $dir ) || ! is_readable( $dir ) ) {
+			return array( basename( $dir ) );
+		}
 		$o = array();
 		$i = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ), \RecursiveIteratorIterator::SELF_FIRST, \RecursiveIteratorIterator::CATCH_GET_CHILD );
 		foreach ( $i as $f ) {

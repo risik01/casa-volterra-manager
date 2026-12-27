@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.47.2
+- Controllo sito: i file in più nella cartella principale si possono segnare come conosciuti (l'avviso torna solo se cambiano) e la pagina che mostra la configurazione del server si può togliere tenendone una copia.
+- Corretto un errore quando un resto di plugin aveva un secondo plugin dentro.
+
 ## 0.47.1
 - Controllo sito: si possono togliere anche le cartelle rimaste tra i plugin senza un plugin dentro, con nomi che il File Manager di Aruba non riesce a cancellare. Se il server non lascia, dice che cosa e perché.
 

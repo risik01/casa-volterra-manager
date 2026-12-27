@@ -30,6 +30,16 @@ final class Module {
 		update_option( self::OPTION, $x + self::state(), false );
 	}
 
+	/** Il testo di una riga dell'ultimo controllo. */
+	private static function text( string $step, string $id ): string {
+		foreach ( (array) ( self::state()['steps'][ $step ]['items'] ?? array() ) as $i ) {
+			if ( $id === $i['id'] ) {
+				return (string) $i['text'];
+			}
+		}
+		return '';
+	}
+
 	public static function plan(): void {
 		Shelf::sweep();
 		Shield::close_log(); // I plugin caricati prima di questo possono ricrearlo.
@@ -112,6 +122,17 @@ final class Module {
 		if ( 'admins' === $do ) {
 			self::save( array( 'admins' => array_map( static fn( $u ) => $u->user_login, get_users( array( 'role' => 'administrator' ) ) ) ) );
 			self::step( 'access' );
+			return new \WP_REST_Response( array( 'ok' => true ) );
+		}
+		if ( 'radice' === $do ) { // Guardati: si torna ad avvisare solo se cambiano o se ne arrivano altri.
+			$ok = array();
+			foreach ( (array) scandir( ABSPATH ) as $f ) {
+				if ( preg_match( '/\.(php\d?|phtml|phar)$/i', (string) $f ) && is_file( ABSPATH . $f ) && str_contains( self::text( 'files', 'root-php' ), "\n" . $f . ' · ' ) ) {
+					$ok[ $f ] = hash_file( 'sha256', ABSPATH . $f );
+				}
+			}
+			self::save( array( 'root_ok' => $ok + (array) ( self::state()['root_ok'] ?? array() ) ) );
+			self::step( 'files' );
 			return new \WP_REST_Response( array( 'ok' => true ) );
 		}
 		if ( 'log' === $do ) {
