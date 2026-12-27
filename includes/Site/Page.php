@@ -587,7 +587,8 @@ final class Page {
 		$n    = max( 1, (int) Settings::get( 'property.max_guests', 4 ) );
 		$from = (int) ceil( self::from_price() );
 		$box  = '<aside class="s-stay" lang="' . esc_attr( self::$l ) . '"><p><strong>' . ( $en ? 'Staying in Volterra?' : 'Dormite a Volterra?' ) . '</strong> ' . ( $en ? 'Casa Volterra is a ' : 'Casa Volterra è un ' ) . '<a href="' . self::link( 'casa' ) . '">' . esc_html( $en ? "whole apartment for {$n} in the old town" : "appartamento intero per {$n} persone nel centro storico" ) . '</a>' . ( $from ? ( $en ? ", from €{$from} a night for two" : ", da {$from} € a notte in due" ) : '' ) . '.</p><a class="s-btn" href="' . self::link( 'home' ) . '#prenota">' . ( $en ? 'See dates and prices' : 'Vedi date e prezzi' ) . '</a></aside>';
-		if ( preg_match_all( '#</p>(?=\s*<(?:p|h2|h3)\b)#i', $html, $m, PREG_OFFSET_CAPTURE ) && count( $m[0] ) > 1 ) {
+		// Mai subito dopo un titoletto in grassetto: starebbe tra il titolo e il suo testo.
+		if ( preg_match_all( '#(?<!</strong>)(?<!</b>)</p>(?=\s*<(?:p|h2|h3)\b)#i', $html, $m, PREG_OFFSET_CAPTURE ) && count( $m[0] ) > 1 ) {
 			$at = $m[0][1][1] + 4;
 			return substr( $html, 0, $at ) . $box . substr( $html, $at );
 		}

@@ -249,7 +249,7 @@ delete_option( 'cvm_smtp' ); CVM\Secrets::set( 'smtp_password', '' );
 // Testi per chi cerca casa.
 $h = Page::html( 'it', $u, false, 'casa' );
 check( str_contains( $h, 'Appartamento per 4 persone nel centro storico di Volterra' ) && str_contains( $h, 'FAQPage' ) && str_contains( $h, 'VacationRental' ) && str_contains( $h, 'Casa Volterra in breve' ), 'pagina della casa: titolo, breve, domande e dati per i motori' );
-$aid = wp_insert_post( array( 'post_title' => 'ZZ parcheggi', 'post_status' => 'publish', 'post_content' => '<p>Uno</p><p>Due</p><p>Tre</p>' ) );
+$aid = wp_insert_post( array( 'post_title' => 'ZZ parcheggi', 'post_status' => 'publish', 'post_content' => '<p>Uno</p><p><strong>Titolo</strong></p><p>Due</p><p>Tre</p>' ) );
 $h = Page::html( 'it', $u, false, 'articolo', $aid );
 check( 1 === substr_count( $h, 'class="s-stay"' ) && preg_match( '#Due</p>\s*<aside.*</aside>\s*<p>Tre#s', $h ), 'invito dentro l\'articolo, dopo due paragrafi' );
 wp_delete_post( $aid, true );

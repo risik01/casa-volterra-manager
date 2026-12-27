@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.46.1
+- L'invito dentro gli articoli non finisce più tra un titoletto e il suo testo.
+
 ## 0.46.0
 - Email: tutte quelle del sito possono partire dalla casella del dominio, in Prenotazione diretta → Email. Si accende solo se l'accesso riesce. Non serve più un altro plugin per spedire.
 - Sito nuovo: tabella con la provenienza di visite e prenotazioni (Google, ChatGPT, portali, altri siti) e l'ultimo passaggio dei motori di ricerca e delle IA.
