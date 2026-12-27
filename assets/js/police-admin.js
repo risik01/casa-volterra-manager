@@ -31,6 +31,7 @@
 		f.addEventListener('submit', function (e) {
 			e.preventDefault(); var res = f.querySelector('.cvm-result'), body = { 'do': f.dataset['do'] || 'keys' };
 			f.querySelectorAll('input').forEach(function (i) { body[i.name] = i.value; });
+			say(res, 'Un momento…');
 			post(body).then(function (d) { f.reset(); say(res, d.message); setTimeout(function () { location.reload(); }, 1000); }).catch(function (x) { say(res, x.message, true); });
 		});
 	});

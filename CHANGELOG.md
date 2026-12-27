@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.5
+- Collegamento con Motourist rifatto: cinque caselle spiegate, un solo pulsante che salva e prova. I codici di prova vengono riconosciuti e rifiutati.
+
 ## 1.0.4
 - Check-in online: "Inizia" ora apre il modulo. Dalla 1.0.0 restava chiuso. Aggiunta una prova con un browser vero.
 

@@ -99,7 +99,7 @@ final class Client {
 			return array();
 		}
 		if ( $e ) {
-			throw new \RuntimeException( isset( $e['168'] ) ? 'Codice o password del canale non validi.' : 'Unicom: ' . implode( ' · ', $e ) );
+			throw new \RuntimeException( isset( $e['168'] ) ? 'Utente o password del canale non validi: Unicom non li riconosce.' : 'Unicom: ' . implode( ' · ', $e ) );
 		}
 		$out = array();
 		foreach ( $doc->xpath( '//RequestorID[@Type="10"]' ) ?: array() as $r ) {

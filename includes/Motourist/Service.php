@@ -29,7 +29,7 @@ final class Service {
 		$s = array(
 			'motourist.url'       => array( 'type' => 'url', 'default' => '', 'label' => 'Indirizzo del web service', 'help' => 'Lo assegna ws.unicom.uno dopo la registrazione: prima quello di prova, poi quello vero.' ),
 			'motourist.channel'   => array( 'type' => 'text', 'default' => '', 'label' => 'Codice del canale' ),
-			'motourist.structure' => array( 'type' => 'text', 'default' => '', 'label' => 'Codice della struttura', 'help' => 'Quello con cui entri su Motourist.' ),
+			'motourist.structure' => array( 'type' => 'text', 'default' => '', 'label' => 'Codice della struttura', 'help' => 'Si compila da solo quando premi Collega.' ),
 			'motourist.send_tax'  => array( 'type' => 'bool', 'default' => true, 'label' => 'Manda anche l\'imposta di soggiorno' ),
 			'motourist.tourism'   => array( 'type' => 'select', 'default' => '', 'options' => self::TOURISM, 'label' => 'Motivo del viaggio' ),
 			'motourist.means'     => array( 'type' => 'select', 'default' => '', 'options' => self::MEANS, 'label' => 'Mezzo di trasporto' ),
@@ -44,6 +44,47 @@ final class Service {
 	/** @return array<string,string> */
 	public static function rules(): array {
 		return (array) get_option( self::RULES, array() );
+	}
+
+	/** Codici veri del canale, struttura e prova in un colpo solo. Se qualcosa non va, resta tutto come prima. */
+	public static function setup( string $url, string $user, string $pass, string $id = '', string $key = '' ): string {
+		[ $url, $user, $pass ] = array( trim( $url ), trim( $user ), trim( $pass ) );
+		[ $id, $key ]           = array( strtoupper( trim( $id ) ), trim( $key ) );
+		$pass                  = '' !== $pass ? $pass : ( str_ends_with( (string) Settings::get( 'motourist.channel', '' ), '_stg' ) ? '' : Secrets::get( 'motourist_channel' ) );
+		if ( '' === $url || '' === $user || '' === $pass ) {
+			throw new \RuntimeException( 'Mancano i dati di Unicom: compila le caselle 3, 4 e 5.' );
+		}
+		if ( 'https' !== wp_parse_url( $url, PHP_URL_SCHEME ) || ! wp_parse_url( $url, PHP_URL_HOST ) ) {
+			throw new \RuntimeException( '3 · L\'indirizzo deve iniziare con https://' );
+		}
+		if ( str_contains( $url, '//ws2.' ) || str_contains( $url, '//test.' ) ) {
+			throw new \RuntimeException( '3 · Questo è l\'indirizzo di prova. Copia quello nella parte Produzione della Dashboard.' );
+		}
+		if ( str_ends_with( $user, '_stg' ) ) {
+			throw new \RuntimeException( '4 · Questo è l\'utente di prova, perché finisce con _stg. Copia quello nella parte Produzione della Dashboard.' );
+		}
+		if ( str_starts_with( $id, 'SBX' ) ) {
+			throw new \RuntimeException( '1 · Questa è la struttura di prova. Copia quella che vedi su Motourist.' );
+		}
+		$old = array( Settings::get( 'motourist.url', '' ), Settings::get( 'motourist.channel', '' ), Settings::get( 'motourist.structure', '' ), Settings::get( 'motourist.exercise', '' ), Secrets::get( 'motourist_channel' ), Secrets::get( 'motourist_structure' ) );
+		try {
+			Settings::update( array( 'motourist' => array( 'url' => $url, 'channel' => $user ) ) );
+			Secrets::set( 'motourist_channel', $pass );
+			if ( '' !== $id && ( '' !== $key || ( $id === $old[2] && '' !== $old[5] ) ) ) {
+				Settings::update( array( 'motourist' => array( 'structure' => $id, 'exercise' => $id === $old[2] ? $old[3] : '' ) ) );
+				Secrets::set( 'motourist_structure', '' !== $key ? $key : $old[5] );
+				$a = 'Struttura collegata: ' . $id . '.';
+			} else {
+				$a = self::link();
+			}
+			self::connect();
+			return $a . ' Collegamento con il Comune riuscito.';
+		} catch ( \Throwable $e ) {
+			Settings::update( array( 'motourist' => array( 'url' => $old[0], 'channel' => $old[1], 'structure' => $old[2], 'exercise' => $old[3] ) ) );
+			Secrets::set( 'motourist_channel', $old[4] );
+			Secrets::set( 'motourist_structure', $old[5] );
+			throw $e;
+		}
 	}
 
 	/** Prende da Unicom codice e password della struttura che ha scelto questo gestionale. */

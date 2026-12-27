@@ -131,27 +131,42 @@ final class CompliancePage {
 			$t = Tables::updated();
 			echo '<section class="cvm-card cvm-section" data-police-booking="0"><h2>Prova del collegamento</h2><p>' . self::btn( 'connect', 'Prova e scarica le tabelle', '' === $t ) . '</p><p class="description">Non trasmette nessuna schedina. ' . ( $t ? 'Tabelle aggiornate il ' . esc_html( Util::format_date_it( substr( $t, 0, 10 ), false ) ) . '.' : 'Le tabelle di comuni e Stati servono per compilare le schedine.' ) . '</p><p class="cvm-result" aria-live="polite"></p></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
-		echo '<section class="cvm-card cvm-section"><h2>Comune: Motourist</h2><p>Manda statistiche e imposta di soggiorno con gli stessi dati della Polizia.</p><ol><li>Registrati su <a href="https://ws.unicom.uno/certif/registrati.php" target="_blank" rel="noopener">ws.unicom.uno</a>: ricevi indirizzo e codici di prova.</li><li>Scrivili qui sotto. Poi si fanno le prove obbligatorie.</li><li>Superate le prove, arrivano i codici veri.</li></ol>';
+		$real = MClient::configured() && ! \CVM\Motourist\Certification::sandbox();
+		echo '<section class="cvm-card cvm-section"><h2>Comune: Motourist</h2><p>Manda statistiche e imposta di soggiorno con gli stessi dati della Polizia.</p>';
+		if ( $real ) {
+			echo '<p><strong>🟢 Collegato.</strong> Struttura ' . esc_html( (string) Settings::get( 'motourist.structure', '' ) ) . '.</p><div data-police-booking="0"><p>' . self::btn( 'motourist-connect', 'Prova il collegamento', true ) . '</p><p class="description">Legge solo le esenzioni del Comune: non trasmette nulla.</p><p class="cvm-result" aria-live="polite"></p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo '<details><summary>Cambia i codici del canale</summary>';
+		} else {
+			echo '<p><strong>🟠 Non ancora collegato.</strong> Servono cinque dati: due sono su Motourist, tre su Unicom.</p>';
+		}
+		echo '<form class="cvm-police-keys" data-do="motourist-setup" autocomplete="off">';
+		$row = static function ( string $k, string $type, string $label, string $help, string $val, string $extra ): void {
+			echo '<tr><th><label for="cvm-mts-' . esc_attr( $k ) . '">' . esc_html( $label ) . '</label></th><td><input type="' . esc_attr( $type ) . '" class="regular-text" id="cvm-mts-' . esc_attr( $k ) . '" name="' . esc_attr( $k ) . '" value="' . esc_attr( $val ) . '" autocomplete="' . ( 'password' === $type ? 'new-password' : 'off' ) . '" aria-describedby="cvm-mts-' . esc_attr( $k ) . '-d"' . $extra . '><p class="description" id="cvm-mts-' . esc_attr( $k ) . '-d">' . esc_html( $help ) . '</p></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		};
+		$keep = ' placeholder="Salvata. Lascia vuoto per non cambiare"';
+		$val  = static fn( string $k ): string => $real ? (string) Settings::get( 'motourist.' . $k, '' ) : '';
+		echo '<h3>Da Motourist</h3><p>Sono nella tabella dove hai scelto Casa Volterra Manager: <em>Webcheckin → Utilità → Gestionali</em>.</p><table class="form-table cvm-form-table"><tbody>';
+		$row( 'id', 'text', '1 · Hotel / ID Struttura Ricettiva', 'La prima colonna della tabella.', $val( 'structure' ), '' );
+		$row( 'key', 'password', '2 · Password', 'La seconda colonna, accanto all\'ID. Se lasci vuote la 1 e la 2, il plugin prova a prenderle da Unicom.', '', $real ? $keep : '' );
+		echo '</tbody></table><h3>Da Unicom</h3><p>Apri la <a href="https://ws.unicom.uno/certif/dashboard.php" target="_blank" rel="noopener">Dashboard di Unicom</a> e cerca la parte <strong>Produzione</strong>. Quella chiamata <em>sandbox</em> è solo per le prove: non usarla.</p><table class="form-table cvm-form-table"><tbody>';
+		$row( 'url', 'url', '3 · Indirizzo', 'Inizia con https:// e finisce con .php. Se inizia con https://ws2 è quello di prova: non va bene.', $val( 'url' ), ' required' );
+		$row( 'user', 'text', '4 · Utente del canale', 'Se finisce con _stg è quello di prova: non va bene.', $val( 'channel' ), ' required' );
+		$row( 'pass', 'password', '5 · Password del canale', 'È scritta accanto all\'utente del canale. Non è la password con cui entri su Unicom.', '', $real ? $keep : ' required' );
+		echo '</tbody></table><p><button class="button button-primary button-hero">Collega Motourist</button></p><p class="description">Salva tutto e prova subito il collegamento. Non viene inviato nessun ospite.</p><p class="cvm-result" aria-live="polite"></p></form>' . ( $real ? '</details>' : '' );
 		$p = array_keys( Motourist::schema() );
-		Form::open( 'motourist', $p, 'cvm-checkin&tab=collegamenti' );
-		Form::table( array_slice( $p, 0, 3 ) );
 		$r = Motourist::rules();
-		echo '<details><summary>Imposta, esenzioni e statistiche</summary>' . ( $r ? '<p class="description">Codici pubblicati dal Comune: ' . esc_html( implode( ' · ', array_map( static fn( $k, $v ) => "{$k} = {$v}", array_keys( $r ), $r ) ) ) . '</p>' : '' );
+		echo '<details><summary>Imposta, esenzioni e statistiche</summary>';
+		Form::open( 'motourist', array_slice( $p, 3 ), 'cvm-checkin&tab=collegamenti' );
+		echo ( $r ? '<p class="description">Codici pubblicati dal Comune: ' . esc_html( implode( ' · ', array_map( static fn( $k, $v ) => "{$k} = {$v}", array_keys( $r ), $r ) ) ) . '</p>' : '' );
 		Form::table( array_slice( $p, 3 ) );
-		echo '</details>';
 		Form::close( 'Salva' );
-		echo '<form class="cvm-police-keys" data-do="motourist-keys" autocomplete="off"><table class="form-table cvm-form-table"><tbody>';
-		foreach ( array( 'channel' => 'Password del canale', 'structure' => 'Password della struttura' ) as $k => $l ) {
-			echo '<tr><th><label for="cvm-mt-' . esc_attr( $k ) . '">' . esc_html( $l ) . '</label></th><td><input type="password" class="regular-text" id="cvm-mt-' . esc_attr( $k ) . '" name="' . esc_attr( $k ) . '" autocomplete="new-password" placeholder="' . ( Secrets::has( 'motourist_' . $k ) ? 'Salvata. Lascia vuoto per non cambiare' : '' ) . '"></td></tr>';
-		}
-		echo '</tbody></table><p><button class="button button-primary">Salva password</button></p><p class="cvm-result" aria-live="polite"></p></form>';
-		if ( Secrets::has( 'motourist_channel' ) && ! str_ends_with( (string) Settings::get( 'motourist.channel', '' ), '_stg' ) ) {
-			echo '<div data-police-booking="0"><p>' . self::btn( 'motourist-link', 'Prendi i codici della struttura da Unicom', ! MClient::configured() || \CVM\Motourist\Certification::sandbox() ) . '</p><p class="description">Dopo aver scelto Casa Volterra Manager come gestionale su Motourist. Codice e password della struttura si compilano da soli.</p><p class="cvm-result" aria-live="polite"></p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		}
-		if ( MClient::configured() && \CVM\Motourist\Certification::sandbox() ) {
+		echo '</details>';
+		if ( MClient::configured() && ! $real ) {
+			echo '<details><summary>Vecchie prove di certificazione (già superate, non servono più)</summary>';
 			\CVM\Motourist\Certification::render();
-		} elseif ( MClient::configured() ) {
-			echo '<div data-police-booking="0"><p>' . self::btn( 'motourist-connect', 'Prova il collegamento' ) . '</p><p class="description">Legge solo le esenzioni del Comune: non trasmette nulla.</p><p class="cvm-result" aria-live="polite"></p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo '</details>';
+		}
+		if ( $real ) {
 			echo '<div data-police-booking="0"><h3>Mese senza ospiti</h3><p><label for="cvm-mt-month">Mese</label> <input type="month" id="cvm-mt-month" data-send="month" max="' . esc_attr( gmdate( 'Y-m', (int) strtotime( substr( Util::today(), 0, 8 ) . '01 -1 day UTC' ) ) ) . '"> ' . self::btn( 'month-empty', 'Dichiara', false, 'Dichiarare al Comune che in quel mese non c\'era nessuno?' ) . self::btn( 'month-undo', 'Annulla dichiarazione', false, 'Togliere la dichiarazione di quel mese?' ) . '</p><p class="cvm-result" aria-live="polite"></p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		echo '</section>';
