@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.4
+- Check-in online: "Inizia" ora apre il modulo. Dalla 1.0.0 restava chiuso. Aggiunta una prova con un browser vero.
+
 ## 1.0.3
 - Ospiti già registrati su un altro servizio: si possono copiare qui e completare senza scrivere all'ospite; schedina e Comune partono dal plugin.
 - Messa in servizio: la conferma è nella pagina.
