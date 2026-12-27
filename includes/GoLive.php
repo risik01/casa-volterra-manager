@@ -89,7 +89,7 @@ final class GoLive {
 					$portal( 'airbnb', 'Airbnb' ),
 					$portal( 'booking', 'Booking.com' ),
 					$portal( 'vrbo', 'Vrbo' ),
-					$row( 'motourist', 'Gestionale attivato su Motourist', Motourist\Client::configured() && ! Motourist\Certification::sandbox(), true, 'Su Motourist: Webcheckin → Utilità → Gestionali → Casa Volterra Manager → Attiva. Poi qui "Prendi i codici della struttura da Unicom". Prende il posto di MyVikey, che smette subito di inviare: non farlo prima.', $adm( 'cvm-checkin&tab=collegamenti' ) ),
+					$row( 'motourist', 'Gestionale attivato su Motourist', Motourist\Client::configured() && ! Motourist\Certification::sandbox(), false, 'Puoi partire anche senza: finché manca, al Comune invia MyVikey per chi si è registrato lì. Va fatto prima del primo ospite che usa il check-in di questo plugin. Su Motourist: Webcheckin → Utilità → Gestionali → Casa Volterra Manager → Attiva. Poi qui "Prendi i codici della struttura da Unicom". Prende il posto di MyVikey, che smette subito di inviare: non farlo prima.', $adm( 'cvm-checkin&tab=collegamenti' ) ),
 					$row( 'smoobu_off', 'Messaggi automatici di Smoobu spenti', in_array( 'smoobu_off', $done, true ), true, 'Altrimenti gli ospiti ricevono tutto due volte.' ),
 					$row( 'myvikey_off', 'Inviti automatici di MyVikey spenti', in_array( 'myvikey_off', $done, true ), true, 'Tieni l\'account finché non hanno finito gli ospiti già registrati lì.' ),
 				),

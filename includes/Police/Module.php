@@ -88,6 +88,14 @@ final class Module {
 				$out[] = array( 'type' => 'error', 'text' => 'Schedina per la Polizia, arrivo del ' . Util::format_date_it( (string) $b['arrival'], false ) . ': ' . mb_strtolower( Service::LABELS[ $t ] ) . '.', 'link' => $url );
 			}
 		}
+		if ( \CVM\GoLive::live() && ! \CVM\Motourist\Client::configured() ) {
+			foreach ( Service::arrivals( 0, 5 ) as $b ) {
+				if ( ! Service::is_test( $b ) && ! \CVM\Checkin\Module::elsewhere( (int) $b['id'] ) ) {
+					$out[] = array( 'type' => 'warning', 'text' => 'Motourist da collegare prima dell\'arrivo del ' . Util::format_date_it( (string) $b['arrival'], false ) . ': senza, il Comune non riceve i dati.', 'link' => $url . '&tab=collegamenti' );
+					break;
+				}
+			}
+		}
 		$old = array_filter( Receipts::missing(), static fn( $d ) => $d < Util::add_days( Util::today(), -2 ) );
 		if ( $old ) {
 			$out[] = array( 'type' => 'warning', 'text' => sprintf( 'Mancano %d ricevute di Alloggiati Web: il portale le tiene solo 30 giorni.', count( $old ) ), 'link' => $url . '&tab=ricevute' );

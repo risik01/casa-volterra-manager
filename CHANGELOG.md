@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.2
+- Messa in servizio: si può partire anche prima di collegare Motourist; il plugin avvisa se si avvicina un arrivo e manca ancora.
+
 ## 1.0.1
 - Giro di prova: le date del soggiorno restano ferme dall'inizio alla fine.
 
