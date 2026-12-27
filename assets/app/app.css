@@ -168,3 +168,7 @@ label.f.gap{margin:14px 0 0}
 .mini svg.i{width:16px;height:16px;transform:rotate(90deg)}
 .check .mini{min-width:44px;text-align:center}
 #sheet .btn+.btn{margin-top:10px}
+.deal{display:flex!important;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px!important}.deal b{color:var(--ink);font-size:15px;font-weight:680;font-variant-numeric:tabular-nums}
+.pay{font-size:13px;font-weight:620;padding:2px 8px;border-radius:7px;background:var(--mine);color:var(--ink)}.pay.no{background:var(--ink);color:var(--card)}.pay.yes{background:var(--warn-bg);color:var(--warn)}.pay.g{background:#0a4bb8;color:#fff}
+.big2{margin:10px 0 0!important}.big2 .pay{font-size:15px;padding:5px 11px;border-radius:9px}
+.paid{display:flex;gap:28px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.paid small{display:block;color:var(--soft);font-size:14px}.paid strong{font:600 25px/1.25 Oswald,system-ui,sans-serif;font-variant-numeric:tabular-nums}

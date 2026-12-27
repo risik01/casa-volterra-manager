@@ -237,6 +237,29 @@ final class Report {
 		return null;
 	}
 
+	/**
+	 * Quanto ha pagato e che tipo di prenotazione è, in due parole.
+	 *
+	 * @param array<string,mixed> $b
+	 * @return array{paid:string,refund:string,kind:string,genius:string}
+	 */
+	public static function tag( array $b ): array {
+		$r = 'confirmed' === $b['status'] ? self::of( (int) $b['id'] ) : null;
+		$o = array( 'paid' => $r && $r['gross'] > 0 ? Util::money( $r['gross'] ) : '', 'refund' => '', 'kind' => '', 'genius' => $r && $r['genius'] ? 'Genius' . ( $r['pct'] ? ' −' . $r['pct'] . '%' : '' ) : '' );
+		if ( ! $r || null === $r['refund'] ) {
+			return $o;
+		}
+		if ( ! $r['refund'] ) {
+			return array( 'refund' => 'Non rimborsabile', 'kind' => 'no' ) + $o;
+		}
+		$last = Util::add_days( $r['arrival'], -max( 0, (int) Settings::get( 'stats.booking_free_days', 14 ) ) );
+		$day  = wp_date( substr( $last, 0, 4 ) === substr( Util::today(), 0, 4 ) ? 'j M' : 'j M Y', (int) strtotime( $last . ' 12:00 UTC' ) );
+		if ( $r['arrival'] <= Util::today() ) {
+			return array( 'refund' => 'Tariffa rimborsabile', 'kind' => 'past' ) + $o;
+		}
+		return ( $last >= Util::today() ? array( 'refund' => 'Rimborsabile fino al ' . $day, 'kind' => 'yes' ) : array( 'refund' => 'Rimborso scaduto il ' . $day, 'kind' => 'past' ) ) + $o;
+	}
+
 	/** La stessa persona ha lo stesso valore. Vuoto quando c'è solo il nome: non basta. @param array<string,mixed> $r */
 	private static function person( array $r ): string {
 		return $r['email'] ?: ( str_contains( $r['name'], ' ' ) ? mb_strtolower( $r['name'] ) : '' );

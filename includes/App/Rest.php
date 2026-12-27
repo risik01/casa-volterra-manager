@@ -95,7 +95,7 @@ final class Rest {
 			'when'    => $b['arrival'] > $t ? ( 1 === $d ? 'Arriva domani' : "Arriva tra {$d} giorni" ) : ( $b['arrival'] === $t ? 'Arriva oggi' : ( $b['departure'] > $t ? 'In casa' : ( $b['departure'] === $t ? 'Parte oggi' : 'Partito' ) ) ),
 			'step'    => '',
 			'step_label' => '',
-		);
+		) + Report::tag( $b );
 		if ( Modules::enabled( 'checkin' ) && 'confirmed' === $b['status'] ) {
 			$c['step']       = CheckinPage::step( $b, Checkin::state( $b ) );
 			$c['step_label'] = CheckinPage::STEPS[ $c['step'] ];
@@ -289,7 +289,7 @@ final class Rest {
 			'show'    => (array) Settings::get( 'app.guest', array_keys( Module::GUEST ) ),
 			'steps'   => Todo::of( $b ),
 			'money'   => $st ? array( 'gross' => $st['gross'] > 0 ? Util::money( $st['gross'] ) : '', 'commission' => 'manca' === $st['how'] ? 'Non si sa' : Util::money( $st['commission'] ) . ( 'stima' === $st['how'] ? ' (stimata)' : '' ), 'net' => $st['gross'] > 0 ? Util::money( $st['net'] ) : '', 'cleaning' => $st['cleaning'] ? Util::money( $st['cleaning'] ) : '', 'night' => $st['gross'] > 0 && $st['nights'] ? Util::money( $st['gross'] / $st['nights'] ) : '', 'payments' => $pay ) : null,
-			'who'     => $st ? array( 'before' => array_map( static fn( $d ) => Util::format_date_it( $d, false ), Report::before( $st ) ), 'booking' => 'booking' === $st['channel'], 'genius' => $st['genius'], 'pct' => $st['pct'], 'refund' => $st['refund'], 'profile' => $st['profile'], 'until' => $st['profile'] ? Util::format_date_it( $st['profile_until'], false ) : '' ) : null,
+			'who'     => $st ? array( 'before' => array_map( static fn( $d ) => Util::format_date_it( $d, false ), Report::before( $st ) ), 'booking' => 'booking' === $st['channel'], 'genius' => $st['genius'], 'pct' => $st['pct'], 'profile' => $st['profile'], 'until' => $st['profile'] ? Util::format_date_it( $st['profile_until'], false ) : '' ) : null,
 			'ref'     => (string) $b['channel_ref'],
 			'booked'  => $b['booked_at'] ? Admin::format_dt( (string) $b['booked_at'] ) : '',
 			'lang'    => '' !== (string) $b['lang'] && class_exists( 'Locale' ) ? ucfirst( (string) \Locale::getDisplayLanguage( (string) $b['lang'], 'it' ) ) : strtoupper( (string) $b['lang'] ),

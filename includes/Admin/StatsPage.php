@@ -409,8 +409,8 @@ final class StatsPage {
 		echo '<details><summary>Completa con i dati di Booking</summary><p class="description">Una riga per prenotazione: <code>numero; sconto Genius; commissione; tariffa</code>, per esempio <code>1234567890; 15%; 30,00; non rimborsabile</code>. Al posto dello sconto puoi scrivere sì o no. Quello che non sai, lascialo vuoto.</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cvm_stats_portal">';
 		wp_nonce_field( 'cvm_stats_portal' );
 		echo '<label class="screen-reader-text" for="cvm-st-portal">Righe da Booking</label><textarea id="cvm-st-portal" name="righe" rows="5" class="large-text code"></textarea><p><button class="button">Salva i dati di Booking</button></p></form>';
-		Form::open( 'stats-booking', array( 'stats.booking_id' ), 'cvm-stats' );
-		Form::table( array( 'stats.booking_id' ) );
+		Form::open( 'stats-booking', array( 'stats.booking_id', 'stats.booking_free_days' ), 'cvm-stats' );
+		Form::table( array( 'stats.booking_id', 'stats.booking_free_days' ) );
 		Form::close( 'Salva' );
 		echo '</details>';
 	}
@@ -448,7 +448,7 @@ final class StatsPage {
 		if ( $book ) {
 			$cost = $r['gross'] > 0 && $r['pct'] ? self::genius_cost( $r ) : 0;
 			echo '<dt>Sconto Genius</dt><dd>' . esc_html( null === $r['genius'] ? 'Non si sa' : ( $r['genius'] ? ( $r['pct'] ? $r['pct'] . '%, circa ' . self::eur( $cost, 2 ) . ' in meno' : 'Sì' ) : 'No' ) ) . '</dd>';
-			echo '<dt>Cancellazione</dt><dd>' . esc_html( null === $r['refund'] ? 'Non si sa' : ( $r['refund'] ? 'Gratuita entro il limite' : 'Non rimborsabile' ) ) . '</dd>';
+			echo '<dt>Cancellazione</dt><dd>' . esc_html( Report::tag( $b )['refund'] ?: 'Non si sa' ) . '</dd>';
 		}
 		echo '</dl>';
 		if ( $r['profile'] ) {

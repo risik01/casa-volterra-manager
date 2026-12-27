@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.3
+- App: prezzo pagato, rimborsabile o no (e fino a quando) e sconto Genius in cima alla scheda, negli elenchi e nel calendario.
+
 ## 1.3.2
 - App: l'invito al check-in risulta mandato anche quando il link è stato scritto a mano.
 

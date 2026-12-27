@@ -100,7 +100,7 @@ final class AdminApi {
 				$view['first_name'] = '';
 				$view['last_name']  = '';
 			}
-			$bookings[] = $view;
+			$bookings[] = $manage ? $view + \CVM\Stats\Report::tag( $r ) : $view; // Chi pulisce non vede importi.
 		}
 
 		$sync = Sync::state();

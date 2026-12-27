@@ -105,8 +105,13 @@
 	function ask(question, label, fn) { openSheet(h('h2', { text: question }), btn(label, function (b) { sheet.close(); fn(b); }, 'main wide')); }
 
 	var STEP = { review: 'me', send: 'me', partial: 'warn', todo: '', done: 'ok' };
+	/* Prezzo pagato e tipo di prenotazione: si leggono in ogni elenco. */
+	function deal(b) {
+		if (!b.paid && !b.refund && !b.genius) { return null; }
+		return h('small', { cls: 'deal' }, b.paid ? h('b', { text: b.paid }) : null, b.refund ? h('span', { cls: 'pay ' + b.kind, text: b.refund }) : null, b.genius ? h('span', { cls: 'pay g', text: b.genius }) : null);
+	}
 	function person(b, to) {
-		return h('a', { cls: 'row', href: to || '#/ospiti/' + b.id }, h('span', { cls: 'ch', c: b.color }), h('div', {}, h('strong', { text: b.name }), h('small', { text: b.when + ' · ' + b.dates }), h('small', { text: b.channel + (b.people ? ' · ' + b.people + (b.people === 1 ? ' persona' : ' persone') : '') })), b.steps && b.done < b.steps ? h('span', { cls: 'tag ' + (STEP[b.step] || ''), text: b.done + ' di ' + b.steps }) : (b.step ? h('span', { cls: 'tag ' + (STEP[b.step] || ''), text: b.step_label }) : null));
+		return h('a', { cls: 'row', href: to || '#/ospiti/' + b.id }, h('span', { cls: 'ch', c: b.color }), h('div', {}, h('strong', { text: b.name }), h('small', { text: b.when + ' · ' + b.dates }), h('small', { text: b.channel + (b.people ? ' · ' + b.people + (b.people === 1 ? ' persona' : ' persone') : '') }), deal(b)), b.steps && b.done < b.steps ? h('span', { cls: 'tag ' + (STEP[b.step] || ''), text: b.done + ' di ' + b.steps }) : (b.step ? h('span', { cls: 'tag ' + (STEP[b.step] || ''), text: b.step_label }) : null));
 	}
 	function list(items) { return h('div', { cls: 'list' }, items); }
 
@@ -238,6 +243,8 @@
 			if (b.status === 'cancelled') { out.push(h('p', { cls: 'note bad', text: 'Prenotazione cancellata.' })); }
 			var tel = (b.phone || '').replace(/\D/g, ''), miss = d.steps.filter(function (s) { return !s.done; }), mine = miss.filter(function (s) { return s.who === 'tu'; });
 			out.push(h('div', { cls: 'box top' }, h('div', { cls: 'head' }, h('div', {}, h('strong', { cls: 'big', text: b.when }), h('small', { text: b.dates + ', ' + b.nights + (b.nights === 1 ? ' notte' : ' notti') + (b.people ? ', ' + b.people + (b.people === 1 ? ' persona' : ' persone') : '') })), h('span', { cls: 'tag', text: b.channel })),
+				h('div', { cls: 'paid' }, h('div', {}, h('small', { text: 'Ha pagato' }), h('strong', { text: b.paid || 'Non arrivato da ' + b.channel })), d.money && d.money.net && b.paid ? h('div', {}, h('small', { text: 'Ti resta' }), h('strong', { text: d.money.net })) : null),
+				h('p', { cls: 'deal big2' }, b.refund ? h('span', { cls: 'pay ' + b.kind, text: b.refund }) : h('span', { cls: 'pay', text: 'Rimborso: regole di ' + b.channel }), b.genius ? h('span', { cls: 'pay g', text: b.genius }) : null),
 				h('div', { cls: 'quick' }, d.write ? h('a', { href: '#/messaggi/' + id }, icon('messaggi'), 'Messaggi') : null, tel ? h('a', { href: 'https://wa.me/' + tel, target: '_blank', rel: 'noopener' }, icon('invia'), 'WhatsApp') : null, tel ? h('a', { href: 'tel:+' + tel }, icon('ospiti'), 'Chiama') : null, d.chat ? h('a', { href: '#/chat/' + id }, icon('messaggi'), 'Chat guida') : null)));
 			if (c && c.submitted && c.review && !c.identified && c.needs_me) { out.push(photos(d, id, doIt)); }
 			if (d.last) { out.push(h('a', { cls: 'row box', href: '#/messaggi/' + id }, h('div', {}, h('strong', { text: d.last.from === 'guest' ? 'Ha scritto l\'ospite' : 'Ultimo messaggio tuo' }), h('small', { text: d.last.body }), h('small', { text: d.last.at })), icon('next', 'go'))); }
@@ -268,7 +275,7 @@
 			}
 			if (on('who') && d.who) {
 				var w = d.who;
-				out.push(h('h2', { text: 'Chi è' }), h('div', { cls: 'box' }, pairs([['Già stato qui', w.before.length ? w.before.length + (w.before.length === 1 ? ' volta, il ' : ' volte, l\'ultima il ') + w.before[w.before.length - 1] : 'No'], ['Sconto Genius', w.booking ? (w.genius === null ? 'Non si sa' : (w.genius ? (w.pct ? w.pct + '%' : 'Sì') : 'No')) : ''], ['Cancellazione', w.booking ? (w.refund === null ? 'Non si sa' : (w.refund ? 'Gratuita entro il limite' : 'Non rimborsabile')) : '']]),
+				out.push(h('h2', { text: 'Chi è' }), h('div', { cls: 'box' }, pairs([['Già stato qui', w.before.length ? w.before.length + (w.before.length === 1 ? ' volta, il ' : ' volte, l\'ultima il ') + w.before[w.before.length - 1] : 'No'], ['Sconto Genius', w.booking ? (w.genius === null ? 'Non si sa' : (w.genius ? (w.pct ? w.pct + '%' : 'Sì') : 'No')) : ''], ['Cancellazione', w.booking ? (b.refund || 'Non si sa') : '']]),
 					w.profile.length ? h('ul', { cls: 'plain' }, w.profile.map(function (p) { p = p.replace(/^L'ospite /, ''); return h('li', { text: p.charAt(0).toUpperCase() + p.slice(1) }); })) : null, w.profile.length ? h('p', { cls: 'why', text: 'Da Booking, visibile fino al ' + w.until + '.' }) : null));
 			}
 			if (c && on('people')) {
@@ -333,7 +340,7 @@
 		var l = d.bookings.filter(function (b) { return b.status !== 'cancelled' && b.status !== 'block' && b.arrival < to && b.departure > from; }).sort(function (a, b) { return a.arrival < b.arrival ? -1 : 1; });
 		return h('div', {}, l.length ? h('h2', { text: 'Prenotazioni del mese' }) : null, l.length ? list(l.map(function (b) {
 			var p = Number(b.adults || 0) + Number(b.children || 0);
-			return h('a', { cls: 'row' + (b.departure < d.today ? ' old' : ''), href: '#/ospiti/' + b.id }, h('span', { cls: 'ch', c: (d.channels[b.channel] || {}).color || '#7A6F8F' }), h('div', {}, h('strong', { text: short(b.arrival) + ' → ' + short(b.departure) }), h('small', { text: who(b) + (p ? ', ' + p + (p === 1 ? ' persona' : ' persone') : '') })), icon('next', 'go'));
+			return h('a', { cls: 'row' + (b.departure < d.today ? ' old' : ''), href: '#/ospiti/' + b.id }, h('span', { cls: 'ch', c: (d.channels[b.channel] || {}).color || '#7A6F8F' }), h('div', {}, h('strong', { text: short(b.arrival) + ' → ' + short(b.departure) }), h('small', { text: who(b) + (p ? ', ' + p + (p === 1 ? ' persona' : ' persone') : '') }), deal(b)), icon('next', 'go'));
 		})) : null);
 	}
 	/* Il messaggio per la signora delle pulizie: si vede, si ritocca, si manda. */
