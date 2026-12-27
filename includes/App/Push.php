@@ -227,7 +227,7 @@ final class Push {
 			return;
 		}
 		$out = array();
-		foreach ( array( 'perm', 'home', 'sw', 'sub', 'ios', 'push', 'local', 'vista' ) as $k ) {
+		foreach ( array( 'perm', 'home', 'sw', 'sub', 'via', 'ios', 'push', 'local', 'vista' ) as $k ) {
 			if ( isset( $info[ $k ] ) && is_scalar( $info[ $k ] ) ) {
 				$out[ $k ] = mb_substr( sanitize_text_field( (string) $info[ $k ] ), 0, 80 );
 			}
@@ -253,7 +253,7 @@ final class Push {
 			return '';
 		}
 		$x = $d['diag'];
-		$l = array( 'perm' => 'permesso', 'home' => 'app sulla Home', 'sw' => 'servizio', 'sub' => 'iscrizione', 'ios' => 'iOS', 'push' => 'notifica dal sito', 'local' => 'notifica dal telefono', 'vista' => 'vista' );
+		$l = array( 'perm' => 'permesso', 'home' => 'app sulla Home', 'sw' => 'servizio', 'sub' => 'iscrizione', 'via' => 'fatta dal', 'ios' => 'iOS', 'push' => 'notifica dal sito', 'local' => 'notifica dal telefono', 'vista' => 'vista' );
 		$o = array();
 		foreach ( $l as $k => $name ) {
 			if ( isset( $x[ $k ] ) && '' !== $x[ $k ] ) {

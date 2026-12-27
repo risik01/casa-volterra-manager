@@ -479,22 +479,26 @@
 	}
 	function standalone() { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; }
 	function memo(k, v) { try { if (v === undefined) { return localStorage.getItem(k); } if (v === null) { localStorage.removeItem(k); } else { localStorage.setItem(k, v); } } catch (e) { return null; } return null; }
+	/* Dove il telefono sa mostrare le notifiche da solo (iPhone da iOS 18.4) ci si iscrive al telefono stesso e non all'app:
+	   così la notifica non dipende dal fatto che il telefono riesca a svegliare l'app, che è dove si perdevano. */
+	function selfShown() { return 'pushManager' in window; }
+	function pm() { return selfShown() ? window.pushManager : (reg && reg.r ? reg.r.pushManager : null); }
 	function setup() {
 		if (!('serviceWorker' in navigator)) { return Promise.resolve(); }
 		return navigator.serviceWorker.register(C.sw, { scope: C.scope }).then(function (r) {
 			reg = { r: r, on: false, sub: null };
-			return r.pushManager ? r.pushManager.getSubscription().then(function (s) { reg.on = !!s; reg.sub = s; }) : null;
+			return pm() ? pm().getSubscription().then(function (s) { reg.on = !!s; reg.sub = s; }) : null;
 		}).catch(function () { reg = null; });
 	}
 	/* iPhone a volte cancella l'iscrizione da solo e non avvisa: il sito continua a spedire a vuoto. Qui ce ne accorgiamo. */
 	var lost = false;
 	/* iPhone da iOS 18.4 mostra le notifiche da solo, senza passare dall'app: non manda la conferma di ricezione, e va bene così. */
-	var declarative = 'pushManager' in window;
+	var declarative = selfShown();
 	function sync() {
-		if (!reg || !reg.r.pushManager || !('Notification' in window) || memo('cvm_push_off')) { return Promise.resolve(); }
+		if (!reg || !pm() || !('Notification' in window) || memo('cvm_push_off')) { return Promise.resolve(); }
 		if (Notification.permission !== 'granted') { return Promise.resolve(); }
 		return post('app/device', { 'do': 'key', ack: declarative ? 0 : 1 }).then(function (d) {
-			return ready(reg.r).then(function () { return reg.r.pushManager.getSubscription(); }).then(function (s) {
+			return ready(reg.r).then(function () { return pm().getSubscription(); }).then(function (s) {
 				reg.sub = s; reg.on = !!s; reg.key = d.key;
 				if (s && d.health !== 'quiet') {
 					return hash(s.endpoint).then(function (id) { return id === d.mine ? null : post('app/device', { 'do': 'add', sub: s.toJSON(), label: model() }); });
@@ -514,9 +518,13 @@
 	}
 	/* Iscrizione nuova di zecca, poi si dice al sito qual è. */
 	function connect(key, fresh) {
-		var make = function () { return reg.r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) }); };
-		var drop = function () { return reg.r.pushManager.getSubscription().then(function (s) { return s ? s.unsubscribe() : null; }); };
-		return (fresh && reg.sub ? drop().then(make) : make()).catch(function (e) { if (e.name !== 'InvalidStateError') { throw e; } return drop().then(make); }).then(function (s) {
+		var opt = { userVisibleOnly: true, applicationServerKey: bytes(key) };
+		// Se l'iscrizione al telefono non riesce si torna a quella dell'app: meglio di restare senza.
+		var make = function () { return pm().subscribe(opt).catch(function (e) { if (!selfShown() || e.name === 'InvalidStateError') { throw e; } return reg.r.pushManager.subscribe(opt); }); };
+		var one = function (p) { return p ? p.getSubscription().then(function (s) { return s ? s.unsubscribe() : null; }).catch(function () {}) : Promise.resolve(); };
+		// Via anche l'iscrizione vecchia fatta dall'app: ne resta una sola, quella buona.
+		var drop = function () { return one(reg.r.pushManager).then(function () { return selfShown() ? one(window.pushManager) : null; }); };
+		return (fresh ? drop().then(make) : make()).catch(function (e) { if (e.name !== 'InvalidStateError') { throw e; } return drop().then(make); }).then(function (s) {
 			reg.sub = s; reg.on = true; memo('cvm_push_off', null); memo('cvm_push_was', '1');
 			return post('app/device', { 'do': 'add', sub: s.toJSON(), label: model() });
 		});
@@ -562,7 +570,7 @@
 				h('p', { cls: 'why', text: 'Ho spedito una notifica di prova con il titolo "Le notifiche funzionano". È comparsa sul telefono, anche solo per un attimo in alto?' }),
 				h('div', { cls: 'acts' }, btn('No, niente', function () { explain(id); }), btn('Sì, è comparsa', function () {
 					sheet.close();
-					post('app/device', { 'do': 'diag', id: id, info: { push: 'vista', ios: iosVersion() } }).then(function () { toast('Bene: le notifiche arrivano.'); draw(true); }).catch(function () {});
+					post('app/device', { 'do': 'diag', id: id, info: { push: 'vista', ios: iosVersion(), via: declarative ? 'telefono' : 'app' } }).then(function () { toast('Bene: le notifiche arrivano.'); draw(true); }).catch(function () {});
 				}, 'main')));
 		});
 	}
@@ -575,7 +583,7 @@
 			home: standalone() ? 'sì' : 'no',
 			sw: reg && reg.r && reg.r.active ? reg.r.active.state : 'assente',
 			sub: reg && reg.sub ? (reg.sub.endpoint.split('/')[2] || '?') : 'assente',
-			ios: iosVersion(), push: 'non vista',
+			ios: iosVersion(), via: declarative ? 'telefono' : 'app', push: 'non vista',
 			local: '', vista: ''
 		};
 		var tell = function () { post('app/device', { 'do': 'diag', id: id, info: info }).catch(function () {}); };
@@ -610,7 +618,7 @@
 			return Promise.resolve(d.mine).then(function (mine) {
 				frame('Notifiche', CLEANER ? 'impostazioni' : 'altro', CLEANER ? '' : '#/altro');
 				var known = d.devices.some(function (x) { return x.id === mine; }) && reg && reg.on, top, ios = /iPhone|iPad/.test(navigator.userAgent);
-				if (reg && reg.r.pushManager && 'Notification' in window) {
+				if (reg && pm() && 'Notification' in window) {
 					top = known ? h('div', { cls: 'box' }, h('h3', { text: 'Questo telefono riceve le notifiche' }), h('p', { cls: 'why', text: (function () { var x = d.devices.filter(function (y) { return y.id === mine; })[0]; return x && x.seen ? 'Ultima ricevuta: ' + x.seen + '.' : 'Premi "Manda una prova" per controllare.'; }()) }), h('div', { cls: 'acts' }, btn('Manda una prova', function (b) { tryIt(b, mine).catch(function (e) { b.disabled = false; toast(e.message, true); }); }, 'main'), btn('Ricollega', activate), btn('Spegni qui', function (b) { memo('cvm_push_off', '1'); (reg.sub ? reg.sub.unsubscribe() : Promise.resolve()).then(function () { reg.on = false; reg.sub = null; act(b, post('app/device', { 'do': 'remove', id: mine })); }); }, 'plain')))
 						: h('div', { cls: 'box draft' }, h('h3', { text: 'Attiva le notifiche su questo telefono' }), h('p', { cls: 'why', text: Notification.permission === 'denied' ? 'Le hai rifiutate in passato: riaccendile nelle impostazioni del telefono, poi torna qui.' : 'Il telefono ti chiederà il permesso, poi arriva subito una prova.' }), btn('Attiva le notifiche', activate, 'main wide'));
 				} else {
