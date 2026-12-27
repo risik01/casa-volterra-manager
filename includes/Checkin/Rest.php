@@ -55,14 +55,16 @@ final class Rest {
 		[ $guests, $err ] = Service::validate( $b, (array) $req->get_json_params() );
 		$mail = $req->get_param( 'email' );
 		$mail = is_string( $mail ) ? \CVM\Guests\Store::real_email( $mail ) : ''; // L'indirizzo finto del portale non vale: scade.
-		if ( '' === $mail ) {
+		if ( '' === $mail && ! Module::elsewhere( (int) $b['id'] ) ) { // Chi arriva da un altro servizio lo registra chi gestisce, che l'email può non averla.
 			$err['email'] = 'ct_email';
 		}
 		if ( $err ) {
 			return self::fail( 'invalid', 422, array( 'errors' => $err ) );
 		}
-		\CVM\Repo\Bookings::set_email( (int) $b['id'], $mail );
-		$b['email'] = $mail;
+		if ( '' !== $mail ) {
+			\CVM\Repo\Bookings::set_email( (int) $b['id'], $mail );
+			$b['email'] = $mail;
+		}
 		Service::submit( $b, $guests, self::lang( $req ) );
 		if ( $req->get_param( 'promo' ) && \CVM\Guests\Module::ask( $b ) ) {
 			\CVM\Guests\Store::from_checkin( $b, self::lang( $req ) );
@@ -191,6 +193,18 @@ final class Rest {
 				}
 				Store::put( $id, array( 'identified_at' => Util::now_mysql() ) );
 				$msg = trim( 'Documenti accettati. ' . ( ! $s['contract'] ? 'Le informazioni partono appena firma il contratto.' : ''  ) . ( ! $s['contract'] ? '' : ( $s['left'] >= 0.01 && Settings::get( 'checkin.guide_needs_tax', true ) ? 'Le informazioni partono appena paga la tassa.' : Service::advance( $b ) ) ) );
+				break;
+			case 'migrated': // Documenti e tassa già a posto su un altro servizio: si completa senza scrivere all'ospite.
+				if ( ! Module::elsewhere( $id ) ) {
+					return new \WP_Error( 'cvm_error', 'Prima segna che ha già fatto il check-in altrove.', array( 'status' => 409 ) );
+				}
+				$now = Util::now_mysql();
+				Documents::put( $id, array( 'status' => 'done', 'mode' => 'manuale' ) );
+				if ( ! $s['contract'] ) {
+					Contract::waive( $id );
+				}
+				Store::put( $id, ( $s['left'] >= 0.01 ? array( 'tax_paid' => $s['paid'] + $s['left'], 'tax_method' => 'manuale', 'paid_at' => $now ) : array() ) + array( 'identified_at' => $now, 'notified_at' => $now, 'info_at' => $now ) );
+				$msg = 'Completato. All\'ospite non è partito niente; schedina e Comune partono da qui.';
 				break;
 			case 'contract-skip':
 				Contract::waive( $id );

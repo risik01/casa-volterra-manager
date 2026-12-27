@@ -287,9 +287,12 @@ final class CheckinPage {
 		echo '<p><a href="' . esc_url( self::url() ) . '">‹ Tutti gli ospiti</a></p><section class="cvm-card cvm-section" data-ci-booking="' . (int) $b['id'] . '"><h2>' . esc_html( self::name( $b ) ) . '</h2><p>' . esc_html( Util::format_date_it( (string) $b['arrival'] ) . ' → ' . Util::format_date_it( (string) $b['departure'] ) ) . '</p><p>' . self::pills( $s ) . '</p><p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		$h = '<button type="button" class="button" data-ci-copy="' . esc_url( Service::url( $b ) ) . '">Copia link del check-in</button> ';
 		if ( ! $s['submitted'] ) {
-			$h .= \CVM\Checkin\Module::elsewhere( (int) $b['id'] ) ? $btn( 'elsewhere-off', 'Non l\'ha fatto altrove' ) : $btn( 'elsewhere', 'Ha già fatto il check-in altrove' ) . '<br><small>Se lo ha già fatto con un altro servizio: niente promemoria, e schedina e Comune li mandi da lì.</small> ';
+			$h .= \CVM\Checkin\Module::elsewhere( (int) $b['id'] ) ? '<a class="button button-primary" target="_blank" href="' . esc_url( Service::url( $b ) ) . '">Registra tu gli ospiti</a> ' . $btn( 'elsewhere-off', 'Non l\'ha fatto altrove' ) . '<br><small>Copia qui i dati dall\'altro servizio: poi schedina e Comune partono da questo plugin. Ricorda di spegnere l\'invio di là.</small> ' : $btn( 'elsewhere', 'Ha già fatto il check-in altrove' ) . '<br><small>Se lo ha già fatto con un altro servizio: niente promemoria, e schedina e Comune li mandi da lì.</small> ';
 		}
 		if ( $s['submitted'] ) {
+			if ( ! $s['ready'] && \CVM\Checkin\Module::elsewhere( (int) $b['id'] ) ) {
+				$h .= $btn( 'migrated', 'Documenti e tassa già a posto altrove', true );
+			}
 			if ( Settings::get( 'checkin.require_id', true ) ) {
 				$h .= $s['identified'] ? $btn( 'unidentify', 'Annulla accettazione', false, 'La guida si chiude di nuovo. Continuare?' ) : '';
 			}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+- Ospiti già registrati su un altro servizio: si possono copiare qui e completare senza scrivere all'ospite; schedina e Comune partono dal plugin.
+- Messa in servizio: la conferma è nella pagina.
+
 ## 1.0.2
 - Messa in servizio: si può partire anche prima di collegare Motourist; il plugin avvisa se si avvicina un arrivo e manca ancora.
 

@@ -316,6 +316,23 @@ check( ! Guide::unlocked( $b5 ) && str_contains( Page::html( $b5, $t5, 'it' ), '
 $GLOBALS['vs'] = array( 'id' => 'vs_1', 'status' => 'verified', 'verified_outputs' => array( 'first_name' => 'MARIA', 'last_name' => 'VERDI' ) );
 $doc::refresh( Store::get( (int) $b5['id'] ) );
 check( Guide::unlocked( $b5 ) && array( 'name' ) === $doc::info( Store::get( (int) $b5['id'] ) )['flags'], 'documento autentico: passa, e il nome diverso è segnalato' );
+/* Già registrato altrove: lo copia chi gestisce, all'ospite non arriva niente. */
+$bm = $mk( 'migrato', 2, 4 );
+$tm = Guide::token( $bm );
+$in = array( 'token' => $tm, 'confirm' => true, 'email' => '', 'party' => 'family', 'guests' => array( $main, $two ) );
+check( 422 === rest( 'checkin/submit', $in )->get_status(), 'senza email l\'ospite non passa' );
+Module::set_elsewhere( (int) $bm['id'], true );
+$nm = count( $GLOBALS['mails'] );
+$s1 = rest( 'checkin/submit', $in )->get_status();
+$was = get_current_user_id();
+wp_set_current_user( $adm );
+$r1 = rest( 'admin/checkin', array( 'booking' => (int) $bm['id'], 'do' => 'migrated' ) );
+wp_set_current_user( $was );
+$sm = Service::state( Bookings::find( (int) $bm['id'] ) );
+check( 200 === $s1 && 200 === $r1->get_status() && $sm['ready'] && $sm['complete'] && $sm['paid'] > 0 && $nm === count( $GLOBALS['mails'] ) && '' === Service::advance( $bm ) && ! array_filter( Messages::for_booking( (int) $bm['id'] ) ), 'migrato: completo, pagato e nessun messaggio', array( $s1, $r1->get_data(), $sm ) );
+Module::set_elsewhere( (int) $bm['id'], false );
+$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cvm_rl_checkin_%'" );
+wp_cache_flush();
 $b6 = $mk( 'g', 2, 6, array( 'channel' => 'airbnb' ) );
 $t6 = Guide::token( $b6 );
 rest( 'checkin/submit', array( 'token' => $t6, 'confirm' => true, 'email' => 'a@example.com', 'guests' => array( $main ) ) );
