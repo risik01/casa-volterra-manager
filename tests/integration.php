@@ -490,6 +490,19 @@ $mk( 'beds24', 'confirmed', '2031-03-15', '2031-03-17' );
 check( array( 'beds24' ) === $seen() && array( '2031-03-15' ) === array_values( $near() ), 'spostata su Beds24: vale solo quella nuova' );
 $mk( 'beds24', 'cancelled', '2031-03-15', '2031-03-17' );
 check( ! $near() && array( 'smoobu' ) === $seen( array( 'source' => 'smoobu' ) ), 'cancellata su Beds24: la copia Smoobu non torna, ma resta salvata' );
+$tw = static fn( array $x ) => Bookings::upsert( $x + array( 'channel' => 'booking', 'channel_ref' => 'LANG9', 'status' => 'confirmed', 'arrival' => '2031-05-10', 'departure' => '2031-05-12', 'last_name' => 'L' ) );
+$tw( array( 'uid' => 'smoobu:lang', 'source' => 'smoobu', 'lang' => 'de' ) );
+$tw( array( 'uid' => 'beds24:lang', 'source' => 'beds24', 'lang' => '' ) );
+$l1 = Bookings::find_by_uid( 'beds24:lang' );
+Bookings::set_lang( (int) $l1['id'], '' );
+Bookings::inherit_lang();
+$l2 = Bookings::find_by_uid( 'beds24:lang' )['lang'];
+Bookings::set_lang( (int) $l1['id'], 'fr' );
+$l3 = $tw( array( 'uid' => 'beds24:lang', 'source' => 'beds24', 'lang' => '' ) );
+check( 'de' === $l1['lang'] && 'de' === $l2 && 'fr' === $l3['after']['lang'] && 'unchanged' === $l3['change'], 'la lingua passa da Smoobu a Beds24 e quella scelta a mano resta', array( $l1['lang'], $l2, $l3['after']['lang'], $l3['change'] ) );
+foreach ( array( 'smoobu:lang', 'beds24:lang' ) as $u ) {
+	Bookings::delete( (int) Bookings::find_by_uid( $u )['id'] );
+}
 foreach ( array( 'smoobu:twin', 'beds24:twin' ) as $u ) {
 	Bookings::delete( (int) Bookings::find_by_uid( $u )['id'] );
 }

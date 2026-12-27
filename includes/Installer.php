@@ -46,6 +46,7 @@ final class Installer {
 			self::init_secrets();
 			update_option( 'cvm_db_version', CVM_DB_VERSION, false );
 			Messages\Templates::migrate();
+			Repo\Bookings::inherit_lang();
 		}
 	}
 

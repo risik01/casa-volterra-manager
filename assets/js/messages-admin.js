@@ -99,12 +99,14 @@
 	});
 
 	document.addEventListener('change', function (e) {
-		var id = e.target.getAttribute && e.target.getAttribute('data-msg-template');
-		if (!id || !e.target.value) { return; }
+		if (!e.target.matches || !e.target.matches('[data-msg-template],[data-msg-lang]')) { return; }
+		var pick = e.target.form.querySelector('[data-msg-template]');
+		var id = pick.getAttribute('data-msg-template');
+		if (!pick.value) { return; }
 		var area = e.target.form.querySelector('textarea');
 		var box = e.target.form.querySelector('.cvm-result');
 		if (area.value.trim() && !window.confirm('Sostituire il testo già scritto?')) { return; }
-		post('messages/render', { booking: Number(id), template: e.target.value }).then(function (d) {
+		post('messages/render', { booking: Number(id), template: pick.value, lang: e.target.form.querySelector('[data-msg-lang]').value }).then(function (d) {
 			area.value = d.body;
 			box.textContent = d.missing.length ? 'Da completare: ' + d.missing.join(', ') : '';
 			box.className = 'cvm-result' + (d.missing.length ? ' cvm-result-error' : '');

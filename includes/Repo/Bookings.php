@@ -60,6 +60,10 @@ final class Bookings {
 		$row['nights']    = Util::nights( $b['arrival'], $b['departure'] );
 		$row['synced_at'] = $now;
 
+		if ( '' === $row['lang'] ) { // Beds24 spesso non la manda: si tiene quella già nota.
+			$row['lang'] = $existing && '' !== (string) $existing['lang'] ? $existing['lang'] : self::twin_lang( $b );
+		}
+
 		if ( ! $existing ) {
 			$row['created_at'] = $now;
 			$row['updated_at'] = $now;
@@ -104,6 +108,31 @@ final class Bookings {
 			'before' => $existing,
 			'after'  => self::find( (int) $existing['id'] ) ?? $row,
 		);
+	}
+
+	/** Lingua della stessa prenotazione letta da Smoobu. @param array<string,mixed> $b */
+	private static function twin_lang( array $b ): string {
+		global $wpdb;
+		if ( 'smoobu' === $b['source'] || 'direct' === $b['source'] || 'confirmed' !== $b['status'] ) {
+			return '';
+		}
+		return (string) $wpdb->get_var( $wpdb->prepare( 'SELECT lang FROM ' . self::table() . " WHERE source = 'smoobu' AND lang <> '' AND unit_id = %d AND ( ( channel_ref <> '' AND channel_ref = %s ) OR ( status = 'confirmed' AND arrival = %s AND departure = %s ) ) ORDER BY channel_ref = %s DESC LIMIT 1", $b['unit_id'], $b['channel_ref'], $b['arrival'], $b['departure'], $b['channel_ref'] ) ); // phpcs:ignore
+	}
+
+	/** Una volta sola: rimette la lingua alle prenotazioni passate da Smoobu a Beds24. */
+	public static function inherit_lang(): void {
+		global $wpdb;
+		foreach ( (array) $wpdb->get_results( 'SELECT * FROM ' . self::table() . " WHERE source = 'beds24' AND lang = '' AND status = 'confirmed'", ARRAY_A ) as $b ) { // phpcs:ignore
+			$l = self::twin_lang( $b );
+			if ( '' !== $l ) {
+				self::set_lang( (int) $b['id'], $l );
+			}
+		}
+	}
+
+	public static function set_lang( int $id, string $lang ): void {
+		global $wpdb;
+		$wpdb->update( self::table(), array( 'lang' => strtolower( substr( $lang, 0, 10 ) ) ), array( 'id' => $id ) );
 	}
 
 	/**

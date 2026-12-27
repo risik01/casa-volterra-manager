@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.48.1
+- La lingua dell'ospite non si perde più quando la prenotazione passa da Smoobu a Beds24; a quelle già passate viene rimessa. Nella conversazione si può cambiare.
+
 ## 0.48.0
 - Messaggi: nuovo modello "Nuovo check-in al posto di MyVikey", in sei lingue e con il link personale. Non parte mai da solo: lo scegli tu nella conversazione.
 

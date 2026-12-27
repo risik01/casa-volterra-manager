@@ -55,6 +55,11 @@ final class Rest {
 		if ( ! $b || ! isset( Templates::defaults()[ $key ] ) ) {
 			return self::error( 'Prenotazione o modello non trovati.', 404 );
 		}
+		$lang = (string) $req->get_param( 'lang' );
+		if ( isset( Templates::LANGS[ $lang ] ) && Templates::lang( $b ) !== $lang ) { // Scelta a mano: vale anche per i prossimi messaggi.
+			Bookings::set_lang( (int) $b['id'], $lang );
+			$b['lang'] = $lang;
+		}
 		return new \WP_REST_Response( array( 'ok' => true ) + Templates::render( $key, $b ) );
 	}
 

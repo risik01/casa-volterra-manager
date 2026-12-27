@@ -11,6 +11,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Templates {
 
+	public const LANGS = array( 'it' => 'Italiano', 'en' => 'English', 'de' => 'Deutsch', 'fr' => 'Français', 'es' => 'Español', 'nl' => 'Nederlands' );
+
 	/**
 	 * anchor: booked = subito dopo la prenotazione; completed = l'ospite ha finito il check-in; accepted = hai accettato i documenti; manual = solo a mano; arrival / departure = giorni rispetto alla data.
 	 *

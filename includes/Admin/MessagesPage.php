@@ -150,6 +150,10 @@ final class MessagesPage {
 		foreach ( Templates::defaults() as $k => $t ) {
 			echo '<option value="' . esc_attr( $k ) . '">' . esc_html( $t['label'] ) . '</option>';
 		}
+		echo '</select> <select data-msg-lang aria-label="Lingua dell\'ospite">';
+		foreach ( Templates::LANGS as $l => $x ) {
+			echo '<option value="' . esc_attr( $l ) . '"' . selected( Templates::lang( $open ), $l, false ) . '>' . esc_html( $x ) . '</option>';
+		}
 		echo '</select><textarea rows="6" maxlength="5000" required aria-label="Messaggio"></textarea><p><button class="button button-primary">' . ( 'email' === $route ? 'Invia per email' : 'Invia su ' . esc_html( Channels::label( (string) $open['channel'] ) ) ) . '</button> <span class="cvm-result" aria-live="polite"></span></p></form></section></div>';
 	}
 
