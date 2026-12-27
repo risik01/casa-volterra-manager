@@ -245,6 +245,8 @@ check( str_contains( Push::log()[0]['body'], 'Senza telefono' ) && 0 === Push::l
 CVM\Stats\Report::reset();
 $g = rest( 'GET', 'app/guest/' . $b2['id'] )->get_data();
 check( count( $g['steps'] ) >= 5 && ! $g['steps'][1]['done'] && 'ospite' === $g['steps'][1]['who'] && isset( $g['money']['gross'], $g['who']['before'] ) && is_array( $g['show'] ), 'scheda ospite: passi, importi, chi è', $g['steps'] );
+$mid = Messages::insert( array( 'booking_id' => $b2['id'], 'dedupe' => 'hand', 'direction' => 'host', 'body' => 'Ecco: https://x/?cvm_checkin=abc', 'status' => 'sent' ) );
+check( ! $g['steps'][0]['done'] && true === rest( 'GET', 'app/guest/' . $b2['id'] )->get_data()['steps'][0]['done'], 'invito mandato a mano: riconosciuto dal link' );
 CVM\Checkin\Module::set_elsewhere( (int) $b2['id'], true );
 $e1 = rest( 'GET', 'app/guest/' . $b2['id'] )->get_data()['steps'];
 CVM\Checkin\Module::set_elsewhere( (int) $b2['id'], false );

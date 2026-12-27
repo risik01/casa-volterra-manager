@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1
+- App: l'invito al check-in risulta mandato anche quando il link è stato scritto a mano.
+
 ## 1.3.0
 - App: centro di controllo. Scheda ospite con tutti i passi (check-in, documenti, tassa, Polizia, Comune) e a chi tocca, importi, chi è, note modificabili.
 - App: statistiche con grafico a torta per portale; messaggio con le prenotazioni per chi pulisce, da copiare o mandare; elenco degli avvisi già mandati.

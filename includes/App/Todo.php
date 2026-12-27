@@ -37,16 +37,16 @@ final class Todo {
 		$near  = $b['arrival'] <= Util::add_days( $t, 2 );
 		$sent  = array();
 		foreach ( Modules::enabled( 'messages' ) ? Messages::for_booking( $id ) : array() as $m ) {
-			if ( 'sent' === $m['status'] && '' !== (string) $m['template'] ) {
-				$sent[ $m['template'] ] = (string) $m['message_at'];
+			if ( 'sent' === $m['status'] && ( '' !== (string) $m['template'] || str_contains( (string) $m['body'], 'cvm_checkin=' ) ) ) {
+				$sent[ '' !== (string) $m['template'] ? $m['template'] : 'mano' ] = (string) $m['message_at']; // Anche scritto a mano, se c'è il link.
 			}
 		}
 		if ( $else ) {
 			$add( true, '', 'Check-in, documenti e invii', 'Fatti con un altro servizio' );
 		} else {
-			$ask = array_intersect_key( $sent, array_flip( array( 'documents', 'documents2', 'documents3', 'switch', 'confirm' ) ) );
+			$ask = array_intersect_key( $sent, array_flip( array( 'documents', 'documents2', 'documents3', 'switch', 'confirm', 'mano' ) ) );
 			$tpl = Templates::defaults();
-			$add( (bool) $ask || $s['submitted'], 'automatico', 'Invito al check-in', $ask ? ( $tpl[ array_key_last( $ask ) ]['label'] ?? 'Inviato' ) . ', ' . $at( end( $ask ) ) : ( $s['submitted'] ? '' : 'Parte da solo con i messaggi programmati' ) );
+			$add( (bool) $ask || $s['submitted'], 'automatico', 'Invito al check-in', $ask ? ( $tpl[ array_key_last( $ask ) ]['label'] ?? 'Link mandato' ) . ', ' . $at( end( $ask ) ) : ( $s['submitted'] ? '' : 'Parte da solo con i messaggi programmati' ) );
 			$add( $s['submitted'], 'ospite', 'Dati delle persone', $s['submitted'] ? 'Compilati il ' . $at( $row['submitted_at'] ) : '', $near );
 			$add( $s['docs'], 'ospite', 'Foto del documento', '', $near );
 			if ( Settings::get( 'checkin.tax_enabled', true ) ) {
