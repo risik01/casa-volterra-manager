@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.9
+- Prezzi in automatico: quando cambi le regole dei prezzi, quelli nuovi vengono applicati subito. Prima venivano solo preparati e restavano fermi fino al ricalcolo del mattino.
+
 ## 1.3.8
 - Prezzi in automatico: l'app non dice più che delle notti "aspettano il tuo sì" quando non serve nessuna approvazione. Dice quante notti sta per aggiornare da solo.
 - Prezzi in automatico: se un prezzo non è più quello consigliato (per esempio dopo la rilettura da Beds24) torna a posto da solo entro un'ora, senza aspettare il ricalcolo del mattino.

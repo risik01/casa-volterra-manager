@@ -271,7 +271,11 @@ final class Admin {
 	private static function after_pricing_save( array $paths ): array {
 		$pricing  = (bool) array_filter( $paths, static fn( $p ) => str_starts_with( $p, 'pricing.' ) && ! str_starts_with( $p, 'pricing.radar_' ) );
 		$channels = (bool) array_filter( $paths, static fn( $p ) => (bool) preg_match( '/^channels\.[a-z]+\.(own_price|price_slot|markup|fixed|compensate|min_price|max_price)$/', $p ) );
-		if ( $pricing && 'off' !== \CVM\Pricing\Engine::mode() ) {
+		$applied = 0;
+		if ( $pricing && 'auto' === \CVM\Pricing\Engine::mode() ) {
+			// Con i prezzi in automatico le regole nuove valgono subito, senza aspettare il ricalcolo del mattino.
+			$applied = (int) \CVM\Pricing\Engine::run( 'settings' )['applied'];
+		} elseif ( $pricing && 'off' !== \CVM\Pricing\Engine::mode() ) {
 			\CVM\Pricing\Engine::compute();
 		}
 		if ( $channels && Modules::enabled( 'beds24' ) ) {
@@ -280,6 +284,9 @@ final class Admin {
 				return array( false, 'Prezzi dei portali salvati ma non inviati a Beds24: ' . $r['error'] );
 			}
 			return array( true, $r['pushed'] ? sprintf( 'Inviati a Beds24 i prezzi di %d giorni.', $r['pushed'] ) : '' );
+		}
+		if ( $pricing && 'auto' === \CVM\Pricing\Engine::mode() ) {
+			return array( true, $applied ? sprintf( 'Prezzi ricalcolati e aggiornati per %d notti.', $applied ) : 'Prezzi ricalcolati: nessuna notte da cambiare.' );
 		}
 		return array( true, $pricing && 'off' !== \CVM\Pricing\Engine::mode() ? 'Proposte ricalcolate.' : '' );
 	}

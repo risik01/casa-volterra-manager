@@ -314,6 +314,17 @@ check( 1 === count( $all() ) && 1 === count( Engine::waiting( $all() ) ), 'se i 
 Engine::apply();
 delete_transient( 'cvm_pricing_catchup' );
 Settings::update( array( 'pricing' => array( 'mode' => 'auto' ) ) );
+// Regole cambiate con i prezzi in automatico: valgono subito, non al ricalcolo del mattino.
+$save = new ReflectionMethod( \CVM\Admin\Admin::class, 'after_pricing_save' );
+$save->setAccessible( true );
+Settings::update( array( 'pricing' => array( 'base_price' => 117 ) ) );
+[ $sok, $smsg ] = $save->invoke( null, array( 'pricing.base_price' ) );
+check( $sok && 0 === count( $all() ) && str_contains( $smsg, 'aggiornati per' ), 'regole salvate in automatico: i prezzi nuovi partono subito', $smsg );
+Settings::update( array( 'pricing' => array( 'mode' => 'suggest', 'base_price' => 121 ) ) );
+[ $sok, $smsg ] = $save->invoke( null, array( 'pricing.base_price' ) );
+check( $sok && count( $all() ) > 100 && 'Proposte ricalcolate.' === $smsg, 'regole salvate con approvazione: solo proposte, niente cambia da solo', array( count( $all() ), $smsg ) );
+Settings::update( array( 'pricing' => array( 'mode' => 'auto', 'base_price' => 100 ) ) );
+Engine::run( 'test' );
 Settings::update( array( 'pricing' => array( 'mode' => 'auto', 'auto_ask_pct' => 5, 'base_price' => 130 ) ) );
 $told = array();
 add_action( 'cvm_prices', static function ( $n, $w ) use ( &$told ) { $told[] = array( $n, $w ); }, 10, 2 );
