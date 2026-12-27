@@ -120,4 +120,22 @@ unlink( ABSPATH . 'vecchio.zip' );
 foreach ( array( 'prova-spento.php', 'uninstall.php', 'dentro/dati.bin' ) as $f ) { unlink( "$d/$f" ); }
 rmdir( "$d/dentro" ); rmdir( "$d/vuota" ); rmdir( $d ); unlink( Shelf::dir() . '/index.php' ); array_map( 'unlink', (array) glob( Shelf::dir() . '/copie/*' ) ); @rmdir( Shelf::dir() . '/copie' ); @rmdir( Shelf::dir() ); delete_option( 'cvm_shelf' );
 delete_option( 'cvm_audit' );
+// Resti con la barra rovesciata nel nome, senza plugin dentro.
+$bs = WP_PLUGIN_DIR . '/prova-resti_err';
+@mkdir( $bs );
+file_put_contents( $bs . '/assets\\admin.css', 'x' );
+file_put_contents( $bs . '/.vscode\\s.json', '{}' );
+$r  = CVM\Audit\Shelf::away( 'plugin', 'prova-resti_err' );
+$no = ! file_exists( $bs );
+$k  = (string) array_key_last( CVM\Audit\Shelf::all() );
+$r2 = $no ? CVM\Audit\Shelf::back( $k ) : null;
+$in = array();
+if ( is_dir( $bs ) ) {
+	foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $bs, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::CHILD_FIRST ) as $x ) {
+		$in[] = substr( $x->getPathname(), strlen( $bs ) + 1 );
+		$x->isDir() ? rmdir( $x->getPathname() ) : unlink( $x->getPathname() );
+	}
+	rmdir( $bs );
+}
+check( true === $r && $no && true === $r2, 'cartella senza plugin e con nomi strani: tolta e rimessa', array( $r, $r2, $in ) );
 echo "\n$ok superati, $ko falliti\n";

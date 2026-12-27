@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.47.1
+- Controllo sito: si possono togliere anche le cartelle rimaste tra i plugin senza un plugin dentro, con nomi che il File Manager di Aruba non riesce a cancellare. Se il server non lascia, dice che cosa e perché.
+
 ## 0.47.0
 - Messaggi: le email di una o due caselle si leggono e si risponde dal plugin e dall'app, insieme ad Airbnb, Booking.com e Vrbo. Avviso sul telefono, allegati, email nuove, copia nella posta inviata.
 - Chi scrive dall'indirizzo di una prenotazione diretta finisce nella conversazione di quella prenotazione.

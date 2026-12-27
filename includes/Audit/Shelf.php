@@ -39,6 +39,12 @@ final class Shelf {
 				$o[ $p['slug'] ] = $p;
 			}
 		}
+		// Cartelle rimaste senza un plugin dentro: resti di installazioni non riuscite.
+		foreach ( (array) scandir( WP_PLUGIN_DIR ) as $d ) {
+			if ( '.' !== $d[0] && is_dir( WP_PLUGIN_DIR . '/' . $d ) && ! is_link( WP_PLUGIN_DIR . '/' . $d ) && ! isset( $o[ $d ] ) ) {
+				$o[ $d ] = array( 'file' => $d . '/', 'slug' => $d, 'name' => 'Cartella ' . $d, 'version' => '(senza plugin)', 'active' => false );
+			}
+		}
 		return array_diff_key( $o, $on );
 	}
 
@@ -67,7 +73,8 @@ final class Shelf {
 			}
 			if ( ! $n ) {
 				@unlink( $tmp );
-				return self::no( 'La copia non è riuscita, non ho tolto niente. Forse manca spazio o una cartella non si può leggere.' );
+				$bad = self::closed( $src );
+				return self::no( 'La copia non è riuscita, non ho tolto niente. ' . ( $bad ? 'Il server non lascia leggere: ' . implode( '; ', $bad ) . '.' : 'Forse manca spazio.' ) );
 			}
 		}
 		$from = $plugin ? $tmp : $src;
@@ -136,6 +143,22 @@ final class Shelf {
 		return true;
 	}
 
+	/** Che cosa non si può leggere, con proprietario e permessi: serve per chiedere aiuto ad Aruba. @return string[] */
+	private static function closed( string $dir ): array {
+		$o = array();
+		$i = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ), \RecursiveIteratorIterator::SELF_FIRST, \RecursiveIteratorIterator::CATCH_GET_CHILD );
+		foreach ( $i as $f ) {
+			$p = $f->getPathname();
+			if ( $f->isLink() || ! is_readable( $p ) ) {
+				$o[] = substr( $p, strlen( $dir ) + 1 ) . ( $f->isLink() ? ' (collegamento)' : ' (permessi ' . substr( decoct( (int) fileperms( $p ) ), -4 ) . ', utente ' . (int) fileowner( $p ) . ', il sito è ' . ( function_exists( 'posix_geteuid' ) ? posix_geteuid() : '?' ) . ')' );
+			}
+			if ( count( $o ) > 4 ) {
+				break;
+			}
+		}
+		return $o;
+	}
+
 	/** Quanti file ha messo nella copia; 0 = non riuscita. */
 	private static function pack( string $src, string $to ): int {
 		if ( ! class_exists( \ZipArchive::class ) ) {
@@ -152,7 +175,8 @@ final class Shelf {
 				@chmod( $f->getPathname(), $f->isDir() ? 0755 : 0644 ); // phpcs:ignore
 				clearstatcache( true, $f->getPathname() );
 			}
-			$rel = str_replace( '\\', '/', substr( $f->getPathname(), strlen( $src ) + 1 ) );
+			$rel = substr( $f->getPathname(), strlen( $src ) + 1 );
+			$rel = '\\' === DIRECTORY_SEPARATOR ? str_replace( '\\', '/', $rel ) : $rel; // Su Linux la barra rovesciata fa parte del nome.
 			if ( $f->isLink() || ! ( $f->isDir() ? $z->addEmptyDir( $rel ) : $z->addFile( $f->getPathname(), $rel ) ) ) {
 				$z->unchangeAll();
 				@$z->close(); // phpcs:ignore
