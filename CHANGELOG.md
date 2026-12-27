@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.46.2
+- Gli indirizzi con sigle aggiunte da Bing, newsletter, app e social aprono la pagina giusta.
+
 ## 0.46.1
 - L'invito dentro gli articoli non finisce più tra un titoletto e il suo testo.
 

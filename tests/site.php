@@ -222,6 +222,9 @@ check( $n0 === count( $sent ) && array( 'v' => 1, 's' => 1, 'b' => 1 ) === ( $t[
 $wpdb->delete( $wpdb->prefix . 'cvm_bookings', array( 'id' => $bid ) );
 remove_filter( 'pre_http_request', $cap, 10 );
 wp_cache_flush();
+$ok1 = wp_remote_retrieve_body( $net( '/la-casa/?form=QBLH&mc_cid=1' ) );
+$ok2 = wp_remote_retrieve_body( $net( '/?s=parcheggio' ) );
+check( str_contains( $ok1, 'Casa Volterra in breve' ) && ! str_contains( $ok2, 'class="s-head"' ), 'parametri sconosciuti: la pagina resta; quelli di WordPress restano a WordPress' );
 $b = wp_remote_retrieve_body( $net( '/' ) );
 check( str_contains( $b, 'data-all=' ) && str_contains( $b, 'Contiamo tutte le visite' ) && ! str_contains( $b, 'chiave-di-prova' ), 'banner: dice che si contano tutte, senza mostrare la chiave' );
 CVM\Secrets::set( Visits::SECRET, '' );

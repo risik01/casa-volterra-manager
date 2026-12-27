@@ -164,14 +164,20 @@ final class Routes {
 		return $p && 'publish' === $p->post_status && ! post_password_required( $p ) ? $hit( 'page' === $p->post_type ? 'testo' : 'articolo', $p->ID ) : null;
 	}
 
-	/** Le richieste con altri parametri (anteprime, ricerca, app, Elementor) restano a WordPress. */
+	/** Le richieste con parametri di WordPress o di altri plugin (anteprime, ricerca, app, Elementor) restano a WordPress. */
 	private static function foreign(): bool {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended
 		if ( 'GET' !== ( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) && 'HEAD' !== $_SERVER['REQUEST_METHOD'] ) {
 			return true;
 		}
+		// Tutto il resto (sigle di Bing, newsletter, app e social) non deve togliere la pagina a chi arriva.
+		$vars = $GLOBALS['wp']->public_query_vars ?? array();
 		foreach ( array_keys( $_GET ) as $k ) {
-			if ( ! preg_match( '/^(cvm_(from|to|adults|children|promo)|utm_[a-z_]+|gclid|gbraid|wbraid|gad_[a-z]+|fbclid|msclkid|srsltid|_gl|ref)$/', (string) $k ) ) {
+			$k = (string) $k;
+			if ( preg_match( '/^cvm_(from|to|adults|children|promo)$/', $k ) ) {
+				continue;
+			}
+			if ( in_array( $k, $vars, true ) || preg_match( '/^(cvm?[_-]|cvtv|tv_|wp[_-]|_wp|trp-|elementor|preview|customize|mailpoet|googlesitekit|rsssl|rest_route|doing_wp_cron|action$|endpoint$|nonce$|key$|token$|login$|replytocom$)/', $k ) ) {
 				return true;
 			}
 		}
