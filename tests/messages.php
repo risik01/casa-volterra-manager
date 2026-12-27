@@ -325,6 +325,9 @@ foreach ( array( 'booking', 'airbnb' ) as $ch ) {
 	}
 }
 $tx = implode( "\n", $tr );
+$dd = array();
+preg_match_all( '/\d{1,2} \p{L}+ 20\d\d/u', implode( "\n", array_filter( $tr, static fn( $l ) => str_starts_with( $l, 'booking' ) ) ), $dd );
+check( 2 === count( array_unique( $dd[0] ) ), 'giro completo: date sempre uguali', array_unique( $dd[0] ) );
 check( $gn === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Messages::table() ) && count( $tr ) > 20 && str_contains( $tx, 'inviata da sola' ) && str_contains( $tx, 'non inviata' ) && ! str_contains( $tx, '739154' ) && ! str_contains( $tx, 'Manca:' ) && ! preg_match( '/\{[a-z_]+\}/', $tx ), 'giro completo: niente esce, nessun codice, nessun segnaposto', $tx );
 $g3 = book( '903', Util::add_days( $today, 3 ), Util::add_days( $today, 6 ) );
 CVM\Checkin\Module::set_elsewhere( (int) $g3['id'], true );

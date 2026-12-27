@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.1
+- Giro di prova: le date del soggiorno restano ferme dall'inizio alla fine.
+
 ## 1.0.0
 Versione definitiva: il plugin prende il posto di Smoobu, MyVikey, PriceLabs, MailPoet e dei vecchi plugin del sito.
 - Assistente: può rispondere da solo ai messaggi semplici, prima, durante e dopo il soggiorno. Lo dice all'ospite nella prima risposta. Sconti, rimborsi, reclami, guasti, urgenze e ogni decisione restano a te. Al massimo otto risposte al giorno per prenotazione.

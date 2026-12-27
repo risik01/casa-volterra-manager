@@ -45,6 +45,24 @@ final class Trial {
 		),
 	);
 
+	/** @param array<string,mixed> $b @return array{body:string,missing:string[]} */
+	private static function render( string $key, array $b ): array {
+		return Templates::fill( (string) Settings::get( "messages.{$key}_{$b['lang']}", '' ), array_filter( Templates::vars( $b, $b['lang'] ), static fn( $v ) => '' !== $v ) + Templates::sample( $b['lang'] ) );
+	}
+
+	/** Il giro sposta il soggiorno rispetto a oggi: i messaggi già mandati si riscrivono con le date di questo passo. @param array<int,array<string,string>> $hist @param array<string,mixed> $b @return array<int,array{from:string,text:string}> */
+	private static function history( array $hist, array $b ): array {
+		return array_map( static fn( $m ) => array( 'from' => $m['from'], 'text' => isset( $m['tpl'] ) ? self::render( $m['tpl'], $b )['body'] : $m['text'] ), $hist );
+	}
+
+	/** @param array<string,mixed> $b @return array<string,string> */
+	private static function dates( array $b, string $channel ): array {
+		$in  = Util::add_days( Util::today(), -self::STEPS[ $channel ][0][0] );
+		$new = Templates::vars( array( 'arrival' => $in, 'departure' => Util::add_days( $in, 3 ) ) + $b, $b['lang'] );
+		$old = Templates::vars( $b, $b['lang'] );
+		return array( $old['arrival'] => $new['arrival'], $old['departure'] => $new['departure'] );
+	}
+
 	/** @return array{done:bool,label:string,items:array<int,array{from:string,text:string,note:string}>} */
 	public static function step( string $channel, int $n ): array {
 		$channel = isset( self::STEPS[ $channel ] ) ? $channel : 'booking';
@@ -63,17 +81,18 @@ final class Trial {
 			if ( 'off' === $mode ) {
 				$out[] = array( 'from' => 'internalnote', 'text' => '"' . $t['label'] . '" è spento: non parte.', 'note' => '' );
 			} else {
-				$x     = Templates::fill( (string) Settings::get( "messages.{$what}_{$b['lang']}", '' ), array_filter( Templates::vars( $b, $b['lang'] ), static fn( $v ) => '' !== $v ) + Templates::sample( $b['lang'] ) );
-				$out[] = array( 'from' => 'host', 'text' => $x['body'], 'note' => $t['label'] . ( 'auto' === $mode ? ', parte da solo' : ', aspetta la tua approvazione' ) . ( $x['missing'] ? '. Manca: ' . implode( ', ', $x['missing'] ) : '' ) );
-				$hist[] = array( 'from' => 'host', 'text' => $x['body'] );
+				$x     = self::render( $what, $b );
+				$show  = strtr( $x['body'], self::dates( $b, $channel ) ); // Sullo schermo le date restano ferme.
+				$out[] = array( 'from' => 'host', 'text' => $show, 'note' => $t['label'] . ( 'auto' === $mode ? ', parte da solo' : ', aspetta la tua approvazione' ) . ( $x['missing'] ? '. Manca: ' . implode( ', ', $x['missing'] ) : '' ) );
+				$hist[] = array( 'from' => 'host', 'tpl' => $what );
 			}
 		} else {
 			$out[]  = array( 'from' => 'guest', 'text' => $what, 'note' => 'Ospite' );
 			$hist[] = array( 'from' => 'guest', 'text' => $what );
-			$r      = Assistant::judge( $b, array_slice( $hist, -12 ) );
+			$r      = Assistant::judge( $b, array_slice( self::history( $hist, $b ), -12 ) );
 			$auto   = Assistant::sends( $r );
 			if ( $auto ) {
-				$r['reply'] = Assistant::sign( $r['reply'], $b, $hist );
+				$r['reply'] = Assistant::sign( $r['reply'], $b, self::history( $hist, $b ) );
 			}
 			if ( '' !== $r['reply'] ) {
 				$out[] = array( 'from' => $auto ? 'host' : 'internalnote', 'text' => $r['reply'], 'note' => $auto ? 'Assistente, risposta inviata da sola' : 'Bozza per te, non inviata: ' . ( $r['reason'] ?: 'decidi tu' ) );
