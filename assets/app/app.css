@@ -172,3 +172,4 @@ label.f.gap{margin:14px 0 0}
 .pay{font-size:13px;font-weight:620;padding:2px 8px;border-radius:7px;background:var(--mine);color:var(--ink)}.pay.no{background:var(--ink);color:var(--card)}.pay.yes{background:var(--warn-bg);color:var(--warn)}.pay.g{background:#0a4bb8;color:#fff}
 .big2{margin:10px 0 0!important}.big2 .pay{font-size:15px;padding:5px 11px;border-radius:9px}
 .paid{display:flex;gap:28px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.paid small{display:block;color:var(--soft);font-size:14px}.paid strong{font:600 25px/1.25 Oswald,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.chips button{border:1px solid var(--line);background:var(--bg);border-radius:22px;min-height:44px;padding:0 4px;font-size:15px;font-weight:600}.chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}

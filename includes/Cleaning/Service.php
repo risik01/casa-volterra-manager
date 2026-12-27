@@ -267,42 +267,38 @@ final class Service {
 	}
 
 	/**
-	 * Prenotazioni e pulizie da mandare a chi pulisce: date, persone e orari, mai i prezzi.
+	 * Le prenotazioni dei mesi scelti, da mandare a chi pulisce: date e persone, mai i prezzi.
 	 *
-	 * @param string $month Primo mese, AAAA-MM.
+	 * @param string[] $months AAAA-MM
 	 */
-	public static function message( string $month, int $months = 1, bool $names = false ): string {
-		$from = max( Util::today(), $month . '-01' );
-		$last = gmdate( 'Y-m', (int) strtotime( $month . '-01 +' . ( max( 1, min( 6, $months ) ) - 1 ) . ' month UTC' ) );
-		$to   = gmdate( 'Y-m-t', (int) strtotime( $last . '-01 UTC' ) );
+	public static function message( array $months, bool $names = false ): string {
+		sort( $months );
 		$f    = static fn( string $p, string $d ): string => wp_date( $p, (int) strtotime( $d . ' 12:00 UTC' ) );
-		$out  = array( '*' . Settings::get( 'property.name', 'Casa Volterra' ) . ', ' . ( $last === $month ? $f( 'F Y', $month . '-01' ) : 'da ' . $f( 'F Y', $month . '-01' ) . ' a ' . $f( 'F Y', $last . '-01' ) ) . '*' );
+		$from = max( Util::today(), $months[0] . '-01' );
+		$year = count( array_unique( array_map( static fn( $m ) => substr( $m, 0, 4 ), $months ) ) ) > 1;
+		$out  = array( '*' . Settings::get( 'property.name', 'Casa Volterra' ) . ', ' . implode( ', ', array_map( static fn( $m, $i ) => $f( $year || count( $months ) - 1 === $i ? 'F Y' : 'F', $m . '-01' ), $months, array_keys( $months ) ) ) . '*' );
 		$n    = 0;
-		foreach ( self::jobs( $from, Util::add_days( $to, 60 ) ) as $j ) {
+		foreach ( self::jobs( $from, Util::add_days( end( $months ) . '-28', 65 ) ) as $j ) {
 			$b = $j['booking'];
-			if ( 'skipped' === $j['row']['status'] || ( $b ? (string) $b['arrival'] : $j['day'] ) > $to ) {
+			$a = substr( $b ? (string) $b['arrival'] : $j['day'], 0, 7 );
+			$z = substr( $j['day'], 0, 7 );
+			if ( 'skipped' === $j['row']['status'] || ! array_filter( $months, static fn( $m ) => $m >= $a && $m <= $z ) ) {
 				continue;
 			}
 			++$n;
-			$l   = array( '' );
-			$ends = (string) Settings::get( 'property.checkout_time', '11:00' );
+			$out[] = '';
 			if ( $b ) {
-				$p   = (int) $b['adults'] + (int) $b['children'];
-				$l[] = '*' . $n . '. ' . $f( 'D j M', (string) $b['arrival'] ) . ' → ' . $f( 'D j M', (string) $b['departure'] ) . '*';
-				$l[] = ( $names ? ( trim( $b['first_name'] . ' ' . $b['last_name'] ) ?: 'Ospite' ) . ', ' : '' ) . ( $p ? $p . ( 1 === $p ? ' persona' : ' persone' ) . ( (int) $b['children'] ? ' (' . self::people( $b ) . ')' : '' ) : 'numero di persone da confermare' ) . ', ' . (int) $b['nights'] . ( 1 === (int) $b['nights'] ? ' notte' : ' notti' );
-				$l[] = 'Pulizia: ' . $f( 'l j', $j['day'] ) . ' dalle ' . $ends . ( $j['same'] ? ' alle ' . Settings::get( 'property.checkin_time', '15:00' ) . ' ⚠️ lo stesso giorno arrivano i prossimi' : '' );
+				$p     = (int) $b['adults'] + (int) $b['children'];
+				$out[] = '*' . $n . '. ' . $f( 'D j M', (string) $b['arrival'] ) . ' → ' . $f( 'D j M', (string) $b['departure'] ) . '*';
+				$out[] = ( $names ? ( trim( $b['first_name'] . ' ' . $b['last_name'] ) ?: 'Ospite' ) . ', ' : '' ) . ( $p ? $p . ( 1 === $p ? ' persona' : ' persone' ) . ( (int) $b['children'] ? ' (' . self::people( $b ) . ')' : '' ) : 'numero di persone da confermare' ) . ', ' . (int) $b['nights'] . ( 1 === (int) $b['nights'] ? ' notte' : ' notti' );
 			} else {
-				$l[] = '*' . $n . '. ' . $f( 'D j M', $j['day'] ) . ', pulizia in più*';
+				$out[] = '*' . $n . '. ' . $f( 'D j M', $j['day'] ) . ', pulizia in più*';
 			}
 			if ( '' !== $j['row']['note'] ) {
-				$l[] = 'Nota: ' . $j['row']['note'];
+				$out[] = 'Nota: ' . $j['row']['note'];
 			}
-			array_push( $out, ...$l );
 		}
-		if ( ! $n ) {
-			array_push( $out, '', 'Nessuna prenotazione.' );
-		}
-		return implode( "\n", $out );
+		return implode( "\n", $n ? $out : array_merge( $out, array( '', 'Nessuna prenotazione.' ) ) );
 	}
 
 	/** Copia i voti dal vecchio plugin finché c'è, senza toccarlo e senza sovrascrivere quelli messi qui. */

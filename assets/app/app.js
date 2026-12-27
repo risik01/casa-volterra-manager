@@ -345,15 +345,24 @@
 	}
 	/* Il messaggio per la signora delle pulizie: si vede, si ritocca, si manda. */
 	function shareClean() {
-		var now = new Date(), m = month || [now.getFullYear(), now.getMonth()], first = m[0] + '-' + ('0' + (m[1] + 1)).slice(-2);
-		var span = h('select', { 'aria-label': 'Periodo' }, h('option', { value: '1', text: 'Solo ' + MONTHS[m[1]].toLowerCase() }), h('option', { value: '2', text: 'Due mesi' }), h('option', { value: '3', text: 'Tre mesi' })), names = h('input', { type: 'checkbox' }), t = h('textarea', { 'aria-label': 'Messaggio', rows: 12, cls: 'letter' });
-		names.checked = memo('cvm_clean_names') === '1'; span.value = memo('cvm_clean_span') || '1';
+		var now = new Date(), y0 = now.getFullYear(), m0 = now.getMonth(), at = month ? (month[0] - y0) * 12 + month[1] - m0 : 0, pick = {}, turnNo = 0;
+		var names = h('input', { type: 'checkbox' }), t = h('textarea', { 'aria-label': 'Messaggio', rows: 12, cls: 'letter' });
+		names.checked = memo('cvm_clean_names') === '1';
 		var load = function () {
-			memo('cvm_clean_names', names.checked ? '1' : null); memo('cvm_clean_span', span.value); t.value = 'Un attimo…';
-			get('app/cleantext?month=' + first + '&months=' + span.value + (names.checked ? '&names=1' : '')).then(function (d) { t.value = d.text; }).catch(function (e) { t.value = ''; toast(e.message, true); });
+			var l = Object.keys(pick).filter(function (k) { return pick[k]; }).sort(), me = ++turnNo;
+			memo('cvm_clean_names', names.checked ? '1' : null);
+			if (!l.length) { t.value = 'Scegli almeno un mese.'; return; }
+			t.value = 'Un attimo…';
+			get('app/cleantext?months=' + l.join(',') + (names.checked ? '&names=1' : '')).then(function (d) { if (me === turnNo) { t.value = d.text; } }).catch(function (e) { t.value = ''; toast(e.message, true); });
 		};
-		span.addEventListener('change', load); names.addEventListener('change', load); load();
-		openSheet(h('h2', { text: 'Messaggio per le pulizie' }), h('label', { cls: 'f' }, 'Periodo', span), h('label', { cls: 'check bare' }, names, h('span', { text: 'Con i nomi degli ospiti' })), h('label', { cls: 'f' }, 'Niente prezzi. Puoi ritoccarlo prima di mandarlo.', t),
+		var chips = h('div', { cls: 'chips', role: 'group', 'aria-label': 'Mesi' }), i;
+		for (i = 0; i < 12; i++) { (function (n) {
+			var z = new Date(Date.UTC(y0, m0 + n, 1)), key = z.toISOString().slice(0, 7), yy = z.getUTCFullYear();
+			pick[key] = n === Math.max(0, Math.min(11, at));
+			chips.appendChild(h('button', { type: 'button', 'aria-pressed': pick[key] ? 'true' : 'false', 'aria-label': MONTHS[z.getUTCMonth()] + ' ' + yy, text: MONTHS[z.getUTCMonth()], on: { click: function (e) { pick[key] = !pick[key]; e.currentTarget.setAttribute('aria-pressed', pick[key] ? 'true' : 'false'); load(); } } }));
+		}(i)); }
+		names.addEventListener('change', load); load();
+		openSheet(h('h2', { text: 'Messaggio per le pulizie' }), h('p', { cls: 'why3', text: 'Tocca i mesi da mandare, uno o più.' }), chips, h('label', { cls: 'check bare' }, names, h('span', { text: 'Con i nomi degli ospiti' })), h('label', { cls: 'f' }, 'Niente prezzi. Puoi ritoccarlo prima di mandarlo.', t),
 			btn(navigator.share ? 'Manda' : 'Apri WhatsApp', function () {
 				if (navigator.share) { navigator.share({ text: t.value }).catch(function (e) { if (e.name !== 'AbortError') { copy(t.value, 'Copiato: incollalo dove vuoi.'); } }); } else { window.open('https://wa.me/?text=' + encodeURIComponent(t.value), '_blank', 'noopener'); }
 			}, 'main wide'), btn('Copia', function () { copy(t.value, 'Copiato: incollalo su WhatsApp.'); }, 'wide'));

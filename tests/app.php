@@ -260,9 +260,9 @@ rest( 'POST', 'app/note', array( 'id' => $b2['id'], 'text' => 'Culla <b>sì</b>'
 check( 'Culla sì' === Bookings::find( (int) $b2['id'] )['internal_notes'], 'nota scritta dal telefono' );
 $get = static function ( string $r, array $q ) { $z = new WP_REST_Request( 'GET', '/cvm/v1/admin/app/' . $r ); $z->set_query_params( $q ); return rest_do_request( $z )->get_data(); };
 Settings::update( array( 'modules' => array( 'cleaning' => true ) ) );
-$tx = $get( 'cleantext', array( 'month' => substr( $today, 0, 7 ), 'months' => 2 ) )['text'] ?? '';
-$tn = $get( 'cleantext', array( 'month' => substr( $today, 0, 7 ), 'months' => 2, 'names' => 1 ) )['text'] ?? '';
-check( str_contains( $tx, '2 persone' ) && str_contains( $tx, 'Pulizia: ' ) && ! str_contains( $tx, '€' ) && ! str_contains( $tx, 'Eva' ) && str_contains( $tn, 'Eva' ), 'messaggio per le pulizie: persone e date, mai prezzi, nomi solo se vuoi', $tx );
+$tx = $get( 'cleantext', array( 'months' => substr( $today, 0, 7 ) . ',' . gmdate( 'Y-m', strtotime( substr( $today, 0, 7 ) . '-01 +1 month UTC' ) ) ) )['text'] ?? '';
+$tn = $get( 'cleantext', array( 'months' => substr( $today, 0, 7 ), 'names' => 1 ) )['text'] ?? '';
+check( str_contains( $tx, '2 persone' ) && ! str_contains( $tx, 'Pulizia' ) && str_contains( $get( 'cleantext', array( 'months' => gmdate( 'Y-m', strtotime( $today . ' +300 days UTC' ) ) ) )['text'], 'Nessuna prenotazione' ) && ! str_contains( $tx, '€' ) && ! str_contains( $tx, 'Eva' ) && str_contains( $tn, 'Eva' ), 'messaggio per le pulizie: persone e date, mai prezzi, nomi solo se vuoi', $tx );
 CVM\Stats\Report::reset();
 $st = $get( 'stats', array( 'year' => 'tutto' ) );
 check( $st['n'] >= 2 && 'Booking.com' === $st['by'][0]['label'] && abs( array_sum( array_column( $st['by'], 'gross' ) ) - array_sum( array_column( $st['cols'], 'gross' ) ) ) < 0.01, 'statistiche: la torta e i mesi hanno lo stesso totale', $st );

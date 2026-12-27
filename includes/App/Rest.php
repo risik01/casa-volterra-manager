@@ -426,11 +426,11 @@ final class Rest {
 
 	/** Il testo per chi pulisce. @return \WP_REST_Response|\WP_Error */
 	public static function cleantext( \WP_REST_Request $req ) {
-		$m = (string) $req->get_param( 'month' );
-		if ( ! Modules::enabled( 'cleaning' ) || ! preg_match( '/^20\d\d-(0[1-9]|1[0-2])$/', $m ) ) {
-			return self::error( 'Mese non valido.' );
+		$m = array_slice( array_values( array_unique( array_filter( explode( ',', (string) $req->get_param( 'months' ) ), static fn( $x ) => 1 === preg_match( '/^20\d\d-(0[1-9]|1[0-2])$/', $x ) ) ) ), 0, 13 );
+		if ( ! Modules::enabled( 'cleaning' ) || ! $m ) {
+			return self::error( 'Scegli almeno un mese.' );
 		}
-		return self::ok( array( 'text' => \CVM\Cleaning\Service::message( $m, (int) $req->get_param( 'months' ), (bool) $req->get_param( 'names' ) ) ) );
+		return self::ok( array( 'text' => \CVM\Cleaning\Service::message( $m, (bool) $req->get_param( 'names' ) ) ) );
 	}
 
 	/** Note interne scritte dal telefono. @return \WP_REST_Response|\WP_Error */

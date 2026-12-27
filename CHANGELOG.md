@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.4
+- App: nel messaggio per le pulizie si scelgono i mesi, uno o più; tolta la riga con il giorno della pulizia.
+
 ## 1.3.3
 - App: prezzo pagato, rimborsabile o no (e fino a quando) e sconto Genius in cima alla scheda, negli elenchi e nel calendario.
 
