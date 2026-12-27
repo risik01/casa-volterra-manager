@@ -454,6 +454,36 @@ $GLOBALS['broken'] = false;
 CVM\Plugin::on_sync_now();
 check( array() === Live::queue() && 2 === count( $mine( 301 ) ), 'giro di riserva: recupera quello che era rimasto indietro' );
 
+// Server che non sa chiudere la risposta prima di lavorare: subito il messaggio e la notifica, il resto in una richiesta a parte.
+$GLOBALS['kicks'] = array();
+add_filter(
+	'pre_http_request',
+	static function ( $pre, $args, $url ) {
+		if ( ! str_contains( $url, '/cvm/v1/live' ) ) {
+			return $pre;
+		}
+		$GLOBALS['kicks'][] = $args;
+		return array( 'headers' => array(), 'body' => '', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+	},
+	30,
+	3
+);
+$GLOBALS['inbox'][] = $msg( 7010, 303, 'Is breakfast included?' );
+$GLOBALS['mails']   = array();
+$hook( 303 );
+$GLOBALS['gets'] = array( 'bookings' => 0, 'messages' => 0 );
+Live::after_response();
+$k = $GLOBALS['kicks'];
+check( 2 === count( $mine( 303 ) ) && 1 === count( $GLOBALS['mails'] ) && 0 === $GLOBALS['gets']['bookings'] && 1 === count( Live::queue() ), 'risposta a Beds24 non trattenuta: subito solo il messaggio e l\'avviso a te', array( count( $mine( 303 ) ), count( $GLOBALS['mails'] ), $GLOBALS['gets'] ) );
+check( 1 === count( $k ) && false === $k[0]['blocking'] && 32 === strlen( (string) $k[0]['body']['token'] ), 'il resto del lavoro parte in una richiesta a parte, senza aspettarla', count( $k ) );
+$live = static function ( string $token ): int {
+	$q = new WP_REST_Request( 'POST', '/cvm/v1/live' );
+	$q->set_body_params( array( 'token' => $token ) );
+	return rest_do_request( $q )->get_status();
+};
+check( in_array( $live( 'sbagliato' ), array( 401, 403 ), true ) && in_array( $live( '' ), array( 401, 403 ), true ) && 1 === count( Live::queue() ), 'richiesta a parte: solo con il gettone del sito' );
+check( 200 === $live( (string) $k[0]['body']['token'] ) && array() === Live::queue() && 1 === $GLOBALS['gets']['bookings'] && 1 === count( $GLOBALS['mails'] ), 'richiesta a parte: finisce il lavoro, senza un secondo avviso', $GLOBALS['gets'] );
+
 // Avviso senza numero di prenotazione: si rilegge tutto.
 $GLOBALS['inbox'][] = $msg( 7005, 302, 'Arriviamo verso le 18.' );
 $hook( null );

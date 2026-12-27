@@ -488,10 +488,12 @@
 	}
 	/* iPhone a volte cancella l'iscrizione da solo e non avvisa: il sito continua a spedire a vuoto. Qui ce ne accorgiamo. */
 	var lost = false;
+	/* iPhone da iOS 18.4 mostra le notifiche da solo, senza passare dall'app: non manda la conferma di ricezione, e va bene così. */
+	var declarative = 'pushManager' in window;
 	function sync() {
 		if (!reg || !reg.r.pushManager || !('Notification' in window) || memo('cvm_push_off')) { return Promise.resolve(); }
 		if (Notification.permission !== 'granted') { return Promise.resolve(); }
-		return post('app/device', { 'do': 'key', ack: 1 }).then(function (d) {
+		return post('app/device', { 'do': 'key', ack: declarative ? 0 : 1 }).then(function (d) {
 			return ready(reg.r).then(function () { return reg.r.pushManager.getSubscription(); }).then(function (s) {
 				reg.sub = s; reg.on = !!s; reg.key = d.key;
 				if (s && d.health !== 'quiet') {
@@ -548,14 +550,55 @@
 				var n = 0;
 				return new Promise(function (ok) {
 					(function look2() {
-						post('app/device', { 'do': 'status', id: id }).then(function (x) { if (x.seen >= s.now) { ok(true); } else if (++n > 9) { ok(false); } else { setTimeout(look2, 1500); } }).catch(function () { ok(false); });
+						post('app/device', { 'do': 'status', id: id }).then(function (x) { if (x.seen >= s.now) { ok(true); } else if (++n > (declarative ? 3 : 9)) { ok(false); } else { setTimeout(look2, 1500); } }).catch(function () { ok(false); });
 					}());
 				});
 			});
 		}).then(function (yes) {
 			b.disabled = false; b.textContent = word;
 			if (yes) { toast('Arrivata: le notifiche funzionano.'); draw(); return; }
-			openSheet(h('h2', { text: 'La prova non è arrivata' }), h('p', { cls: 'why', text: 'Il sito l\'ha spedita, ma il telefono non risponde. Prova in quest\'ordine:' }), h('ol', { cls: 'plain' }, h('li', { text: 'Controlla che non sia attiva una modalità Non disturbare o Full immersion.' }), h('li', { text: 'Impostazioni del telefono → Notifiche → ' + C.name + ': devono essere consentite.' }), h('li', { text: 'Premi Ricollega e riprova.' }), h('li', { text: 'Se non basta: togli l\'app dalla schermata Home, riaprila dal browser e aggiungila di nuovo.' })), btn('Ricollega e riprova', function (x) { sheet.close(); activate(x); }, 'main wide'));
+			// Nessuna conferma dal telefono: può averla mostrata lo stesso. Lo sa solo chi ce l'ha in mano.
+			openSheet(h('h2', { text: 'Hai visto la notifica?' }),
+				h('p', { cls: 'why', text: 'Ho spedito una notifica di prova con il titolo "Le notifiche funzionano". È comparsa sul telefono, anche solo per un attimo in alto?' }),
+				h('div', { cls: 'acts' }, btn('No, niente', function () { explain(id); }), btn('Sì, è comparsa', function () {
+					sheet.close();
+					post('app/device', { 'do': 'diag', id: id, info: { push: 'vista', ios: iosVersion() } }).then(function () { toast('Bene: le notifiche arrivano.'); draw(true); }).catch(function () {});
+				}, 'main')));
+		});
+	}
+	/* La prova non è arrivata: si guarda dove si ferma. Una notifica fatta comparire dal telefono stesso, senza passare dal sito,
+	   dice se è il telefono a non mostrarle o la consegna a non arrivare. I dati della prova vanno al sito, per chi deve capire. */
+	function iosVersion() { var v = navigator.userAgent.match(/OS (\d+(?:_\d+)*) like Mac/); return v ? v[1].replace(/_/g, '.') : ''; }
+	function explain(id) {
+		var info = {
+			perm: 'Notification' in window ? Notification.permission : 'assente',
+			home: standalone() ? 'sì' : 'no',
+			sw: reg && reg.r && reg.r.active ? reg.r.active.state : 'assente',
+			sub: reg && reg.sub ? (reg.sub.endpoint.split('/')[2] || '?') : 'assente',
+			ios: iosVersion(), push: 'non vista',
+			local: '', vista: ''
+		};
+		var tell = function () { post('app/device', { 'do': 'diag', id: id, info: info }).catch(function () {}); };
+		var show = reg && reg.r && reg.r.showNotification && info.perm === 'granted'
+			? reg.r.showNotification('Prova dal telefono', { body: 'Questa parte dal telefono, senza passare dal sito.', tag: 'cvm-local', lang: 'it' }).then(function () { return 'mostrata'; }, function (e) { return 'errore ' + (e && e.name || ''); })
+			: Promise.resolve('non possibile');
+		show.then(function (res) {
+			info.local = res; tell();
+			var again = btn('Ricollega e riprova', function (x) { sheet.close(); activate(x); }, 'main wide');
+			var verdict = function (saw) {
+				info.vista = saw ? 'sì' : 'no'; tell();
+				openSheet(h('h2', { text: saw ? 'Il telefono le mostra, ma dal sito non arrivano' : 'È il telefono che non le mostra' }),
+					saw ? h('p', { cls: 'why', text: 'Il sito ha consegnato la prova al servizio di notifiche, che l\'ha accettata, ma al telefono non è arrivata. Prova in quest\'ordine:' })
+						: h('p', { cls: 'why', text: 'Nemmeno una notifica partita dal telefono stesso è comparsa: il blocco è nelle impostazioni del telefono. Controlla:' }),
+					saw ? h('ol', { cls: 'plain' }, h('li', { text: 'Spegni e riaccendi il telefono, riapri l\'app e ripeti la prova.' }), h('li', { text: 'Se non basta: togli l\'app dalla schermata Home, riaprila dal browser e aggiungila di nuovo.' }))
+						: h('ol', { cls: 'plain' }, h('li', { text: 'Impostazioni → Notifiche → ' + C.name + ': Consenti notifiche acceso, con Blocco schermo, Centro notifiche e Banner.' }), h('li', { text: 'Nessuna Full immersion o Non disturbare attiva.' }), h('li', { text: C.name + ' non deve essere nel Riepilogo programmato.' })),
+					h('p', { cls: 'why', text: 'I dati di questa prova sono stati salvati sul sito.' }), again);
+			};
+			if (res !== 'mostrata') { verdict(false); return; }
+			openSheet(h('h2', { text: 'La prova non è arrivata' }),
+				h('p', { cls: 'why', text: 'Il sito l\'ha spedita, ma il telefono non ha risposto. Per capire dove si ferma ho appena fatto comparire una notifica direttamente dal telefono, senza passare dal sito.' }),
+				h('p', { text: 'L\'hai vista comparire?' }),
+				h('div', { cls: 'acts' }, btn('No, niente', function () { verdict(false); }), btn('Sì, l\'ho vista', function () { verdict(true); }, 'main')));
 		});
 	}
 	function ready(r) {

@@ -552,19 +552,29 @@ final class Rest {
 		$do  = (string) $req->get_param( 'do' );
 		$id  = sanitize_key( (string) $req->get_param( 'id' ) );
 		$own = (int) ( Push::devices()[ $id ]['user'] ?? 0 ) === get_current_user_id();
-		if ( in_array( $do, array( 'remove', 'test', 'status' ), true ) && ! $own && ! current_user_can( Installer::CAP_MANAGE ) ) {
+		if ( in_array( $do, array( 'remove', 'test', 'status', 'diag' ), true ) && ! $own && ! current_user_can( Installer::CAP_MANAGE ) ) {
 			return self::error( 'Dispositivo non trovato.', 404 );
 		}
 		try {
 			if ( 'key' === $do ) {
 				$me = Push::mine();
-				if ( '' !== $me && $req->get_param( 'ack' ) ) {
-					Push::can_ack( $me );
+				if ( '' !== $me && null !== $req->get_param( 'ack' ) ) {
+					Push::can_ack( $me, (bool) $req->get_param( 'ack' ) );
 				}
 				return self::ok( array( 'key' => Push::public_key(), 'mine' => $me, 'health' => Push::health( Push::devices()[ $me ] ?? array() ) ) + self::settings() );
 			}
 			if ( 'status' === $do ) {
-				return self::ok( array( 'seen' => (int) ( Push::devices()[ $id ]['seen'] ?? 0 ), 'now' => time() ) );
+				wp_cache_delete( 'cvm_push', 'options' ); // Il telefono può aver risposto un attimo fa, in un'altra richiesta.
+				$d = Push::devices()[ $id ] ?? array();
+				return self::ok( array( 'seen' => (int) ( $d['seen'] ?? 0 ), 'now' => time(), 'sent' => Push::last_line( $d ) ) );
+			}
+			if ( 'diag' === $do ) {
+				$info = (array) $req->get_param( 'info' );
+				Push::diag( $id, $info );
+				if ( 'vista' === ( $info['push'] ?? '' ) ) {
+					Push::confirm( $id );
+				}
+				return self::ok( self::settings() );
 			}
 			if ( 'add' === $do ) {
 				$id = Push::subscribe( (array) $req->get_param( 'sub' ), (string) $req->get_param( 'label' ) );
@@ -599,7 +609,7 @@ final class Rest {
 				continue;
 			}
 			$u      = get_userdata( (int) $d['user'] );
-			$devs[] = array( 'id' => $id, 'label' => $d['label'], 'since' => wp_date( 'j M Y', (int) $d['since'] ), 'seen' => empty( $d['seen'] ) ? '' : wp_date( 'j M, H:i', (int) $d['seen'] ), 'health' => Push::health( $d ), 'user' => $u ? $u->user_login : '' );
+			$devs[] = array( 'id' => $id, 'label' => $d['label'], 'since' => wp_date( 'j M Y', (int) $d['since'] ), 'seen' => empty( $d['seen'] ) ? '' : wp_date( 'j M, H:i', (int) $d['seen'] ), 'health' => Push::health( $d ), 'user' => $u ? $u->user_login : '', 'sent' => Push::last_line( $d ), 'diag' => Push::diag_line( $d ) );
 		}
 		if ( ! $all ) {
 			return array( 'events' => array(), 'private' => false, 'devices' => $devs );

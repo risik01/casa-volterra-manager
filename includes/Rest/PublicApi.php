@@ -35,6 +35,16 @@ final class PublicApi {
 				)
 			);
 		}
+		// Il seguito di un avviso di Beds24, chiamato dal sito stesso con un gettone usa e getta.
+		register_rest_route(
+			self::NS,
+			'/live',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( \CVM\Live::class, 'rest' ),
+				'permission_callback' => array( \CVM\Live::class, 'rest_allowed' ),
+			)
+		);
 		if ( Modules::enabled( 'ical' ) ) {
 			register_rest_route(
 				self::NS,

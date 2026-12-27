@@ -18,11 +18,14 @@ final class Live {
 	public const STATE   = 'cvm_live_state';
 
 	private static bool $hooked = false;
+	/** @var string[] Le prenotazioni annotate da questa richiesta. */
+	private static array $mine = array();
 
 	/** Beds24 ha avvisato che su una prenotazione è successo qualcosa. */
 	public static function arrived( string $booking_id ): void {
-		$key = self::PREFIX . ( 1 === preg_match( '/^[A-Za-z0-9:_-]{1,40}$/', $booking_id ) ? $booking_id : 'all' );
+		$key = self::PREFIX . ( 1 === preg_match( '/^[0-9]{1,20}$/', $booking_id ) ? $booking_id : 'all' );
 		self::note( $key );
+		self::$mine[] = substr( $key, strlen( self::PREFIX ) );
 		if ( ! wp_next_scheduled( 'cvm_sync_now' ) ) {
 			wp_schedule_single_event( time() + 90, 'cvm_sync_now' );
 		}
@@ -31,10 +34,9 @@ final class Live {
 
 	/**
 	 * Quando apri i messaggi, dal sito o dall'app: una rilettura in più dietro le quinte, al massimo una al minuto.
-	 * Solo dove il server sa chiudere la risposta prima di lavorare, così la pagina non rallenta.
 	 */
 	public static function nudge(): void {
-		if ( ! self::can_finish_early() || ! Modules::enabled( 'messages' ) || ! Modules::enabled( 'beds24' ) || get_transient( 'cvm_live_nudge' ) ) {
+		if ( ! Modules::enabled( 'messages' ) || ! Modules::enabled( 'beds24' ) || get_transient( 'cvm_live_nudge' ) ) {
 			return;
 		}
 		set_transient( 'cvm_live_nudge', 1, MINUTE_IN_SECONDS );
@@ -58,26 +60,73 @@ final class Live {
 		return function_exists( 'fastcgi_finish_request' ) || function_exists( 'litespeed_finish_request' );
 	}
 
-	/** Prima si chiude la risposta a Beds24, poi si lavora. */
+	/**
+	 * A richiesta finita. Dove il server sa chiudere la risposta prima di lavorare, si fa tutto qui.
+	 * Dove non lo sa fare, qui si fa solo la parte veloce (leggere il messaggio e mandare la notifica)
+	 * e il resto parte in una richiesta a parte: così Beds24 non resta ad aspettare.
+	 */
 	public static function after_response(): void {
-		$early = true;
-		if ( function_exists( 'fastcgi_finish_request' ) ) {
-			fastcgi_finish_request();
-		} elseif ( function_exists( 'litespeed_finish_request' ) ) {
-			litespeed_finish_request();
-		} else {
-			$early = false;
-		}
 		ignore_user_abort( true );
 		if ( function_exists( 'set_time_limit' ) ) {
 			@set_time_limit( 120 ); // phpcs:ignore
 		}
 		try {
-			self::work( 20, $early );
+			if ( self::can_finish_early() ) {
+				function_exists( 'fastcgi_finish_request' ) ? fastcgi_finish_request() : litespeed_finish_request();
+				self::work( 20, true );
+			} else {
+				self::quick();
+				self::notify_now();
+				self::kick();
+			}
 		} catch ( \Throwable $e ) {
 			Log::error( 'beds24', 'Avviso di Beds24 non trattato subito: ' . $e->getMessage() . ' Lo riprende il giro di riserva.' );
 		}
 		self::notify_now(); // Siamo già dentro la chiusura della richiesta: le notifiche in coda non partirebbero da sole.
+	}
+
+	/** La parte veloce: la conversazione delle prenotazioni di questo avviso, una chiamata ciascuna. */
+	private static function quick(): void {
+		if ( ! Modules::enabled( 'messages' ) || ! Modules::enabled( 'beds24' ) ) {
+			return;
+		}
+		foreach ( array_unique( self::$mine ) as $id ) {
+			if ( ctype_digit( $id ) ) {
+				Messages::pull_booking( $id );
+			}
+		}
+	}
+
+	/** Fa partire il resto del lavoro in un'altra richiesta al sito, senza aspettarla (come fa WordPress con wp-cron). */
+	private static function kick(): void {
+		$token = wp_generate_password( 32, false );
+		set_transient( 'cvm_live_kick', $token, 2 * MINUTE_IN_SECONDS );
+		wp_remote_post(
+			rest_url( 'cvm/v1/live' ),
+			array(
+				'timeout'   => 0.01,
+				'blocking'  => false,
+				'sslverify' => apply_filters( 'https_local_ssl_verify', false ),
+				'body'      => array( 'token' => $token ),
+			)
+		);
+	}
+
+	/** Vale solo il gettone appena creato dal sito stesso. */
+	public static function rest_allowed( \WP_REST_Request $req ): bool {
+		$want = (string) get_transient( 'cvm_live_kick' );
+		$got  = (string) $req->get_param( 'token' );
+		return '' !== $want && '' !== $got && hash_equals( $want, $got );
+	}
+
+	public static function rest(): \WP_REST_Response {
+		ignore_user_abort( true );
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 120 ); // phpcs:ignore
+		}
+		$r = self::work( 20, false );
+		self::notify_now();
+		return new \WP_REST_Response( array( 'ok' => $r['ok'] ) );
 	}
 
 	private static function notify_now(): void {

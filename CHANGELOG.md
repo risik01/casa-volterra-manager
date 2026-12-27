@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.6
+- Notifiche su iPhone: partono nella forma che iPhone (da iOS 18.4) mostra da solo, senza dover svegliare l'app. Era il punto in cui si perdevano: il servizio di Apple le accettava e sul telefono non compariva niente. Gli altri telefoni continuano a riceverle come prima.
+- Prova delle notifiche: se il telefono non conferma, l'app chiede se la notifica è comparsa; se no, ne fa comparire una dal telefono stesso per capire dove si ferma, e i dati della prova restano sul sito (App per il telefono → Telefoni collegati), insieme a cosa ha risposto il servizio di notifiche all'ultimo invio.
+- Avvisi di Beds24: dove il server non sa chiudere la risposta prima di lavorare, nella richiesta di Beds24 si leggono solo il messaggio e si manda la notifica; il resto (prenotazioni, messaggi automatici, assistente) parte in una richiesta a parte, così Beds24 non resta ad aspettare.
+
 ## 1.3.5
 - Messaggi dei portali: ogni avviso di Beds24 viene trattato nella stessa richiesta, senza aspettare il giro pianificato. Si legge subito la conversazione di quella prenotazione, parte la notifica sul telefono, poi prenotazioni, messaggi automatici e assistente. Più avvisi vicini diventano un lavoro solo; se Beds24 non risponde l'avviso resta in attesa e lo riprende il giro di controllo.
 - Messaggi nei due sensi: una risposta scritta dall'app del portale compare anche qui, e la bozza che l'assistente aveva preparato decade.

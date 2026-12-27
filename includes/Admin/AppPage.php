@@ -25,7 +25,7 @@ final class AppPage {
 		} else {
 			echo '<table class="widefat striped"><tbody>';
 			foreach ( $d as $x ) {
-				echo '<tr><td><strong>' . esc_html( $x['label'] ) . '</strong><br><small>Dal ' . esc_html( $x['since'] . ' · ' . $x['user'] ) . '<br>' . esc_html( 'quiet' === $x['health'] ? '⚠ Le ultime notifiche non risultano ricevute: apri l\'app, si ricollega da sola.' : ( $x['seen'] ? 'Ultima ricevuta: ' . $x['seen'] : 'Ancora nessuna conferma di ricezione' ) ) . '</small></td><td><button type="button" class="button" data-app-do="test" data-id="' . esc_attr( $x['id'] ) . '">Manda una prova</button> <button type="button" class="button-link" data-app-do="remove" data-id="' . esc_attr( $x['id'] ) . '">Togli</button></td></tr>';
+				echo '<tr><td><strong>' . esc_html( $x['label'] ) . '</strong><br><small>Dal ' . esc_html( $x['since'] . ' · ' . $x['user'] ) . '<br>' . esc_html( 'quiet' === $x['health'] ? '⚠ Le ultime notifiche non risultano ricevute: apri l\'app, si ricollega da sola.' : ( $x['seen'] ? 'Ultima ricevuta: ' . $x['seen'] : 'Ancora nessuna conferma di ricezione' ) ) . ( '' !== $x['sent'] ? '<br>' . esc_html( $x['sent'] ) : '' ) . ( '' !== $x['diag'] ? '<br>' . esc_html( $x['diag'] ) : '' ) . '</small></td><td><button type="button" class="button" data-app-do="test" data-id="' . esc_attr( $x['id'] ) . '">Manda una prova</button> <button type="button" class="button-link" data-app-do="remove" data-id="' . esc_attr( $x['id'] ) . '">Togli</button></td></tr>';
 			}
 			echo '</tbody></table><p class="description">Hai perso un telefono? Toglilo da qui e cambia la password di WordPress.</p>';
 		}

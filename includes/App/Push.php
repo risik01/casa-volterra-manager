@@ -215,11 +215,70 @@ final class Push {
 		return true;
 	}
 
-	/** Questo telefono sa rispondere "ricevuta": da qui in poi un silenzio vuol dire che qualcosa non va. */
-	public static function can_ack( string $device ): void {
+	/**
+	 * Quando una prova non arriva, il telefono racconta com'è messo: permesso, app sulla Home, iscrizione.
+	 * Solo parole brevi e senza dati personali; serve a capire dove si ferma la notifica.
+	 *
+	 * @param array<string,mixed> $info
+	 */
+	public static function diag( string $device, array $info ): void {
 		$all = self::devices();
-		if ( isset( $all[ $device ] ) && empty( $all[ $device ]['ack'] ) ) {
-			$all[ $device ]['ack'] = true;
+		if ( ! isset( $all[ $device ] ) ) {
+			return;
+		}
+		$out = array();
+		foreach ( array( 'perm', 'home', 'sw', 'sub', 'ios', 'push', 'local', 'vista' ) as $k ) {
+			if ( isset( $info[ $k ] ) && is_scalar( $info[ $k ] ) ) {
+				$out[ $k ] = mb_substr( sanitize_text_field( (string) $info[ $k ] ), 0, 80 );
+			}
+		}
+		$all[ $device ]['diag'] = array( 'at' => time() ) + $out;
+		update_option( self::OPTION, $all, false );
+	}
+
+	/** Una riga leggibile su com'è andato l'ultimo invio a questo telefono. @param array<string,mixed> $d */
+	public static function last_line( array $d ): string {
+		if ( empty( $d['last']['at'] ) ) {
+			return '';
+		}
+		$host = (string) wp_parse_url( (string) ( $d['endpoint'] ?? '' ), PHP_URL_HOST );
+		$who  = str_contains( $host, 'apple' ) ? 'Apple' : ( str_contains( $host, 'google' ) ? 'Google' : ( str_contains( $host, 'mozilla' ) ? 'Mozilla' : 'il servizio di notifiche' ) );
+		$code = (int) $d['last']['code'];
+		return 'Ultima spedita: ' . wp_date( 'j M, H:i', (int) $d['last']['at'] ) . ' · ' . ( $code >= 200 && $code < 300 ? $who . ' l\'ha accettata (' . $code . ')' : ( $code ? $who . ' l\'ha rifiutata (' . $code . ')' : 'non è partita' ) );
+	}
+
+	/** I dati dell'ultima prova non arrivata, in una riga. @param array<string,mixed> $d */
+	public static function diag_line( array $d ): string {
+		if ( empty( $d['diag']['at'] ) ) {
+			return '';
+		}
+		$x = $d['diag'];
+		$l = array( 'perm' => 'permesso', 'home' => 'app sulla Home', 'sw' => 'servizio', 'sub' => 'iscrizione', 'ios' => 'iOS', 'push' => 'notifica dal sito', 'local' => 'notifica dal telefono', 'vista' => 'vista' );
+		$o = array();
+		foreach ( $l as $k => $name ) {
+			if ( isset( $x[ $k ] ) && '' !== $x[ $k ] ) {
+				$o[] = $name . ' ' . $x[ $k ];
+			}
+		}
+		return 'Prova del ' . wp_date( 'j M, H:i', (int) $x['at'] ) . ': ' . implode( ' · ', $o );
+	}
+
+	/** Questo telefono sa rispondere "ricevuta": da qui in poi un silenzio vuol dire che qualcosa non va. */
+	public static function can_ack( string $device, bool $can = true ): void {
+		$all = self::devices();
+		if ( ! isset( $all[ $device ] ) || $can === ! empty( $all[ $device ]['ack'] ) ) {
+			return;
+		}
+		// Un iPhone che mostra le notifiche da solo non risponde "ricevuta": il suo silenzio non è un guasto.
+		$all[ $device ] = ( $can ? array( 'ack' => true ) : array( 'ack' => false, 'lost' => 0, 'warned' => 0 ) ) + $all[ $device ];
+		update_option( self::OPTION, $all, false );
+	}
+
+	/** L'ha vista chi ha il telefono in mano: vale come ricevuta. */
+	public static function confirm( string $device ): void {
+		$all = self::devices();
+		if ( isset( $all[ $device ] ) ) {
+			$all[ $device ] = array( 'seen' => time(), 'ack' => false, 'lost' => 0, 'warned' => 0 ) + $all[ $device ];
 			update_option( self::OPTION, $all, false );
 		}
 	}
@@ -287,10 +346,18 @@ final class Push {
 		$new = empty( $n['nid'] );
 		$start = time();
 		$n['nid'] = $n['nid'] ?? bin2hex( random_bytes( 6 ) );
-		$lost = array();
-		$body = array( 'n' => $n['nid'], 'title' => mb_substr( $n['title'], 0, 120 ), 'body' => mb_substr( $n['body'], 0, 500 ), 'url' => $n['url'], 'tag' => $n['tag'], 'urgent' => ! empty( $n['urgent'] ), 'count' => Module::count() );
+		$lost   = array();
+		$answer = array(); // Cosa ha risposto il servizio di notifiche, telefono per telefono.
+		$title  = mb_substr( '' !== trim( (string) $n['title'] ) ? (string) $n['title'] : 'Casa Volterra', 0, 120 );
+		$text   = mb_substr( (string) $n['body'], 0, 500 );
+		// Forma "dichiarativa" (web_push 8030): iPhone da iOS 18.4 mostra la notifica da solo, senza dover svegliare
+		// l'app, che è il punto in cui le notifiche si perdevano. Gli altri telefoni leggono i campi di sempre, qui sotto.
+		$note   = array( 'title' => $title, 'body' => $text, 'navigate' => (string) $n['url'], 'lang' => 'it', 'tag' => (string) $n['tag'], 'silent' => false );
+		$body   = array( 'web_push' => 8030, 'notification' => $note, 'n' => $n['nid'], 'title' => $title, 'body' => $text, 'url' => $n['url'], 'tag' => $n['tag'], 'urgent' => ! empty( $n['urgent'] ), 'count' => Module::count() );
 		if ( 'clean' === ( $n['for'] ?? '' ) ) {
 			unset( $body['count'] );
+		} else {
+			$body['notification']['app_badge'] = (string) $body['count'];
 		}
 		foreach ( self::devices() as $id => $d ) {
 			if ( $only && ! in_array( $id, $only, true ) ) {
@@ -326,7 +393,8 @@ final class Push {
 			} catch ( \Throwable $e ) {
 				$r = new \WP_Error( 'cvm', $e->getMessage() );
 			}
-			$code = is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
+			$code          = is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
+			$answer[ $id ] = array( 'at' => time(), 'code' => $code );
 			if ( $code >= 200 && $code < 300 ) {
 				++$out['ok'];
 				$lost[] = $id;
@@ -352,6 +420,12 @@ final class Push {
 		foreach ( $lost as $id ) {
 			if ( ! empty( $all[ $id ]['ack'] ) && empty( $all[ $id ]['lost'] ) && (int) ( $all[ $id ]['seen'] ?? 0 ) < $start ) {
 				$all[ $id ]['lost'] = $start;
+				$ch                 = true;
+			}
+		}
+		foreach ( $answer as $id => $a ) {
+			if ( isset( $all[ $id ] ) ) {
+				$all[ $id ]['last'] = $a;
 				$ch                 = true;
 			}
 		}
