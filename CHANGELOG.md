@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.8
+- Prezzi in automatico: l'app non dice più che delle notti "aspettano il tuo sì" quando non serve nessuna approvazione. Dice quante notti sta per aggiornare da solo.
+- Prezzi in automatico: se un prezzo non è più quello consigliato (per esempio dopo la rilettura da Beds24) torna a posto da solo entro un'ora, senza aspettare il ricalcolo del mattino.
+- Registro: quando Beds24 restituisce un prezzo o un soggiorno minimo diverso da quello che gli era stato mandato viene scritto, con un giorno di esempio.
+
 ## 1.3.7
 - Notifiche su iPhone (da iOS 18.4): l'iscrizione si fa al telefono stesso e non più all'app, così la notifica compare senza che il telefono debba svegliare l'app. Alla prima apertura l'app passa da sola all'iscrizione nuova, al primo tocco.
 

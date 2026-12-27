@@ -182,6 +182,7 @@ final class Sync {
 		try {
 			$today = Util::today();
 			$days  = $adapter->fetch_rates( $today, Util::add_days( $today, (int) Settings::get( 'beds24.rates_days', 365 ) ) );
+			self::note_drift( $days, $today );
 			$n     = Rates::upsert_many( 1, $days, 'beds24', $adapter->is_simulated() );
 			self::save_state( array( 'rates_ts' => time() ) );
 			Log::info( 'beds24', 'Prezzi letti da Beds24', array( 'days' => $n ) );
@@ -189,6 +190,33 @@ final class Sync {
 		} catch ( \Throwable $e ) {
 			Log::error( 'beds24', 'Lettura prezzi non riuscita: ' . $e->getMessage() );
 			return array( 'error' => $e->getMessage() );
+		}
+	}
+
+	/**
+	 * Beds24 restituisce un prezzo o un soggiorno minimo diverso da quello che gli avevamo mandato: lo si scrive
+	 * nel registro, con un giorno di esempio, perché è il segno che un invio non è rimasto o che è stato cambiato là.
+	 *
+	 * @param array<string,array<string,mixed>> $days
+	 */
+	private static function note_drift( array $days, string $today ): void {
+		$mine = Rates::range_full( 1, $today, Util::add_days( $today, 800 ) );
+		$n    = 0;
+		$ex   = '';
+		foreach ( $days as $d => $v ) {
+			$r = $mine[ $d ] ?? null;
+			if ( ! $r || null === $r['price'] || '' === $r['pushed_hash'] || Pricing\ChannelPricing::hash( $r['price'], $r['min_stay'] ) !== $r['pushed_hash'] ) {
+				continue; // Mai mandato, o cambiato qui dopo l'ultimo invio.
+			}
+			$price = $v['price'] ?? null;
+			$stay  = $v['min_stay'] ?? null;
+			if ( null === $price || abs( (float) $price - (float) $r['price'] ) >= 0.01 || (int) $stay !== (int) $r['min_stay'] ) {
+				++$n;
+				$ex = '' !== $ex ? $ex : sprintf( '%s: mandato %s (minimo %d), Beds24 dice %s (minimo %d)', $d, $r['price'], (int) $r['min_stay'], null === $price ? 'nessun prezzo' : $price, (int) $stay );
+			}
+		}
+		if ( $n ) {
+			Log::warning( 'beds24', 'Beds24 ha prezzi diversi da quelli mandati', array( 'giorni' => $n, 'esempio' => $ex ) );
 		}
 	}
 

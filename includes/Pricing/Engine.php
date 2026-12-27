@@ -409,6 +409,27 @@ final class Engine {
 	}
 
 	/**
+	 * In automatico: i cambi che partono senza chiedere. Restano fuori quelli oltre la soglia "chiedimi comunque".
+	 *
+	 * @param array<string,array<string,mixed>> $changes
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function without_asking( array $changes ): array {
+		$ask = (float) Settings::get( 'pricing.auto_ask_pct', 0 );
+		return $ask > 0 ? array_filter( $changes, static fn( $r ) => ! ( $r['current'] > 0 ) || abs( (float) $r['price'] - (float) $r['current'] ) / (float) $r['current'] * 100 <= $ask ) : $changes;
+	}
+
+	/**
+	 * Le proposte che aspettano davvero un sì: tutte se i prezzi si approvano, solo quelle oltre la soglia se cambiano da soli.
+	 *
+	 * @param array<string,array<string,mixed>> $changes
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function waiting( array $changes ): array {
+		return 'auto' === self::mode() ? array_diff_key( $changes, self::without_asking( $changes ) ) : $changes;
+	}
+
+	/**
 	 * Applica le proposte (tutte o solo i giorni indicati) e le manda a Beds24 con i prezzi dei portali.
 	 *
 	 * @param string[]|null $only
@@ -496,8 +517,7 @@ final class Engine {
 		);
 		$wait = count( $changes );
 		if ( 'auto' === self::mode() && $changes ) {
-			$ask     = (float) Settings::get( 'pricing.auto_ask_pct', 0 );
-			$changes = $ask > 0 ? array_filter( $changes, static fn( $r ) => ! ( $r['current'] > 0 ) || abs( (float) $r['price'] - (float) $r['current'] ) / (float) $r['current'] * 100 <= $ask ) : $changes;
+			$changes = self::without_asking( $changes );
 			$wait   -= count( $changes );
 			$applied = $changes ? self::apply( array_keys( $changes ), $results ) : $applied;
 			if ( $applied['applied'] && Settings::get( 'pricing.email_summary', false ) ) {

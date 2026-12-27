@@ -5,6 +5,7 @@ use CVM\Log;
 use CVM\Modules;
 use CVM\Repo\Events;
 use CVM\Settings;
+use CVM\Util;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,6 +19,7 @@ final class Module {
 	public static function init(): void {
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
 		add_action( 'cvm_daily_tasks', array( self::class, 'daily' ), 20 );
+		add_action( 'cvm_tick', array( self::class, 'catch_up' ), 40 );
 		add_action( Radar::HOOK, array( self::class, 'radar_job' ) );
 		add_action( self::RECALC_HOOK, array( self::class, 'recalc_job' ) );
 		foreach ( array( 'cvm_booking_created', 'cvm_booking_updated', 'cvm_booking_cancelled', 'cvm_events_changed' ) as $hook ) {
@@ -41,6 +43,24 @@ final class Module {
 		if ( Modules::enabled( 'beds24' ) ) {
 			Publisher::resync();
 		}
+	}
+
+	/**
+	 * Con i prezzi in automatico niente resta indietro fino al mattino: se un prezzo non è più quello consigliato
+	 * (per esempio dopo la rilettura da Beds24) si rimette a posto da solo, al massimo una volta l'ora.
+	 */
+	public static function catch_up(): void {
+		if ( 'auto' !== Engine::mode() || get_transient( 'cvm_pricing_catchup' ) ) {
+			return;
+		}
+		set_transient( 'cvm_pricing_catchup', 1, HOUR_IN_SECONDS );
+		$t    = Util::today();
+		$todo = Engine::without_asking( Engine::changes( Engine::stored( $t, Util::add_days( $t, max( 30, (int) Settings::get( 'pricing.horizon_days', 365 ) ) ) ) ) );
+		if ( ! $todo ) {
+			return;
+		}
+		$r = Engine::apply( array_keys( $todo ) );
+		Log::info( 'pricing', 'Prezzi riallineati da soli', array( 'days' => $r['applied'], 'pushed' => $r['pushed'] ) );
 	}
 
 	public static function radar_job(): void {

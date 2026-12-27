@@ -653,7 +653,7 @@
 				own('messaggi') ? null : item('#/messaggi', 'messaggi', 'Messaggi', ''),
 				own('ospiti') ? null : item('#/ospiti', 'ospiti', 'Ospiti', 'Check-in, schedine, documenti'),
 				own('statistiche') ? null : item('#/statistiche', 'statistiche', 'Statistiche', d.month),
-				d.prices === null || own('prezzi') ? null : item('#/prezzi', 'prezzi', 'Prezzi', many(d.prices, 'Una notte aspetta il tuo sì', 'notti aspettano il tuo sì', 'Niente da approvare')),
+				d.prices === null || own('prezzi') ? null : item('#/prezzi', 'prezzi', 'Prezzi', d.prices ? many(d.prices, 'Una notte aspetta il tuo sì', 'notti aspettano il tuo sì', '') : (d.soon ? many(d.soon, 'Una notte da aggiornare: lo faccio da solo', 'notti da aggiornare: lo faccio da solo', '') : (d.pmode === 'auto' ? 'Cambiano da soli' : 'Niente da approvare'))),
 				d.cleaning && !own('pulizie') ? item('#/pulizie', 'pulizie', 'Pulizie', '') : null,
 				d.reviews === null ? null : item('#/recensioni', 'recensioni', 'Recensioni', many(d.reviews, 'Una recensione', 'recensioni', 'Ancora nessuna')),
 				d.articles === null ? null : item('#/articoli', 'articoli', 'Articoli da approvare', d.articles ? '' : 'Nessuna bozza', d.articles),
@@ -747,7 +747,7 @@
 		return get('app/prices').then(function (d) {
 			frame('Prezzi', home('prezzi'), up('prezzi'));
 			var how = priceMode(d);
-			if (!d.days.length) { return [how, h('p', { cls: 'empty', text: d.mode === 'off' ? 'I prezzi dinamici sono spenti: li decidi tu dal calendario.' : 'Nessuna proposta in attesa: i prezzi sono già quelli consigliati.' }), h('div', { cls: 'acts' }, h('a', { cls: 'btn', href: '#/calendario', text: 'Cambia un prezzo a mano' }))]; }
+			if (!d.days.length) { return [how, h('p', { cls: 'empty', text: d.mode === 'off' ? 'I prezzi dinamici sono spenti: li decidi tu dal calendario.' : (d.soon ? many(d.soon, 'Una notte ha', 'notti hanno', '') + ' un prezzo consigliato diverso da quello di adesso: lo aggiorno da solo entro un\'ora, non serve il tuo sì.' : 'Nessuna proposta in attesa: i prezzi sono già quelli consigliati.') }), h('div', { cls: 'acts' }, h('a', { cls: 'btn', href: '#/calendario', text: 'Cambia un prezzo a mano' }))]; }
 			var out = [how, h('h2', { text: many(d.days.length, 'Una notte da approvare', 'notti da approvare', '') }), h('p', { cls: 'note', text: 'I prezzi che approvi vanno subito sul sito e sui portali.' })], by = {}, order = [];
 			d.days.forEach(function (x) { if (!by[x.month]) { by[x.month] = []; order.push(x.month); } by[x.month].push(x); });
 			order.forEach(function (m, i) {

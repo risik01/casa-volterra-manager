@@ -138,7 +138,7 @@ final class Rest {
 		$next = array_values( array_filter( $rows, static fn( $b ) => $b['arrival'] > $t ) );
 		$m    = substr( $t, 0, 7 );
 		$mon  = Report::sum( Report::pick( Report::data()['stays'], $m ) );
-		$wait = Modules::enabled( 'pricing' ) ? count( self::proposals() ) : 0;
+		$wait = Modules::enabled( 'pricing' ) ? count( Engine::waiting( self::proposals() ) ) : 0;
 		$seen = (int) get_user_meta( get_current_user_id(), 'cvm_notices_seen', true );
 		return self::ok(
 			array(
@@ -362,7 +362,9 @@ final class Rest {
 		return self::ok(
 			array(
 				'month'    => ucfirst( wp_date( 'F' ) ) . ': ' . Util::money( $m['revenue'] ),
-				'prices'   => Modules::enabled( 'pricing' ) ? count( self::proposals() ) : null,
+				'prices'   => Modules::enabled( 'pricing' ) ? count( Engine::waiting( self::proposals() ) ) : null,
+				'soon'     => Modules::enabled( 'pricing' ) ? count( self::proposals() ) - count( Engine::waiting( self::proposals() ) ) : 0,
+				'pmode'    => Modules::enabled( 'pricing' ) ? Engine::mode() : 'off',
 				'articles' => self::editor() ? count( Articles::drafts() ) : null,
 				'reviews'  => Modules::enabled( 'guests' ) ? count( Reviews::all() ) : null,
 				'site'     => current_user_can( 'manage_options' ) ? count( Audit::bad() ) : null,
@@ -492,11 +494,12 @@ final class Rest {
 
 	public static function prices(): \WP_REST_Response {
 		$out = array();
-		foreach ( self::proposals() as $d => $r ) {
+		$all = self::proposals();
+		foreach ( Engine::waiting( $all ) as $d => $r ) {
 			$ts    = (int) strtotime( $d . ' 12:00 UTC' );
 			$out[] = array( 'day' => $d, 'month' => ucfirst( wp_date( 'F Y', $ts ) ), 'label' => ucfirst( wp_date( 'D j', $ts ) ), 'now' => null === $r['current'] ? '' : Util::money( (float) $r['current'] ), 'price' => Util::money( (float) $r['price'] ), 'up' => null !== $r['current'] ? (float) $r['price'] <=> (float) $r['current'] : 0, 'min' => (int) $r['min_stay'], 'min_now' => (int) ( $r['current_min_stay'] ?? 0 ) );
 		}
-		return self::ok( array( 'days' => $out, 'mode' => Engine::mode(), 'ask' => (float) Settings::get( 'pricing.auto_ask_pct', 0 ), 'min' => Util::money( (float) Settings::get( 'pricing.absolute_min', 60 ) ), 'step' => (int) Settings::get( 'pricing.max_change_pct', 20 ) ) );
+		return self::ok( array( 'days' => $out, 'soon' => count( $all ) - count( $out ), 'mode' => Engine::mode(), 'ask' => (float) Settings::get( 'pricing.auto_ask_pct', 0 ), 'min' => Util::money( (float) Settings::get( 'pricing.absolute_min', 60 ) ), 'step' => (int) Settings::get( 'pricing.max_change_pct', 20 ) ) );
 	}
 
 	public static function articles(): \WP_REST_Response {
