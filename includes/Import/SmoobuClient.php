@@ -144,6 +144,7 @@ final class SmoobuClient {
 				'page'             => $page,
 				'pageSize'         => 100,
 				'showCancellation' => 'true',
+				'includePriceElements' => 'true',
 			);
 			if ( '' !== $apartment_id ) {
 				$query['apartmentId'] = $apartment_id;

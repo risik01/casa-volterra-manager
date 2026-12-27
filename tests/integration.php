@@ -206,7 +206,7 @@ check( 2 === count( $captured ), 'Smoobu: due pagine lette' );
 $h = $captured[0]['headers'];
 check( isset( $h['X-API-Key'], $h['X-Timestamp'], $h['X-Nonce'], $h['X-Signature'] ) && ! isset( $h['Api-Key'] ), 'Smoobu: header HMAC presenti, niente Api-Key' );
 $u = $captured[0]['url'];
-check( str_contains( $u, '?from=2025-01-01&page=1&pageSize=100&showCancellation=true&to=' ), 'Smoobu: query ordinata nell\'URL', $u );
+check( str_contains( $u, '?from=2025-01-01&includePriceElements=true&page=1&pageSize=100&showCancellation=true&to=' ), 'Smoobu: query ordinata nell\'URL', $u );
 $expected_sig = SmoobuClient::sign( SmoobuClient::canonical_string( 'GET', '/api/reservations', (string) wp_parse_url( $u, PHP_URL_QUERY ), $h['X-Timestamp'], $h['X-Nonce'], '', 'KEY' ), 'SECRET' );
 check( $expected_sig === $h['X-Signature'], 'Smoobu: firma coerente con la richiesta inviata' );
 check( 3 === $stats['created'] && 1 === $stats['skipped'], 'Smoobu: 3 importate, la futura saltata', $stats );

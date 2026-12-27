@@ -206,7 +206,7 @@ final class Vault {
 		self::put( array( 'phones' => array_slice( $all, -5, null, true ) ) );
 		setcookie( self::PHONE, $id . '.' . $sec, array( 'expires' => time() + self::DAYS * DAY_IN_SECONDS, 'path' => '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
 		if ( $new ) {
-			self::tell( 'Un telefono ora entra con il solo codice', array( 'Vale ' . self::DAYS . ' giorni, solo su quel telefono. Per toglierlo: Ospiti → archivio → Sicurezza → Dimentica i telefoni.' ) );
+			self::tell( 'Un telefono ora entra con il solo codice', array( 'Vale ' . self::DAYS . ' giorni, solo su quel telefono. Per toglierlo: Adempimenti → archivio → Sicurezza → Dimentica i telefoni.' ) );
 		}
 	}
 

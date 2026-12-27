@@ -1,0 +1,209 @@
+<?php
+namespace CVM\Stats;
+
+use CVM\Channels;
+use CVM\Checkin\History;
+use CVM\Checkin\Store;
+use CVM\Guests\Store as Guests;
+use CVM\Installer;
+use CVM\Repo\Bookings;
+use CVM\Settings;
+use CVM\Util;
+
+defined( 'ABSPATH' ) || exit;
+
+/** I conti delle prenotazioni. Tutto è assegnato al giorno di arrivo. */
+final class Report {
+
+	/** Ordine e colori fissi: un portale ha sempre lo stesso, qualunque filtro sia attivo. */
+	public const CHANNELS = array( 'airbnb' => '#f47230', 'booking' => '#257de0', 'vrbo' => '#008a17', 'expedia' => '#f2a600', 'direct' => '#6a4ce2', 'other' => '#8a8f98' );
+
+	/** @var array<string,mixed>|null */
+	private static ?array $data = null;
+
+	public static function reset(): void {
+		self::$data = null;
+	}
+
+	public static function channel( string $c ): string {
+		return isset( self::CHANNELS[ $c ] ) ? $c : 'other';
+	}
+
+	/**
+	 * Una riga per soggiorno, senza doppioni tra Smoobu e Beds24.
+	 *
+	 * @return array{stays:array<int,array<string,mixed>>,cancelled:array<int,array<string,mixed>>,orphans:array<int,array<string,mixed>>}
+	 */
+	public static function data(): array {
+		if ( null !== self::$data ) {
+			return self::$data;
+		}
+		global $wpdb;
+		$all   = (array) $wpdb->get_results( 'SELECT id, uid, source, channel, channel_ref, unit_id, status, arrival, departure, nights, adults, children, first_name, last_name, email, country, lang, total, commission, booked_at, quote FROM ' . Bookings::table() . " WHERE is_simulated = 0 AND status IN ('confirmed','cancelled') AND channel <> 'block' AND uid NOT LIKE 'test:%' ORDER BY arrival", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$money = Money::all();
+		$check = array_column( (array) $wpdb->get_results( 'SELECT booking_id, summary, tax_paid, tax_refunded FROM ' . Installer::table( 'checkins' ), ARRAY_A ), null, 'booking_id' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$old   = array();
+		foreach ( History::all() as $h ) {
+			if ( null !== $h['amount'] || ! isset( $old[ $h['arrival'] ] ) ) {
+				$old[ $h['arrival'] ] = $h;
+			}
+		}
+		$twins = array();
+		foreach ( $all as $b ) {
+			if ( 'confirmed' === $b['status'] ) {
+				$twins[ $b['arrival'] . '|' . $b['departure'] ][] = $b;
+			}
+		}
+		$stays = array();
+		foreach ( Bookings::dedupe( array_merge( ...array_values( $twins ) ?: array( array() ) ) ) as $b ) {
+			$stays[] = self::stay( $b, $twins[ $b['arrival'] . '|' . $b['departure'] ], $money, $check, $old );
+		}
+		$gone = array();
+		foreach ( $all as $b ) {
+			$k = $b['arrival'] . '|' . $b['departure'];
+			if ( 'cancelled' === $b['status'] && ! isset( $gone[ $k . '|' . mb_strtolower( $b['last_name'] ) ] ) ) {
+				$same = array_filter( $twins[ $k ] ?? array(), static fn( $t ) => mb_strtolower( $t['last_name'] ) === mb_strtolower( $b['last_name'] ) );
+				if ( ! $same ) { // Spostata da un collegamento all'altro non vuol dire cancellata.
+					$gone[ $k . '|' . mb_strtolower( $b['last_name'] ) ] = array( 'arrival' => $b['arrival'], 'channel' => self::channel( $b['channel'] ) );
+				}
+			}
+		}
+		$orphans = array();
+		foreach ( $old as $h ) { // Tassa pagata per un arrivo che qui non ha una prenotazione.
+			$orphans[] = array( 'arrival' => $h['arrival'], 'channel' => self::channel( Channels::detect( (string) $h['channel'] ) ), 'tax' => (float) $h['amount'], 'name' => $h['name'], 'paying' => (int) $h['paying'], 'exempt' => (int) $h['exempt'], 'taxed' => (int) $h['paying'] * (int) $h['nights'] );
+		}
+		self::$data = array( 'stays' => $stays, 'cancelled' => array_values( $gone ), 'orphans' => array_values( array_filter( $orphans, static fn( $o ) => $o['tax'] > 0 ) ) );
+		return self::$data;
+	}
+
+	/**
+	 * @param array<string,mixed> $b
+	 * @param array<int,array<string,mixed>> $twins
+	 * @param array<string,array<string,mixed>> $money
+	 * @param array<int|string,array<string,mixed>> $check
+	 * @param array<string,array<string,mixed>> $old
+	 * @return array<string,mixed>
+	 */
+	private static function stay( array $b, array $twins, array $money, array $check, array &$old ): array {
+		$m     = array();
+		$gross = (float) $b['total'];
+		$comm  = (float) $b['commission'];
+		$ci    = null;
+		foreach ( $twins as $t ) {
+			$m     = $m ?: ( $money[ $t['uid'] ] ?? array() );
+			$gross = $gross > 0 ? $gross : (float) $t['total'];
+			$comm  = $comm > 0 ? $comm : (float) $t['commission'];
+			$ci    = $ci ?? $check[ $t['id'] ] ?? null;
+			foreach ( array( 'adults', 'lang', 'country', 'booked_at' ) as $k ) {
+				$b[ $k ] = $b[ $k ] ?: $t[ $k ];
+			}
+		}
+		$clean = isset( $m['cleaning'] ) ? (float) $m['cleaning'] : null;
+		foreach ( (array) ( json_decode( (string) $b['quote'], true )['lines'] ?? array() ) as $l ) {
+			if ( 'cleaning' === ( $l['key'] ?? '' ) ) {
+				$clean = (float) ( $l['amount'] ?? 0 );
+			}
+		}
+		$ch   = self::channel( (string) $b['channel'] );
+		$how  = 'vera';
+		$pct  = (float) Settings::get( "channels.{$ch}.commission", 0 );
+		if ( $comm <= 0 ) {
+			if ( isset( $m['commission'] ) && (float) $m['commission'] > 0 ) {
+				$comm = (float) $m['commission'];
+			} elseif ( 'direct' === $ch ) {
+				$comm = 0.0;
+			} elseif ( $pct > 0 ) {
+				$comm = round( $gross * $pct / 100, 2 );
+				$how  = 'stima';
+			} else {
+				$comm = 0.0;
+				$how  = 'manca';
+			}
+		}
+		$h   = $old[ $b['arrival'] ] ?? null;
+		unset( $old[ $b['arrival'] ] );
+		$sum = (array) json_decode( (string) ( $ci['summary'] ?? '' ), true );
+		$new = $ci && (float) $ci['tax_paid'] > 0;
+		return array(
+			'id'       => (int) $b['id'],
+			'arrival'  => $b['arrival'],
+			'departure' => $b['departure'],
+			'nights'   => (int) $b['nights'],
+			'guests'   => (int) $b['adults'] + (int) $b['children'],
+			'name'     => trim( $b['first_name'] . ' ' . $b['last_name'] ) ?: 'Ospite',
+			'email'    => Guests::real_email( (string) $b['email'] ),
+			'lang'     => strtolower( substr( (string) $b['lang'], 0, 2 ) ),
+			'channel'  => $ch,
+			'gross'    => round( $gross, 2 ),
+			'cleaning' => $clean,
+			'extras'   => isset( $m['extras'] ) ? (float) $m['extras'] : null,
+			'discount' => isset( $m['discount'] ) ? (float) $m['discount'] : null,
+			'commission' => $comm,
+			'how'      => $how,
+			'net'      => round( $gross - $comm, 2 ),
+			'tax'      => $new ? (float) $ci['tax_paid'] - (float) $ci['tax_refunded'] : ( $h && null !== $h['amount'] ? (float) $h['amount'] : null ),
+			'paying'   => $new ? (int) ( $sum['paying'] ?? 0 ) : (int) ( $h['paying'] ?? 0 ),
+			'exempt'   => $new ? (int) array_sum( array_map( 'intval', (array) ( $sum['exempt'] ?? array() ) ) ) : (int) ( $h['exempt'] ?? 0 ),
+			'taxed'    => $new ? (int) ( $sum['paying'] ?? 0 ) * (int) ( $sum['nights'] ?? 0 ) : (int) ( $h['paying'] ?? 0 ) * (int) ( $h['nights'] ?? 0 ),
+			'lead'     => $b['booked_at'] ? max( 0, Util::nights( substr( (string) $b['booked_at'], 0, 10 ), $b['arrival'] ) ) : null,
+		);
+	}
+
+	/** @return int[] */
+	public static function years(): array {
+		$d = self::data();
+		$y = array_unique( array_map( static fn( $r ) => (int) substr( $r['arrival'], 0, 4 ), array_merge( $d['stays'], $d['orphans'] ) ) );
+		rsort( $y );
+		return array_values( $y );
+	}
+
+	/** @param array<int,array<string,mixed>> $rows @return array<int,array<string,mixed>> */
+	public static function pick( array $rows, string $prefix = '', string $channel = '' ): array {
+		return array_values( array_filter( $rows, static fn( $r ) => ( '' === $prefix || str_starts_with( $r['arrival'], $prefix ) ) && ( '' === $channel || $channel === $r['channel'] ) ) );
+	}
+
+	/** @param array<int,array<string,mixed>> $rows @param array<int,array<string,mixed>> $orphans @return array<string,float|int> */
+	public static function sum( array $rows, array $orphans = array(), int $cancelled = 0 ): array {
+		$s = array( 'n' => count( $rows ), 'cancelled' => $cancelled );
+		foreach ( array( 'nights', 'guests', 'gross', 'cleaning', 'extras', 'discount', 'commission', 'net', 'tax', 'paying', 'exempt', 'taxed' ) as $k ) {
+			$s[ $k ] = round( (float) array_sum( array_map( 'floatval', array_column( $rows, $k ) ) ), 2 );
+		}
+		foreach ( array( 'tax', 'paying', 'exempt', 'taxed' ) as $k ) {
+			$s[ $k ] += array_sum( array_column( $orphans, $k ) );
+		}
+		$s['with_cleaning'] = count( array_filter( $rows, static fn( $r ) => (float) $r['cleaning'] > 0 ) );
+		$s['estimated']     = count( array_filter( $rows, static fn( $r ) => 'stima' === $r['how'] ) );
+		$s['unknown']       = count( array_filter( $rows, static fn( $r ) => 'manca' === $r['how'] && $r['gross'] > 0 ) );
+		$s['adr']           = $s['nights'] ? round( ( $s['gross'] - $s['cleaning'] ) / $s['nights'], 2 ) : 0.0;
+		$s['stay']          = $s['n'] ? round( $s['nights'] / $s['n'], 1 ) : 0.0;
+		$s['cost']          = round( (float) Settings::get( 'stats.cleaning_cost', 0 ) * $s['n'], 2 );
+		return $s;
+	}
+
+	/** Notti occupate mese per mese, contate nel mese in cui si dorme. @return array<string,int> */
+	public static function slept(): array {
+		$o = array();
+		foreach ( self::data()['stays'] as $r ) {
+			for ( $d = $r['arrival'], $i = 0; $d < $r['departure'] && $i < 400; $d = Util::add_days( $d, 1 ), $i++ ) {
+				$m       = substr( $d, 0, 7 );
+				$o[ $m ] = ( $o[ $m ] ?? 0 ) + 1;
+			}
+		}
+		return $o;
+	}
+
+	/** Chi è venuto più di una volta. @return array<int,array{name:string,times:int,gross:float,last:string}> */
+	public static function returning(): array {
+		$g = array();
+		foreach ( self::data()['stays'] as $r ) {
+			$k = $r['email'] ?: mb_strtolower( $r['name'] );
+			if ( ! str_contains( $r['name'], ' ' ) && ! $r['email'] ) {
+				continue; // Solo il nome non basta a dire che è la stessa persona.
+			}
+			$g[ $k ] = array( 'name' => $r['name'], 'times' => ( $g[ $k ]['times'] ?? 0 ) + 1, 'gross' => ( $g[ $k ]['gross'] ?? 0 ) + $r['gross'], 'last' => $r['arrival'] );
+		}
+		$g = array_values( array_filter( $g, static fn( $x ) => $x['times'] > 1 ) );
+		usort( $g, static fn( $a, $b ) => $b['times'] <=> $a['times'] ?: $b['gross'] <=> $a['gross'] );
+		return $g;
+	}
+}

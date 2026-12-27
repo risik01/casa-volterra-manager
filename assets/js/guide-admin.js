@@ -120,7 +120,7 @@
 				field('lockbox_code', 'Codice della cassetta', 'text', 'Salvato cifrato. Quando lo cambi qui, tutte le guide si aggiornano subito.'),
 				field('code_hours', 'Mostralo da (ore prima del check-in)', 'number', 'Dopo il check-out il codice sparisce.'),
 				field('wifi_name', 'Rete Wi-Fi'), field('wifi_password', 'Password Wi-Fi', 'text', 'Salvata cifrata.'),
-				row('Sblocco', el('label', {}, unlock, ' La guida si apre solo dopo lo sblocco'), 'Per ora la sblocchi tu dalla scheda Ospiti. Con il check-in online succederà da sola, a documenti e tassa completati.')))),
+				row('Sblocco', el('label', {}, unlock, ' La guida si apre solo dopo lo sblocco'), 'Per ora la sblocchi tu dalla scheda Adempimenti. Con il check-in online succederà da sola, a documenti e tassa completati.')))),
 			el('section', { className: 'cvm-card' }, el('h2', { text: 'Chat nella guida' }), el('p', { text: 'Risponde da sola, con le stesse schede dei messaggi (Messaggi → Assistente). Non conosce codici e password. Quello che non sa o non può decidere lo passa a te, con email e notifica.' }), el('table', { className: 'form-table' }, el('tbody', {},
 				field('chat_name', 'Nome dell\'assistente'), field('chat_max', 'Domande al giorno per prenotazione', 'number', 'Ogni domanda usa un po\' di credito Anthropic. Le urgenze ti arrivano anche oltre il limite.')))),
 			el('section', { className: 'cvm-card' }, el('h2', { text: 'Lingue' }), el('table', { className: 'form-table' }, el('tbody', {}, row('Lingua in cui scrivi', src), row('Traduci in', ls, 'La lingua giusta si sceglie da sola: portale, Paese, prefisso, browser. L\'ospite può cambiarla.')))),

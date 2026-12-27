@@ -22,10 +22,11 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Admin {
 
-	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-messages', 'cvm-checkin', 'cvm-guests', 'cvm-golive', 'cvm-app', 'cvm-cleaning', 'cvm-tv', 'cvm-articles', 'cvm-site', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools', 'cvm-audit', 'cvm-backup' );
+	public const PAGES = array( 'cvm-calendar', 'cvm-dashboard', 'cvm-bookings', 'cvm-stats', 'cvm-messages', 'cvm-checkin', 'cvm-guests', 'cvm-golive', 'cvm-app', 'cvm-cleaning', 'cvm-tv', 'cvm-articles', 'cvm-site', 'cvm-guide', 'cvm-pricing', 'cvm-direct', 'cvm-connections', 'cvm-modules', 'cvm-settings', 'cvm-tools', 'cvm-audit', 'cvm-backup' );
 
 	public static function init(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
+		StatsPage::init();
 		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
 		add_action( 'admin_post_cvm_save_settings', array( self::class, 'save_settings' ) );
 		add_action( 'admin_post_cvm_save_secrets', array( self::class, 'save_secrets' ) );
@@ -59,11 +60,12 @@ final class Admin {
 		add_submenu_page( 'cvm-calendar', 'Calendario', 'Calendario', Installer::CAP_CALENDAR, 'cvm-calendar', array( Pages::class, 'calendar' ) );
 		add_submenu_page( 'cvm-calendar', 'Cruscotto', 'Cruscotto', Installer::CAP_MANAGE, 'cvm-dashboard', array( Pages::class, 'dashboard' ) );
 		add_submenu_page( 'cvm-calendar', 'Prenotazioni', 'Prenotazioni', Installer::CAP_MANAGE, 'cvm-bookings', array( Pages::class, 'bookings' ) );
+		add_submenu_page( 'cvm-calendar', 'Statistiche', 'Statistiche', Installer::CAP_MANAGE, 'cvm-stats', array( StatsPage::class, 'render' ) );
 		if ( Modules::enabled( 'messages' ) ) {
 			add_submenu_page( 'cvm-calendar', 'Messaggi', 'Messaggi', Installer::CAP_MANAGE, 'cvm-messages', array( MessagesPage::class, 'render' ) );
 		}
 		if ( Modules::enabled( 'checkin' ) ) {
-			add_submenu_page( 'cvm-calendar', 'Ospiti', 'Ospiti', Installer::CAP_MANAGE, 'cvm-checkin', array( CheckinPage::class, 'render' ) );
+			add_submenu_page( 'cvm-calendar', 'Adempimenti', 'Adempimenti', Installer::CAP_MANAGE, 'cvm-checkin', array( CheckinPage::class, 'render' ) );
 		}
 		add_submenu_page( 'cvm-calendar', 'Messa in servizio', GoLive::live() ? 'Messa in servizio' : 'Messa in servizio ●', Installer::CAP_MANAGE, 'cvm-golive', array( GoLivePage::class, 'render' ) );
 		if ( Modules::enabled( 'cleaning' ) ) {
@@ -148,6 +150,9 @@ final class Admin {
 		} else {
 			wp_enqueue_script( 'cvm-admin', CVM_URL . 'assets/js/admin.js', array(), CVM_VERSION, true );
 			wp_localize_script( 'cvm-admin', 'CVM_ADMIN', $common );
+			if ( 'cvm-stats' === $page ) {
+				wp_enqueue_script( 'cvm-stats-admin', CVM_URL . 'assets/js/stats-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
+			}
 			if ( in_array( $page, array( 'cvm-direct', 'cvm-bookings', 'cvm-pricing' ), true ) ) {
 				wp_enqueue_script( 'cvm-direct-admin', CVM_URL . 'assets/js/direct-admin.js', array( 'cvm-admin' ), CVM_VERSION, true );
 			}

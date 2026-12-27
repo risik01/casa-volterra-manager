@@ -426,7 +426,7 @@ final class Module {
 		$s    = self::state();
 		if ( 'chiave' === $what ) {
 			if ( ! Vault::open() ) {
-				wp_die( 'Prima apri l\'archivio protetto con il codice dell\'app authenticator: Ospiti → Ricevute. Poi torna qui.', '', array( 'response' => 403, 'back_link' => true ) );
+				wp_die( 'Prima apri l\'archivio protetto con il codice dell\'app authenticator: Adempimenti → Ricevute. Poi torna qui.', '', array( 'response' => 403, 'back_link' => true ) );
 			}
 			$t = "Chiave di ripristino di " . home_url() . "\r\nServe solo se il sito va ricreato altrove: queste righe sostituiscono quelle uguali in wp-config.php.\r\nTienila lontana dalla copia di sicurezza: insieme aprono i documenti degli ospiti.\r\n\r\n";
 			foreach ( array( 'AUTH_KEY', 'SECURE_AUTH_KEY', 'LOGGED_IN_KEY', 'NONCE_KEY', 'AUTH_SALT', 'SECURE_AUTH_SALT', 'LOGGED_IN_SALT', 'NONCE_SALT', 'CVM_SECRET_KEY' ) as $k ) {

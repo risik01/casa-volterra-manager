@@ -244,7 +244,7 @@
 	}
 	function photos(d, id, doIt) {
 		var c = d.checkin;
-		if (!c.open) { return c.vault ? unlock('Per vedere le foto e accettare serve il codice.') : h('p', { cls: 'note warn', text: 'Attiva prima l\'archivio protetto sul sito, in Ospiti → Ricevute.' }); }
+		if (!c.open) { return c.vault ? unlock('Per vedere le foto e accettare serve il codice.') : h('p', { cls: 'note warn', text: 'Attiva prima l\'archivio protetto sul sito, in Adempimenti → Ricevute.' }); }
 		return h('div', { cls: 'box draft' }, h('h3', { text: 'Controlla il documento' }), c.flags.map(function (f) { return h('p', { cls: 'note warn', text: f }); }),
 			c.photos.length ? h('div', { cls: 'pics' }, c.photos.map(function (p) { return h('figure', {}, h('figcaption', { text: p.label }), h('a', { href: p.src, target: '_blank', rel: 'noopener' }, h('img', { src: p.src, alt: p.label + ' del documento' }))); })) : h('p', { cls: 'why', text: 'Nessuna foto salvata.' }),
 			h('div', { cls: 'acts' }, btn('Falle rifare', function (x) { ask('Le foto di adesso si cancellano e l\'ospite dovrà rifarle. Continuare?', 'Falle rifare', function () { doIt('doc-redo')(x); }); }), btn('Accetta e manda tutto', doIt('identify'), 'main')));

@@ -19,7 +19,7 @@ use CVM\Vault;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Casa Volterra → Ospiti: chi ha fatto il check-in, documenti, Polizia, Comune, tassa. Tutto in una pagina. */
+/** Casa Volterra → Adempimenti: chi ha fatto il check-in, documenti, Polizia, Comune, tassa. Tutto in una pagina. */
 final class CheckinPage {
 
 	private const TABS = array( 'arrivi' => 'Cruscotto', 'ricevute' => 'Ricevute', 'tassa' => 'Registro tassa', 'collegamenti' => 'Collegamenti', 'opzioni' => 'Impostazioni' );
@@ -38,7 +38,7 @@ final class CheckinPage {
 		$tab  = isset( self::TABS[ $tab ] ) ? $tab : 'arrivi';
 		$open = isset( $_GET['booking'] ) ? Bookings::find( (int) $_GET['booking'] ) : null;
 		// phpcs:enable
-		echo '<div class="wrap cvm-wrap cvm-checkin"><div class="cvm-head"><h1 class="cvm-title">Ospiti</h1><span class="cvm-subtitle">Check-in online, documenti, Polizia e Comune</span></div><hr class="wp-header-end">';
+		echo '<div class="wrap cvm-wrap cvm-checkin"><div class="cvm-head"><h1 class="cvm-title">Adempimenti</h1><span class="cvm-subtitle">Check-in, documenti, Polizia, Comune e tassa di soggiorno</span></div><hr class="wp-header-end">';
 		Admin::sim_banner();
 		echo '<nav class="nav-tab-wrapper cvm-navtabs">';
 		$tabs = Modules::enabled( 'compliance' ) ? self::TABS : array_diff_key( self::TABS, array( 'ricevute' => 1, 'collegamenti' => 1 ) );

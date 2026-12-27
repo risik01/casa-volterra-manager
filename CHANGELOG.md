@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+- Nuova sezione **Statistiche**: incassato, commissioni, quanto resta, pulizie, tassa di soggiorno, notti, occupazione e prezzo medio, per portale, mese e anno; elenco ospite per ospite e file per Excel.
+- Import completo da Smoobu dalla prima prenotazione, con pulizie, supplementi e commissioni. Resta anche dopo la disdetta.
+- La pagina "Ospiti" ora si chiama **Adempimenti**.
+
 ## 1.0.6
 - Ospiti: nel cruscotto si vede se Polizia e Comune sono collegati e se l'invio è automatico, e si cambia da lì.
 

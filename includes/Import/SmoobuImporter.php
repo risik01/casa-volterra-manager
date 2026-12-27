@@ -37,6 +37,7 @@ final class SmoobuImporter {
 				continue;
 			}
 			$res = Bookings::upsert( $b );
+			\CVM\Stats\Money::from_list( $b['uid'], $r );
 			if ( 'unchanged' !== $res['change'] ) {
 				$news[] = $res;
 			}

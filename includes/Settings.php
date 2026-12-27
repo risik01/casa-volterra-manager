@@ -138,6 +138,7 @@ final class Settings {
 		$s += Police\Module::schema();
 		$s += Motourist\Service::schema();
 		$s += App\Module::schema();
+		$s['stats.cleaning_cost'] = array( 'type' => 'float', 'default' => 0.0, 'min' => 0, 'max' => 1000, 'step' => 1, 'unit' => '€ a soggiorno', 'label' => 'Quanto ti costa una pulizia', 'help' => 'Se lo scrivi, il guadagno viene calcolato tolta anche questa spesa.' );
 		foreach ( Modules::all() as $id => $m ) {
 			if ( empty( $m['core'] ) && empty( $m['planned'] ) ) {
 				$s[ "modules.{$id}" ] = array( 'type' => 'bool', 'default' => $m['default'] ?? true, 'label' => $m['name'] );

@@ -41,6 +41,7 @@ final class Installer {
 			self::create_payments_table();
 			Guests\Store::create_tables();
 			Checkin\History::create_table();
+			Stats\Money::create_table();
 			Mail\Box::create_table();
 			self::add_roles();
 			self::init_secrets();

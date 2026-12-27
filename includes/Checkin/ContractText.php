@@ -3,7 +3,7 @@ namespace CVM\Checkin;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Testo di partenza del contratto di soggiorno. Si cambia da Ospiti → Impostazioni; le parti tra [parentesi quadre] vanno decise prima di accenderlo. */
+/** Testo di partenza del contratto di soggiorno. Si cambia da Adempimenti → Impostazioni; le parti tra [parentesi quadre] vanno decise prima di accenderlo. */
 final class ContractText {
 
 	public const IT = <<<'T'
