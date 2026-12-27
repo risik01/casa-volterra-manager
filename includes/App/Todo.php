@@ -37,8 +37,8 @@ final class Todo {
 		$near  = $b['arrival'] <= Util::add_days( $t, 2 );
 		$sent  = array();
 		foreach ( Modules::enabled( 'messages' ) ? Messages::for_booking( $id ) : array() as $m ) {
-			if ( 'sent' === $m['status'] && ( '' !== (string) $m['template'] || str_contains( (string) $m['body'], 'cvm_checkin=' ) ) ) {
-				$sent[ '' !== (string) $m['template'] ? $m['template'] : 'mano' ] = (string) $m['message_at']; // Anche scritto a mano, se c'è il link.
+			if ( 'sent' === $m['status'] && 'guest' !== $m['direction'] ) { // Anche scritto a mano, se c'è il link.
+				$sent[ str_contains( (string) $m['body'], 'cvm_checkin=' ) && ! isset( Templates::defaults()[ $m['template'] ] ) ? 'mano' : (string) $m['template'] ] = (string) $m['message_at'];
 			}
 		}
 		if ( $else ) {

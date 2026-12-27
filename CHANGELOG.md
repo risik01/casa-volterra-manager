@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.1
+## 1.3.2
 - App: l'invito al check-in risulta mandato anche quando il link è stato scritto a mano.
 
 ## 1.3.0
