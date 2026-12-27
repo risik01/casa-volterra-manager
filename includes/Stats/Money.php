@@ -31,6 +31,8 @@ final class Money {
   discount decimal(10,2) NULL,
   commission decimal(10,2) NULL,
   city_tax decimal(10,2) NULL,
+  gross decimal(10,2) NULL,
+  guests tinyint(3) unsigned NULL,
   elements longtext NULL,
   details text NULL,
   fetched_at datetime NULL,
@@ -111,6 +113,27 @@ final class Money {
 		if ( ! $n ) {
 			update_option( 'cvm_stats_imported', Util::now_mysql(), false );
 			Log::info( 'smoobu', 'Statistiche: prezzi, pulizie e commissioni lette' );
+		}
+		return $n;
+	}
+
+	/** Importi scritti a mano, per le prenotazioni arrivate senza prezzo. @param array<string,array<string,string>> $in uid => campi */
+	public static function by_hand( array $in ): int {
+		$n = 0;
+		foreach ( $in as $uid => $f ) {
+			$v = static function ( string $k ) use ( $f ): ?float {
+				$x = str_replace( ' ', '', (string) ( $f[ $k ] ?? '' ) );
+				$x = str_contains( $x, ',' ) ? str_replace( ',', '.', str_replace( '.', '', $x ) ) : $x; // 1.234,50 oppure 1234.50
+				return is_numeric( $x ) && (float) $x >= 0 && (float) $x < 100000 ? round( (float) $x, 2 ) : null;
+			};
+			if ( null === $v( 'gross' ) || $v( 'gross' ) <= 0 || ! \CVM\Repo\Bookings::find_by_uid( (string) $uid ) ) {
+				continue;
+			}
+			self::put( (string) $uid, array( 'gross' => $v( 'gross' ), 'commission' => $v( 'commission' ), 'cleaning' => $v( 'cleaning' ), 'guests' => null === $v( 'guests' ) ? null : (int) min( 30, $v( 'guests' ) ) ) );
+			++$n;
+		}
+		if ( $n ) {
+			Log::info( 'admin', 'Statistiche: importi scritti a mano', array( 'prenotazioni' => $n ) );
 		}
 		return $n;
 	}

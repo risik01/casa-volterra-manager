@@ -39,7 +39,7 @@ final class Report {
 			return self::$data;
 		}
 		global $wpdb;
-		$all   = (array) $wpdb->get_results( 'SELECT id, uid, source, channel, channel_ref, unit_id, status, arrival, departure, nights, adults, children, first_name, last_name, email, country, lang, total, commission, booked_at, quote FROM ' . Bookings::table() . " WHERE is_simulated = 0 AND status IN ('confirmed','cancelled') AND channel <> 'block' AND uid NOT LIKE 'test:%' ORDER BY arrival", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$all   = (array) $wpdb->get_results( 'SELECT id, uid, source, channel, channel_ref, unit_id, status, arrival, departure, nights, adults, children, first_name, last_name, email, country, lang, total, commission, booked_at, quote, IF(channel = \'other\', raw, NULL) AS raw FROM ' . Bookings::table() . " WHERE is_simulated = 0 AND status IN ('confirmed','cancelled') AND channel <> 'block' AND uid NOT LIKE 'test:%' ORDER BY arrival", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$money = Money::all();
 		$check = array_column( (array) $wpdb->get_results( 'SELECT booking_id, summary, tax_paid, tax_refunded FROM ' . Installer::table( 'checkins' ), ARRAY_A ), null, 'booking_id' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$old   = array();
@@ -89,15 +89,19 @@ final class Report {
 		$gross = (float) $b['total'];
 		$comm  = (float) $b['commission'];
 		$ci    = null;
+		$via   = '';
 		foreach ( $twins as $t ) {
 			$m     = $m ?: ( $money[ $t['uid'] ] ?? array() );
 			$gross = $gross > 0 ? $gross : (float) $t['total'];
+			$other = json_decode( (string) $t['raw'], true )['channel'] ?? '';
+			$via   = $via ?: ( is_array( $other ) ? (string) ( $other['name'] ?? '' ) : (string) $other );
 			$comm  = $comm > 0 ? $comm : (float) $t['commission'];
 			$ci    = $ci ?? $check[ $t['id'] ] ?? null;
 			foreach ( array( 'adults', 'lang', 'country', 'booked_at' ) as $k ) {
 				$b[ $k ] = $b[ $k ] ?: $t[ $k ];
 			}
 		}
+		$gross = $gross > 0 ? $gross : (float) ( $m['gross'] ?? 0 );
 		$clean = isset( $m['cleaning'] ) ? (float) $m['cleaning'] : null;
 		foreach ( (array) ( json_decode( (string) $b['quote'], true )['lines'] ?? array() ) as $l ) {
 			if ( 'cleaning' === ( $l['key'] ?? '' ) ) {
@@ -112,7 +116,7 @@ final class Report {
 				$comm = (float) $m['commission'];
 			} elseif ( 'direct' === $ch ) {
 				$comm = 0.0;
-			} elseif ( $pct > 0 ) {
+			} elseif ( $pct > 0 && $gross > 0 ) {
 				$comm = round( $gross * $pct / 100, 2 );
 				$how  = 'stima';
 			} else {
@@ -126,10 +130,12 @@ final class Report {
 		$new = $ci && (float) $ci['tax_paid'] > 0;
 		return array(
 			'id'       => (int) $b['id'],
+			'uid'      => $b['uid'],
+			'via'      => 'other' === $ch ? $via : '',
 			'arrival'  => $b['arrival'],
 			'departure' => $b['departure'],
 			'nights'   => (int) $b['nights'],
-			'guests'   => (int) $b['adults'] + (int) $b['children'],
+			'guests'   => ( (int) $b['adults'] + (int) $b['children'] ) ?: (int) ( $m['guests'] ?? 0 ),
 			'name'     => trim( $b['first_name'] . ' ' . $b['last_name'] ) ?: 'Ospite',
 			'email'    => Guests::real_email( (string) $b['email'] ),
 			'lang'     => strtolower( substr( (string) $b['lang'], 0, 2 ) ),
@@ -174,7 +180,10 @@ final class Report {
 		$s['with_cleaning'] = count( array_filter( $rows, static fn( $r ) => (float) $r['cleaning'] > 0 ) );
 		$s['estimated']     = count( array_filter( $rows, static fn( $r ) => 'stima' === $r['how'] ) );
 		$s['unknown']       = count( array_filter( $rows, static fn( $r ) => 'manca' === $r['how'] && $r['gross'] > 0 ) );
-		$s['adr']           = $s['nights'] ? round( ( $s['gross'] - $s['cleaning'] ) / $s['nights'], 2 ) : 0.0;
+		$paid               = array_filter( $rows, static fn( $r ) => $r['gross'] > 0 ); // Chi non ha l'importo abbasserebbe la media.
+		$pn                 = array_sum( array_column( $paid, 'nights' ) );
+		$s['no_price']      = count( $rows ) - count( $paid );
+		$s['adr']           = $pn ? round( ( $s['gross'] - $s['cleaning'] ) / $pn, 2 ) : 0.0;
 		$s['stay']          = $s['n'] ? round( $s['nights'] / $s['n'], 1 ) : 0.0;
 		$s['cost']          = round( (float) Settings::get( 'stats.cleaning_cost', 0 ) * $s['n'], 2 );
 		return $s;

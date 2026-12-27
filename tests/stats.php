@@ -77,6 +77,13 @@ check( str_contains( $h, '€ 540' ) && str_contains( $h, 'Booking.com' ) && str
 $h = $page( array( 'anno' => '2025', 'portale' => 'vrbo' ) );
 check( str_contains( $h, 'la commissione non si conosce' ) && str_contains( $h, 'sul 2024' ) === false, 'commissione sconosciuta: lo dice', null );
 check( str_contains( $page( array( 'anno' => 'tutto' ) ), '€ 790' ) && str_contains( $page( array( 'anno' => '<x>', 'portale' => '"x' ) ), 'cvm-stats' ), 'tutti gli anni, filtri sbagliati ignorati' );
+$zero = Bookings::upsert( array( 'uid' => 'beds24:vr', 'source' => 'beds24', 'channel' => 'vrbo', 'status' => 'confirmed', 'arrival' => '2024-11-01', 'departure' => '2024-11-04', 'first_name' => 'Zoe', 'total' => 0 ) );
+$h = $page( array( 'anno' => '2024' ) );
+check( str_contains( $h, 'Importi da completare: 1' ) && str_contains( $h, 'Mancano gli importi di 1' ) && str_contains( $h, '€ 83,33' ) || str_contains( $h, '€ 83.33' ), 'senza prezzo: lo dice e il prezzo medio non cala' );
+check( 1 === Money::by_hand( array( 'beds24:vr' => array( 'gross' => '1.220,97', 'commission' => '232.88', 'cleaning' => '', 'guests' => '2' ), 'finta:1' => array( 'gross' => '5' ), 'smoobu:1' => array( 'gross' => 'x' ) ) ), 'importi a mano: solo quelli validi' );
+Report::reset();
+$z = Report::pick( Report::data()['stays'], '2024-11' )[0];
+check( 1220.97 === $z['gross'] && 232.88 === $z['commission'] && 988.09 === $z['net'] && 2 === $z['guests'] && 'vera' === $z['how'], 'importi a mano nei conti', $z );
 $c = StatsPage::csv_text( array( array( 'name' => '=1+1' ) + $a ) );
 check( str_contains( $c, "'=1+1" ) && str_contains( $c, '340,00;40,00' ), 'file per Excel', $c );
 foreach ( array( Bookings::table(), Money::table(), CVM\Checkin\History::table(), CVM\Checkin\Store::table() ) as $t ) {

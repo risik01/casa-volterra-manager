@@ -17,6 +17,7 @@ final class StatsPage {
 
 	public static function init(): void {
 		add_action( 'admin_post_cvm_stats_csv', array( self::class, 'csv' ) );
+		add_action( 'admin_post_cvm_stats_hand', array( self::class, 'save_hand' ) );
 	}
 
 	private static function eur( float $v, int $dec = 0 ): string {
@@ -71,6 +72,9 @@ final class StatsPage {
 	 * @param array<string,string> $names serie => nome
 	 */
 	private static function columns( array $cols, array $names, callable $fmt, string $title, float $top = 0 ): void {
+		if ( ! array_filter( array_map( 'array_sum', $cols ) ) ) {
+			return;
+		}
 		$max = max( $top, 1, ...array_map( 'array_sum', array_values( $cols ) ?: array( array( 1 ) ) ) );
 		$mag = 10 ** floor( log10( $max ) );
 		$st  = $mag;
@@ -163,6 +167,7 @@ final class StatsPage {
 			echo '<p class="cvm-empty">Ancora nessuna prenotazione da contare.</p></div>';
 			return;
 		}
+		self::missing();
 		echo '<form class="cvm-st-filters" method="get"><input type="hidden" name="page" value="cvm-stats"><label>Periodo <select name="anno"><option value="tutto">Tutti gli anni</option>';
 		foreach ( Report::years() as $o ) {
 			echo '<option value="' . (int) $o . '"' . selected( $y, (string) $o, false ) . '>' . (int) $o . '</option>';
@@ -261,6 +266,9 @@ final class StatsPage {
 		if ( $s['unknown'] ) {
 			$n[] = '? In ' . $s['unknown'] . ' prenotazioni la commissione non si conosce e conta zero: "Ti resta" è più alto del vero. Scrivi la percentuale in Collegamenti → Canali per averla stimata.';
 		}
+		if ( $s['no_price'] ) {
+			$n[] = 'Mancano gli importi di ' . $s['no_price'] . ' prenotazioni: contano zero nell\'incassato e non entrano nel prezzo medio.';
+		}
 		$n[] = 'Ogni prenotazione è contata per intero nel mese in cui l\'ospite arriva. Le cancellate non entrano negli importi.';
 		echo '<p class="description cvm-st-notes">' . implode( '<br>', array_map( 'esc_html', $n ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
@@ -354,7 +362,7 @@ final class StatsPage {
 		echo '</div>';
 		$back = Report::returning();
 		if ( $back ) {
-			echo '<details><summary>' . count( $back ) . ' ospiti sono tornati (tutti gli anni)</summary>';
+			echo '<details><summary>' . count( $back ) . ( 1 === count( $back ) ? ' ospite è tornato' : ' ospiti sono tornati' ) . ' (tutti gli anni)</summary>';
 			self::table( array( 'Ospite', 'Volte', 'Speso in tutto', 'Ultimo arrivo' ), array_map( static fn( $b ) => array( esc_html( $b['name'] ), self::num( $b['times'] ), self::eur( $b['gross'], 2 ), esc_html( Util::format_date_it( $b['last'], false ) ) ), array_slice( $back, 0, 50 ) ) );
 			echo '</details>';
 		}
@@ -366,11 +374,46 @@ final class StatsPage {
 		echo '<section class="cvm-card cvm-section"><h2>Ospite per ospite</h2><p><label for="cvm-st-find">Cerca</label> <input type="search" id="cvm-st-find" placeholder="Nome o portale"></p>';
 		$out = array();
 		foreach ( array_reverse( $rows ) as $r ) {
-			$out[] = array( '<a href="' . esc_url( admin_url( 'admin.php?page=cvm-bookings&booking=' . $r['id'] ) ) . '">' . esc_html( $r['name'] ) . '</a>', esc_html( Util::format_date_it( $r['arrival'], false ) ), self::dot( $r['channel'] ), self::num( $r['nights'] ), $r['guests'] ? self::num( $r['guests'] ) : '—', self::eur( $r['gross'], 2 ), null === $r['cleaning'] ? '—' : self::eur( $r['cleaning'], 2 ), ( self::HOW[ $r['how'] ] ?? '' ) . ( 'manca' === $r['how'] ? '' : ' ' . self::eur( $r['commission'], 2 ) ), self::eur( $r['net'], 2 ), null === $r['tax'] ? '—' : self::eur( $r['tax'], 2 ) );
+			$out[] = array( '<a href="' . esc_url( admin_url( 'admin.php?page=cvm-bookings&booking=' . $r['id'] ) ) . '">' . esc_html( $r['name'] ) . '</a>', esc_html( Util::format_date_it( $r['arrival'], false ) ), self::dot( $r['channel'] ) . ( $r['via'] ? ' (' . esc_html( $r['via'] ) . ')' : '' ), self::num( $r['nights'] ), $r['guests'] ? self::num( $r['guests'] ) : '—', self::eur( $r['gross'], 2 ), null === $r['cleaning'] ? '—' : self::eur( $r['cleaning'], 2 ), ( self::HOW[ $r['how'] ] ?? '' ) . ( 'manca' === $r['how'] ? '' : ' ' . self::eur( $r['commission'], 2 ) ), self::eur( $r['net'], 2 ), null === $r['tax'] ? '—' : self::eur( $r['tax'], 2 ) );
 		}
 		echo '<div class="cvm-st-stays">';
 		self::table( array( 'Ospite', 'Arrivo', 'Portale', 'Notti', 'Persone', 'Ha pagato', 'di cui pulizie', 'Commissione', 'Ti resta', 'Tassa' ), $out );
 		echo '</div></section>';
+	}
+
+	/** Vrbo via iCal, per esempio, manda le date ma non i prezzi. */
+	private static function missing(): void {
+		$rows = array_values( array_filter( Report::data()['stays'], static fn( $r ) => $r['gross'] <= 0 ) );
+		if ( isset( $_GET['scritti'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			echo '<div class="notice notice-success inline"><p>Importi salvati: ' . (int) $_GET['scritti'] . '.</p></div>'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		}
+		if ( ! $rows ) {
+			return;
+		}
+		echo '<details class="cvm-card cvm-section cvm-st-missing"><summary><strong>Importi da completare: ' . count( $rows ) . '</strong> ' . esc_html( 1 === count( $rows ) ? 'prenotazione è arrivata' : 'prenotazioni sono arrivate' ) . ' senza prezzo</summary><p class="description">Succede con i portali collegati solo con il calendario, come Vrbo. Copia gli importi dal portale: basta "Pagato", il resto se lo sai.</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cvm_stats_hand">';
+		wp_nonce_field( 'cvm_stats_hand' );
+		echo '<div class="cvm-table-scroll"><table class="widefat striped cvm-table"><thead><tr><th>Ospite</th><th>Arrivo</th><th>Notti</th><th>Portale</th><th>Pagato €</th><th>Commissione €</th><th>di cui pulizie €</th><th>Persone</th></tr></thead><tbody>';
+		foreach ( $rows as $r ) {
+			echo '<tr><td>' . esc_html( $r['name'] ) . '</td><td>' . esc_html( Util::format_date_it( $r['arrival'], false ) ) . '</td><td>' . (int) $r['nights'] . '</td><td>' . self::dot( $r['channel'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			foreach ( array( 'gross' => 'Pagato', 'commission' => 'Commissione', 'cleaning' => 'Pulizie', 'guests' => 'Persone' ) as $k => $l ) {
+				echo '<td><input type="text" inputmode="decimal" size="8" name="importi[' . esc_attr( $r['uid'] ) . '][' . esc_attr( $k ) . ']" aria-label="' . esc_attr( $l . ', ' . $r['name'] . ' ' . $r['arrival'] ) . '"' . ( 'guests' === $k && $r['guests'] ? ' value="' . (int) $r['guests'] . '"' : '' ) . '></td>';
+			}
+			echo '</tr>';
+		}
+		echo '</tbody></table></div><p><button class="button button-primary">Salva importi</button></p></form></details>';
+	}
+
+	public static function save_hand(): void {
+		check_admin_referer( 'cvm_stats_hand' );
+		if ( ! current_user_can( Installer::CAP_MANAGE ) ) {
+			wp_die( 'Non autorizzato.', 403 );
+		}
+		$in = array();
+		foreach ( (array) wp_unslash( $_POST['importi'] ?? array() ) as $u => $f ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$in[ sanitize_text_field( (string) $u ) ] = array_map( static fn( $v ) => is_string( $v ) ? sanitize_text_field( $v ) : '', (array) $f );
+		}
+		wp_safe_redirect( admin_url( 'admin.php?page=cvm-stats&anno=tutto&scritti=' . \CVM\Stats\Money::by_hand( $in ) ) );
+		exit;
 	}
 
 	private static function import_card(): void {
@@ -401,7 +444,7 @@ final class StatsPage {
 		$m = static fn( $v ): string => null === $v ? '' : number_format( (float) $v, 2, ',', '' );
 		foreach ( $rows as $r ) {
 			$name = preg_match( '/^[=+\-@\t]/', $r['name'] ) ? "'" . $r['name'] : $r['name']; // In Excel diventerebbe una formula.
-			fputcsv( $f, array( $r['arrival'], $r['departure'], $name, Channels::label( $r['channel'] ), $r['nights'], $r['guests'], $m( $r['gross'] ), $m( $r['cleaning'] ), $m( $r['extras'] ), $m( $r['discount'] ), 'manca' === $r['how'] ? '' : $m( $r['commission'] ), array( 'vera' => 'dal portale', 'stima' => 'stimata', 'manca' => 'non nota' )[ $r['how'] ], $m( $r['net'] ), $m( $r['tax'] ), $r['paying'], $r['exempt'] ), ';', '"', '' );
+			fputcsv( $f, array( $r['arrival'], $r['departure'], $name, Channels::label( $r['channel'] ) . ( ! empty( $r['via'] ) ? ' (' . $r['via'] . ')' : '' ), $r['nights'], $r['guests'], $m( $r['gross'] ), $m( $r['cleaning'] ), $m( $r['extras'] ), $m( $r['discount'] ), 'manca' === $r['how'] ? '' : $m( $r['commission'] ), array( 'vera' => 'dal portale', 'stima' => 'stimata', 'manca' => 'non nota' )[ $r['how'] ], $m( $r['net'] ), $m( $r['tax'] ), $r['paying'], $r['exempt'] ), ';', '"', '' );
 		}
 		rewind( $f );
 		$o = "\xEF\xBB\xBF" . stream_get_contents( $f );

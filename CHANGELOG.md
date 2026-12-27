@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.1
+- Statistiche: riquadro per completare gli importi delle prenotazioni arrivate senza prezzo (Vrbo via calendario). Chi non ha l'importo non abbassa il prezzo medio.
+
 ## 1.1.0
 - Nuova sezione **Statistiche**: incassato, commissioni, quanto resta, pulizie, tassa di soggiorno, notti, occupazione e prezzo medio, per portale, mese e anno; elenco ospite per ospite e file per Excel.
 - Import completo da Smoobu dalla prima prenotazione, con pulizie, supplementi e commissioni. Resta anche dopo la disdetta.
