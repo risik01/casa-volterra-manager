@@ -40,6 +40,7 @@ final class Module {
 		add_action( 'cvm_tick', array( Push::class, 'retry' ) );
 		add_action( 'cvm_daily', array( self::class, 'morning' ), 20 );
 		add_action( 'cvm_message_received', array( self::class, 'message' ), 20, 2 );
+		add_action( 'cvm_mail_received', static fn( int $id, string $who, string $sub, string $text ) => self::push( 'message', $who . ' · email', $sub . "\n" . mb_substr( $text, 0, 220 ), '#/messaggi/m' . $id, 'mail-' . $id, Assistant::urgent( $text ) ), 10, 4 );
 		add_action( 'cvm_assistant_ready', array( self::class, 'draft' ), 10, 2 );
 		add_action( 'cvm_chat_handoff', array( self::class, 'chat' ), 10, 4 );
 		add_action( 'cvm_checkin_review', array( self::class, 'review' ) );
@@ -66,7 +67,7 @@ final class Module {
 	/** Cose che aspettano te: è il numero sull'icona. */
 	public static function count(): int {
 		$c = Modules::enabled( 'messages' ) ? Messages::counts() : array( 'unread' => 0, 'draft' => 0, 'failed' => 0 );
-		return $c['unread'] + $c['draft'] + $c['failed'] + count( Rest::to_review() );
+		return ( Modules::enabled( 'messages' ) ? \CVM\Mail\Box::unread() : 0 ) + $c['unread'] + $c['draft'] + $c['failed'] + count( Rest::to_review() );
 	}
 
 	private static function push( string $event, string $title, string $body, string $hash, string $tag, bool $urgent = false ): void {

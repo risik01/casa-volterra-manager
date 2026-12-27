@@ -355,6 +355,7 @@ final class DirectPage {
 	private static function email_tab( string $redirect ): void {
 		self::section( 'Mittente e avvisi', 'Le risposte degli ospiti vanno all\'email impostata in Impostazioni → Struttura.', array( 'direct.email_from_name', 'direct.email_from', 'direct.email_admin', 'direct.email_admin_enabled', 'property.email', 'property.phone' ), $redirect, 'mail' );
 		\CVM\Direct\Smtp::card();
+		\CVM\Mail\Box::card();
 		echo '<section class="cvm-card cvm-section"><h2>Prova le email all\'ospite</h2><p>Ricevi tu, con dati finti, l\'email scelta. I testi si cambiano nella scheda Testi.</p>';
 		echo '<div class="cvm-row"><select id="cvm-mail-template">';
 		$labels = array(

@@ -204,8 +204,11 @@ final class Service {
 		try {
 			if ( 'portal' === $route ) {
 				$ext = Beds24Adapter::make()->send_message( (string) $b['external_id'], (string) $m['body'] );
-			} elseif ( ! Mailer::letter( (string) $b['email'], (string) Settings::get( 'property.name', 'Casa Volterra' ), (string) $m['body'] ) ) {
-				throw new \RuntimeException( 'WordPress non è riuscito a inviare l\'email.' );
+			} else {
+				[ $re, $ref ] = \CVM\Mail\Box::last_of( (int) $b['id'] );
+				if ( ! Mailer::letter( (string) $b['email'], '' !== $re ? $re : (string) Settings::get( 'property.name', 'Casa Volterra' ), (string) $m['body'], array(), '' !== $ref ? array( 'In-Reply-To: ' . $ref, 'References: ' . $ref ) : array() ) ) {
+					throw new \RuntimeException( 'WordPress non è riuscito a inviare l\'email.' );
+				}
 			}
 		} catch ( \Throwable $e ) {
 			// Se la connessione cade non sappiamo se il messaggio è partito: mai ripetere da soli.

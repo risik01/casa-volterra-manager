@@ -3,6 +3,8 @@ namespace CVM\Admin;
 
 use CVM\Channels;
 use CVM\Guide\Chat;
+use CVM\Mail\Box;
+use CVM\Mail\Mime;
 use CVM\Guide\Store as Guide;
 use CVM\Messages\Assistant;
 use CVM\Messages\Cards;
@@ -37,7 +39,7 @@ final class MessagesPage {
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'posta'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$tab = isset( self::TABS[ $tab ] ) ? $tab : 'posta';
 		$c   = Messages::counts();
-		$n   = array( 'posta' => $c['unread'], 'coda' => $c['draft'] + $c['failed'] );
+		$n   = array( 'posta' => $c['unread'] + Box::unread(), 'coda' => $c['draft'] + $c['failed'] );
 		echo '<div class="wrap cvm-wrap cvm-messages"><div class="cvm-head"><h1 class="cvm-title">Messaggi</h1><span class="cvm-subtitle">Airbnb, Booking.com, Vrbo ed email in un posto solo</span></div><hr class="wp-header-end">';
 		Admin::sim_banner();
 		echo '<nav class="nav-tab-wrapper cvm-navtabs">';
@@ -76,19 +78,36 @@ final class MessagesPage {
 		$id      = isset( $_GET['booking'] ) ? (int) $_GET['booking'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$open    = $id ? Bookings::find( $id ) : null;
 		$threads = Messages::threads();
+		$boxes   = Box::boxes();
+		$mail    = isset( $_GET['mail'] ) ? Box::find( (int) $_GET['mail'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$new     = isset( $_GET['scrivi'] ) && $boxes; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$state   = (array) get_option( Service::STATE, array() );
-		echo '<p class="cvm-msg-bar"><button type="button" class="button" data-msg-pull>Controlla ora</button> <span class="cvm-muted">' . ( empty( $state['last'] ) ? 'Non ancora letti.' : 'Ultima lettura: ' . esc_html( Admin::format_dt( (string) $state['last'] ) ) ) . '</span> <span class="cvm-result" aria-live="polite"></span></p>';
+		echo '<p class="cvm-msg-bar"><button type="button" class="button" data-msg-pull>Controlla ora</button> ' . ( $boxes ? '<a class="button" href="' . esc_url( self::url( array( 'scrivi' => 1 ) ) ) . '">Scrivi un\'email</a> ' : '' ) . '<span class="cvm-muted">' . ( empty( $state['last'] ) ? 'Non ancora letti.' : 'Ultima lettura: ' . esc_html( Admin::format_dt( (string) $state['last'] ) ) ) . '</span> <span class="cvm-result" aria-live="polite"></span></p>';
 		if ( ! empty( $state['error'] ) ) {
 			echo '<div class="notice notice-error inline"><p>' . esc_html( (string) $state['error'] ) . '</p></div>';
 		}
-		echo '<div class="cvm-msg-layout' . ( $open ? ' is-open' : '' ) . '"><aside class="cvm-card cvm-msg-list">';
-		if ( ! $threads ) {
+		echo '<div class="cvm-msg-layout' . ( $open || $mail || $new ? ' is-open' : '' ) . '"><aside class="cvm-card cvm-msg-list">';
+		if ( ! $threads && ! Box::threads( 1 ) ) {
 			echo '<p class="cvm-muted">Ancora nessun messaggio. I nuovi messaggi di Airbnb e Booking.com compaiono qui da soli. Per scrivere tu per primo, apri una prenotazione e premi "Messaggi".</p>';
 		}
+		$rows = array();
 		foreach ( $threads as $t ) {
+			ob_start();
 			echo '<a class="cvm-msg-thread' . ( (int) $t['id'] === $id ? ' is-active' : '' ) . ( (int) $t['unread'] ? ' is-unread' : '' ) . '" href="' . esc_url( self::url( array( 'booking' => (int) $t['id'] ) ) ) . '"><strong>' . esc_html( self::name( $t ) ) . '</strong>' . self::chip( (string) $t['channel'] ) . ( (int) $t['unread'] ? '<span class="cvm-count">' . (int) $t['unread'] . '</span>' : '' ) . '<small>' . esc_html( self::dates( $t ) ) . '</small><span class="cvm-msg-preview">' . esc_html( wp_html_excerpt( (string) $t['last_body'], 90, '…' ) ) . '</span></a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			$rows[] = array( (string) $t['last_at'], (string) ob_get_clean() );
 		}
+		foreach ( Box::threads() as $t ) {
+			$on     = $mail && $mail['box'] === $t['box'] && $mail['other'] === $t['other'];
+			$rows[] = array( (string) $t['message_at'], '<a class="cvm-msg-thread' . ( $on ? ' is-active' : '' ) . ( (int) $t['unread'] && ! $on ? ' is-unread' : '' ) . '" href="' . esc_url( self::url( array( 'mail' => (int) $t['id'] ) ) ) . '"><strong>' . esc_html( '' !== (string) $t['who'] ? $t['who'] : $t['other'] ) . '</strong><span class="cvm-msg-chip" style="background:#3c6e71">' . esc_html( strtok( (string) ( $boxes[ $t['box'] ]['user'] ?? 'email' ), '@' ) . '@' ) . '</span>' . ( (int) $t['unread'] && ! $on ? '<span class="cvm-count">' . (int) $t['unread'] . '</span>' : '' ) . '<small>' . esc_html( Admin::format_dt( (string) $t['message_at'] ) ) . '</small><span class="cvm-msg-preview">' . esc_html( wp_html_excerpt( $t['subject'] . ' · ' . $t['body'], 90, '…' ) ) . '</span></a>' );
+		}
+		usort( $rows, static fn( $a, $z ) => strcmp( $z[0], $a[0] ) );
+		echo implode( '', array_column( $rows, 1 ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</aside><section class="cvm-card cvm-msg-conv">';
+		if ( $mail || $new ) {
+			$mail ? self::mail( $mail, $boxes ) : self::compose( $boxes );
+			echo '</section></div>';
+			return;
+		}
 		if ( ! $open ) {
 			echo '<p class="cvm-muted">Scegli una conversazione.</p></section></div>';
 			return;
@@ -132,6 +151,39 @@ final class MessagesPage {
 			echo '<option value="' . esc_attr( $k ) . '">' . esc_html( $t['label'] ) . '</option>';
 		}
 		echo '</select><textarea rows="6" maxlength="5000" required aria-label="Messaggio"></textarea><p><button class="button button-primary">' . ( 'email' === $route ? 'Invia per email' : 'Invia su ' . esc_html( Channels::label( (string) $open['channel'] ) ) ) . '</button> <span class="cvm-result" aria-live="polite"></span></p></form></section></div>';
+	}
+
+	/** @param array<string,mixed> $m @param array<string,array<string,string>> $boxes */
+	private static function mail( array $m, array $boxes ): void {
+		$flow = Box::flow( $m );
+		$name = $m['other'];
+		foreach ( $flow as $x ) {
+			$name = '' !== (string) $x['name'] ? $x['name'] : $name;
+		}
+		$b = (int) $m['booking_id'] ? Bookings::find( (int) $m['booking_id'] ) : null;
+		echo '<a class="cvm-msg-back" href="' . esc_url( self::url( array() ) ) . '">‹ Conversazioni</a><h2>' . esc_html( $name ) . '</h2><p class="cvm-muted">' . esc_html( $m['other'] ) . ( $b ? ' · <a href="' . esc_url( admin_url( 'admin.php?page=cvm-bookings&booking=' . (int) $b['id'] ) ) . '">' . esc_html( self::dates( $b ) ) . '</a>' : '' ) . '</p><div class="cvm-msg-flow">';
+		foreach ( $flow as $x ) {
+			$f = Mime::fresh( (string) $x['body'] );
+			echo '<div class="cvm-msg cvm-msg-' . ( 'in' === $x['direction'] ? 'guest' : 'host' ) . '"><strong>' . esc_html( (string) $x['subject'] ) . '</strong><div>' . nl2br( make_clickable( esc_html( $f ) ) ) . '</div>' . ( $f !== $x['body'] ? '<details><summary>Messaggio completo</summary><div>' . nl2br( esc_html( (string) $x['body'] ) ) . '</div></details>' : '' );
+			foreach ( (array) json_decode( (string) $x['files'], true ) as $n => $file ) {
+				echo '<p>📎 <a href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cvm_mail_file&id=' . (int) $x['id'] . '&n=' . (int) $n ), 'cvm_mail_file_' . (int) $x['id'] ) ) . '">' . esc_html( (string) $file ) . '</a></p>';
+			}
+			echo '<small>' . esc_html( Admin::format_dt( (string) $x['message_at'] ) ) . '</small></div>';
+		}
+		echo '</div>';
+		Box::mark_read( $m );
+		if ( isset( $boxes[ $m['box'] ] ) ) {
+			echo '<form class="cvm-msg-form" data-mail-reply="' . (int) $m['id'] . '"><textarea rows="7" maxlength="20000" required aria-label="Risposta"></textarea><p><button class="button button-primary">Rispondi da ' . esc_html( $boxes[ $m['box'] ]['user'] ) . '</button> <span class="cvm-result" aria-live="polite"></span></p></form>';
+		}
+	}
+
+	/** @param array<string,array<string,string>> $boxes */
+	private static function compose( array $boxes ): void {
+		echo '<a class="cvm-msg-back" href="' . esc_url( self::url( array() ) ) . '">‹ Conversazioni</a><h2>Nuova email</h2><form class="cvm-msg-form" data-mail-new><p><label>Da<br><select name="box">';
+		foreach ( array_reverse( $boxes, true ) as $k => $c ) {
+			echo '<option value="' . esc_attr( $k ) . '">' . esc_html( $c['user'] ) . '</option>';
+		}
+		echo '</select></label></p><p><label>A<br><input type="email" class="regular-text" name="to" required></label></p><p><label>Oggetto<br><input type="text" class="large-text" name="subject" maxlength="200" required></label></p><label>Testo<textarea rows="9" maxlength="20000" required></textarea></label><p><button class="button button-primary">Invia</button> <span class="cvm-result" aria-live="polite"></span></p></form>';
 	}
 
 	private static function queue(): void {

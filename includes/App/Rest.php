@@ -1,6 +1,8 @@
 <?php
 namespace CVM\App;
 
+use CVM\Mail\Box;
+use CVM\Mail\Mime;
 use CVM\Admin\Admin;
 use CVM\Admin\CheckinPage;
 use CVM\Articles\Service as Articles;
@@ -31,7 +33,7 @@ defined( 'ABSPATH' ) || exit;
 final class Rest {
 
 	public static function register(): void {
-		foreach ( array( 'home' => 'GET', 'threads' => 'GET', 'thread/(?P<id>\d+)' => 'GET', 'chat/(?P<id>\d+)' => 'GET', 'guests' => 'GET', 'guest/(?P<id>\d+)' => 'GET', 'device' => 'POST', 'prefs' => 'POST', 'more' => 'GET', 'money' => 'GET', 'prices' => 'GET', 'articles' => 'GET', 'article/(?P<id>\d+)' => 'GET', 'reviews' => 'GET', 'site' => 'GET' ) as $path => $m ) {
+		foreach ( array( 'home' => 'GET', 'threads' => 'GET', 'thread/(?P<id>\d+)' => 'GET', 'mail/(?P<id>\d+)' => 'GET', 'chat/(?P<id>\d+)' => 'GET', 'guests' => 'GET', 'guest/(?P<id>\d+)' => 'GET', 'device' => 'POST', 'prefs' => 'POST', 'more' => 'GET', 'money' => 'GET', 'prices' => 'GET', 'articles' => 'GET', 'article/(?P<id>\d+)' => 'GET', 'reviews' => 'GET', 'site' => 'GET' ) as $path => $m ) {
 			register_rest_route( 'cvm/v1', '/admin/app/' . $path, array( 'methods' => $m, 'callback' => array( self::class, (string) strtok( $path, '/' ) ), 'permission_callback' => static fn(): bool => current_user_can( Installer::CAP_MANAGE ) || ( 'device' === $path && current_user_can( Installer::CAP_CLEAN ) ) ) );
 		}
 	}
@@ -142,12 +144,12 @@ final class Rest {
 		}
 		$seen = array();
 		$out  = array();
-		$add  = static function ( array $b, string $last, string $at, int $unread ) use ( &$out, &$seen, $draft ): void {
+		$add  = static function ( array $b, string $last, string $at, int $unread, string $sort = '9' ) use ( &$out, &$seen, $draft ): void {
 			$seen[ (int) $b['id'] ] = true;
-			$out[]                  = array( 'id' => (int) $b['id'], 'name' => Module::name( $b ), 'channel' => Channels::label( (string) $b['channel'] ), 'color' => (string) Settings::get( "channels.{$b['channel']}.color", '#7A6F8F' ), 'dates' => Module::dates( $b ), 'last' => wp_html_excerpt( $last, 110, '…' ), 'at' => $at, 'unread' => $unread, 'draft' => isset( $draft[ (int) $b['id'] ] ) );
+			$out[]                  = array( 'id' => (int) $b['id'], 'name' => Module::name( $b ), 'channel' => Channels::label( (string) $b['channel'] ), 'color' => (string) Settings::get( "channels.{$b['channel']}.color", '#7A6F8F' ), 'dates' => Module::dates( $b ), 'last' => wp_html_excerpt( $last, 110, '…' ), 'at' => $at, 'unread' => $unread, 'draft' => isset( $draft[ (int) $b['id'] ] ), 'sort' => $sort );
 		};
 		foreach ( Messages::threads() as $t ) {
-			$add( $t, (string) $t['last_body'], Admin::format_dt( (string) $t['last_at'] ), (int) $t['unread'] );
+			$add( $t, (string) $t['last_body'], Admin::format_dt( (string) $t['last_at'] ), (int) $t['unread'], (string) $t['last_at'] );
 		}
 		// Un messaggio programmato può aspettare l'approvazione anche se con l'ospite non si è ancora parlato.
 		foreach ( array_keys( array_diff_key( $draft, $seen ) ) as $id ) {
@@ -156,6 +158,11 @@ final class Rest {
 				$add( $b, 'Messaggio da approvare', '', 0 );
 			}
 		}
+		$boxes = Box::boxes();
+		foreach ( $boxes ? Box::threads() : array() as $t ) {
+			$out[] = array( 'id' => 'm' . (int) $t['id'], 'name' => '' !== (string) $t['who'] ? (string) $t['who'] : (string) $t['other'], 'channel' => 'Email', 'color' => '#3c6e71', 'dates' => (string) ( $boxes[ $t['box'] ]['user'] ?? 'Email' ), 'last' => wp_html_excerpt( $t['subject'] . ' · ' . $t['body'], 110, '…' ), 'at' => Admin::format_dt( (string) $t['message_at'] ), 'unread' => (int) $t['unread'], 'draft' => false, 'sort' => (string) $t['message_at'] );
+		}
+		usort( $out, static fn( $a, $z ) => strcmp( $z['sort'], $a['sort'] ) );
 		$chats = array();
 		foreach ( Modules::enabled( 'guide' ) ? Chat::threads( 20 ) : array() as $c ) {
 			$chats[] = array( 'id' => (int) $c['id'], 'name' => Module::name( $c ), 'color' => (string) Settings::get( "channels.{$c['channel']}.color", '#7A6F8F' ), 'dates' => Module::dates( $c ), 'last' => wp_html_excerpt( (string) $c['last_body'], 110, '…' ), 'at' => Admin::format_dt( (string) $c['last_at'] ) );
@@ -189,6 +196,24 @@ final class Rest {
 		Service::mark_read( $id );
 		$route = Service::route( $b );
 		return self::ok( array( 'booking' => self::card( $b ), 'flow' => $flow, 'drafts' => $drafts, 'route' => 'email' === $route ? 'email' : ( $route ? Channels::label( (string) $b['channel'] ) : '' ), 'ai' => Claude::configured(), 'templates' => array_map( static fn( $t ) => $t['label'], $tpl ), 'count' => Module::count() ) );
+	}
+
+	/** Conversazione per email. @return \WP_REST_Response|\WP_Error */
+	public static function mail( \WP_REST_Request $req ) {
+		$m = Box::find( (int) $req['id'] );
+		if ( ! $m || ! Modules::enabled( 'messages' ) ) {
+			return self::error( 'Conversazione non trovata.', 404 );
+		}
+		$flow = array();
+		$name = (string) $m['other'];
+		foreach ( Box::flow( $m ) as $x ) {
+			$name   = '' !== (string) $x['name'] ? (string) $x['name'] : $name;
+			$files  = (array) json_decode( (string) $x['files'], true );
+			$flow[] = array( 'from' => 'in' === $x['direction'] ? 'guest' : 'host', 'body' => $x['subject'] . "\n\n" . Mime::fresh( (string) $x['body'] ) . ( $files ? "\n\n📎 " . implode( ', ', $files ) : '' ), 'at' => Admin::format_dt( (string) $x['message_at'] ), 'label' => '', 'bad' => '' );
+		}
+		Box::mark_read( $m );
+		$box = Box::boxes()[ $m['box'] ] ?? null;
+		return self::ok( array( 'name' => $name, 'other' => (string) $m['other'], 'box' => $box ? $box['user'] : '', 'booking' => (int) $m['booking_id'], 'flow' => $flow, 'count' => Module::count() ) );
 	}
 
 	/** Conversazione con la chat della guida, in sola lettura. @return \WP_REST_Response|\WP_Error */

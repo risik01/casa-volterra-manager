@@ -42,6 +42,9 @@ final class Rest {
 	/** @return \WP_REST_Response|\WP_Error */
 	public static function pull() {
 		$r = Service::pull();
+		$m = \CVM\Mail\Box::pull();
+		$r['new']  += $m['new'];
+		$r['error'] = '' !== $r['error'] ? $r['error'] : $m['error'];
 		return '' !== $r['error'] ? self::error( $r['error'], 502 ) : new \WP_REST_Response( array( 'ok' => true, 'message' => $r['new'] ? sprintf( '%d messaggi nuovi.', $r['new'] ) : 'Nessun messaggio nuovo.' ) + $r );
 	}
 

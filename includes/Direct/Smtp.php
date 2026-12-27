@@ -13,6 +13,8 @@ final class Smtp {
 
 	private const OPTION = 'cvm_smtp';
 	public const SECRET  = 'smtp_password';
+	/** @var array{user:string,pass:string}|null */
+	private static ?array $as = null;
 
 	public static function init(): void {
 		add_action( 'admin_post_cvm_smtp_save', array( self::class, 'save' ) );
@@ -52,10 +54,23 @@ final class Smtp {
 		return ! empty( self::data()['on'] ) && Secrets::has( self::SECRET );
 	}
 
+	/** Quello che parte qui dentro parte da un'altra casella dello stesso server. @param array{user:string,pass:string} $c */
+	public static function using( array $c, callable $do ): bool {
+		self::$as = $c;
+		try {
+			return (bool) $do();
+		} finally {
+			self::$as = null;
+		}
+	}
+
 	/** @param \PHPMailer\PHPMailer\PHPMailer $m */
 	public static function setup( $m ): void {
 		// phpcs:disable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 		$d = self::data();
+		if ( self::$as ) {
+			$d['user'] = self::$as['user'];
+		}
 		if ( is_email( (string) $m->From ) && strcasecmp( (string) $m->From, $d['user'] ) && ! $m->getReplyToAddresses() && ! preg_match( '/^wordpress@/i', (string) $m->From ) ) {
 			$m->addReplyTo( $m->From, $m->FromName );
 		}
@@ -65,7 +80,7 @@ final class Smtp {
 		$m->SMTPAuth   = true;
 		$m->SMTPSecure = 465 === (int) $d['port'] ? 'ssl' : 'tls';
 		$m->Username   = $d['user'];
-		$m->Password   = Secrets::get( self::SECRET );
+		$m->Password   = self::$as ? self::$as['pass'] : Secrets::get( self::SECRET );
 		$m->Timeout    = 15;
 		$n             = 'WordPress' === $m->FromName || '' === $m->FromName ? (string) Settings::get( 'property.name', 'Casa Volterra' ) : $m->FromName;
 		$m->setFrom( $d['user'], $n, true );

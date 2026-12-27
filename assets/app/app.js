@@ -129,7 +129,7 @@
 			var chats = (d.chats || []).length ? [h('h2', { text: 'Chat nella guida' }), list(d.chats.map(function (t) {
 				return h('a', { cls: 'row', href: '#/chat/' + t.id }, h('span', { cls: 'ch', c: t.color }), h('div', {}, h('strong', { text: t.name }), h('small', { cls: 'one', text: t.last }), h('small', { text: t.dates + ' · ' + t.at })), icon('next', 'go'));
 			}))] : [];
-			if (!d.threads.length) { return [h('p', { cls: 'empty', text: d.off ? 'Il modulo Messaggi è spento.' : 'Nessun messaggio. Quelli di Airbnb, Booking.com e Vrbo compaiono qui appena un ospite scrive.' }), d.off ? null : h('div', { cls: 'acts' }, btn('Controlla ora', function (b) { act(b, post('messages/pull')); }))].concat(chats); }
+			if (!d.threads.length) { return [h('p', { cls: 'empty', text: d.off ? 'Il modulo Messaggi è spento.' : 'Nessun messaggio. Quelli di Airbnb, Booking.com e Vrbo e le email compaiono qui appena qualcuno scrive.' }), d.off ? null : h('div', { cls: 'acts' }, btn('Controlla ora', function (b) { act(b, post('messages/pull')); }))].concat(chats); }
 			return [list(d.threads.map(function (t) {
 				return h('a', { cls: 'row' + (t.unread ? ' is-new' : ''), href: '#/messaggi/' + t.id }, h('span', { cls: 'ch', c: t.color }), h('div', {}, h('strong', { text: t.name }), h('small', { cls: 'one', text: t.last }), h('small', { text: t.dates + (t.at ? ' · ' + t.at : '') })), t.draft ? h('span', { cls: 'tag me', text: 'Bozza' }) : (t.unread ? h('span', { cls: 'tag warn', text: 'Nuovo' }) : null));
 			})), h('div', { cls: 'acts' }, btn('Controlla ora', function (b) { act(b, post('messages/pull')); }))].concat(chats);
@@ -146,7 +146,23 @@
 		});
 	}
 	function area(label, value) { return h('textarea', { 'aria-label': label, maxlength: 5000, rows: 5, value: value || '', on: { input: function () { dirty = true; } } }); }
+	function mail(id) {
+		return get('app/mail/' + id.slice(1)).then(function (d) {
+			badge(d.count); frame(d.name, 'messaggi', '#/messaggi');
+			var out = [h('p', { cls: 'note', text: d.other + (d.box ? ' · scrive a ' + d.box : '') }), h('div', { cls: 'flow' }, d.flow.map(function (m) { return h('div', { cls: 'msg ' + m.from }, m.body, h('small', { text: m.at })); }))];
+			if (d.booking) { out.push(h('div', { cls: 'acts' }, h('a', { cls: 'btn', href: '#/ospiti/' + d.booking, text: 'Prenotazione' }))); }
+			if (d.box) {
+				var mine = area('La tua risposta'); mine.maxLength = 20000;
+				out.push(h('div', { cls: 'box' }, h('h3', { text: 'Rispondi' }), mine, h('div', { cls: 'acts' }, btn('Invia da ' + d.box, function (b) {
+					if (!mine.value.trim()) { toast('Scrivi prima la risposta.', true); return; }
+					act(b, post('mail/' + id.slice(1), { body: mine.value }));
+				}, 'main'))));
+			}
+			return out;
+		});
+	}
 	function thread(id) {
+		if (/^m\d+$/.test(id)) { return mail(id); }
 		return get('app/thread/' + id).then(function (d) {
 			badge(d.count); frame(d.booking.name, 'messaggi', '#/messaggi');
 			var out = [h('a', { cls: 'row box', href: '#/ospiti/' + id }, h('span', { cls: 'ch', c: d.booking.color }), h('div', {}, h('strong', { text: d.booking.dates }), h('small', { text: d.booking.channel + ' · ' + d.booking.when })), icon('next', 'go'))];
@@ -530,7 +546,7 @@
 	/* ---------- Percorsi ---------- */
 	var shown = '';
 	function draw(keep) {
-		var p = (location.hash.replace(/^#\/?/, '') || (CLEANER ? 'pulizie' : 'oggi')).split('/'), me = ++turn, id = /^\d+$/.test(p[1] || '') ? p[1] : '', key = p.join('/');
+		var p = (location.hash.replace(/^#\/?/, '') || (CLEANER ? 'pulizie' : 'oggi')).split('/'), me = ++turn, id = (p[0] === 'messaggi' ? /^m?\d+$/ : /^\d+$/).test(p[1] || '') ? p[1] : '', key = p.join('/');
 		var page = CLEANER ? ({ mese: cleanMonth, impostazioni: settings }[p[0]] || cleaning) : { pulizie: cleaning, altro: more, incassi: money, prezzi: prices, articoli: id ? article : articles, recensioni: reviews, sito: site, passati: past, oggi: today, messaggi: id ? thread : threads, chat: id ? chat : threads, ospiti: id ? guest : guests, prenotazione: id ? guest : guests, calendario: calendar, impostazioni: settings }[p[0]] || today;
 		if (key !== shown) { if (keep !== true) { fill(h('p', { cls: 'wait', text: 'Un attimo…' })); } scrollTo(0, 0); }
 		return page(id).then(function (nodes) {

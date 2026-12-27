@@ -163,6 +163,16 @@ final class Checks {
 		} else {
 			$o[] = self::row( 'core-mod', 'warn', 'File di WordPress non confrontati', 'L\'elenco ufficiale non è arrivato: riprova più tardi.' );
 		}
+		if ( is_array( $sum ) ) {
+			$odd = array();
+			foreach ( (array) scandir( ABSPATH ) as $f ) {
+				if ( preg_match( '/\.(php\d?|phtml|phar)$/i', (string) $f ) && 'wp-config.php' !== $f && ! isset( $sum[ $f ] ) && is_file( ABSPATH . $f ) ) {
+					$code  = trim( (string) preg_replace( '/\s+/', ' ', wp_check_invalid_utf8( (string) file_get_contents( ABSPATH . $f, false, null, 0, 1200 ), true ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+					$odd[] = $f . ' · ' . size_format( (int) filesize( ABSPATH . $f ), 1 ) . ' · ' . wp_date( 'd/m/Y H:i', (int) filemtime( ABSPATH . $f ) ) . "\n" . mb_substr( $code, 0, 500 );
+				}
+			}
+			$o[] = $odd ? self::row( 'root-php', 'warn', count( $odd ) . ' file PHP in più nella cartella principale', "Non fanno parte di WordPress. Può averli messi Aruba, ma vanno guardati.\n" . implode( "\n", array_slice( $odd, 0, 8 ) ) ) : self::row( 'root-php', 'ok', 'Nessun file PHP in più nella cartella principale' );
+		}
 		$up  = wp_get_upload_dir()['basedir'];
 		$php = array();
 		foreach ( self::walk( $up, '/\.(php\d?|phtml|phar)$/i', 60000 ) as $f ) {

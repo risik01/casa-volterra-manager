@@ -57,6 +57,15 @@
 		}
 		var reply = f.getAttribute('data-msg-reply');
 		var send = f.getAttribute('data-msg-send');
+		var mail = f.getAttribute('data-mail-reply');
+		if (mail || f.hasAttribute('data-mail-new')) {
+			e.preventDefault();
+			run(f.querySelector('button.button-primary'), post('mail/' + (mail || 'new'), mail ? { body: f.querySelector('textarea').value } : { box: f.box.value, to: f.to.value, subject: f.subject.value, body: f.querySelector('textarea').value }).then(function (d) {
+				if (!mail) { location.href = 'admin.php?page=cvm-messages&mail=' + d.id; }
+				return d;
+			}), f.querySelector('.cvm-result'));
+			return;
+		}
 		if (!reply && !send) { return; }
 		e.preventDefault();
 		if (send && f.getAttribute('data-status') === 'unknown' && !window.confirm('Forse questo messaggio è già arrivato. Hai controllato sul portale e vuoi rimandarlo?')) { return; }
