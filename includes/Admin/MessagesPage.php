@@ -29,6 +29,7 @@ final class MessagesPage {
 		'coda'    => 'Da inviare',
 		'modelli' => 'Messaggi automatici',
 		'assistente' => 'Assistente',
+		'portali' => 'Portali',
 	);
 
 	private static function url( array $args ): string {
@@ -55,6 +56,8 @@ final class MessagesPage {
 			self::chat();
 		} elseif ( 'assistente' === $tab ) {
 			self::assistant();
+		} elseif ( 'portali' === $tab ) {
+			self::portals();
 		} else {
 			self::inbox();
 		}
@@ -75,6 +78,7 @@ final class MessagesPage {
 	}
 
 	private static function inbox(): void {
+		\CVM\Live::nudge();
 		$id      = isset( $_GET['booking'] ) ? (int) $_GET['booking'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$open    = $id ? Bookings::find( $id ) : null;
 		$threads = Messages::threads();
@@ -134,7 +138,7 @@ final class MessagesPage {
 		echo '</div>';
 		$route = Service::route( $open );
 		if ( null === $route ) {
-			echo '<p class="notice notice-warning inline">Da qui non si può scrivere a questo ospite: non arriva da un portale collegato e manca l\'email.</p></section></div>';
+			echo '<p class="notice notice-warning inline">' . esc_html( Service::why_not( $open ) ) . '</p></section></div>';
 			return;
 		}
 		$ai = null;
@@ -217,6 +221,38 @@ final class MessagesPage {
 			echo '</div><p><a class="button" href="' . esc_url( self::url( array( 'booking' => (int) $b['id'] ) ) ) . '">Scrivi all\'ospite</a></p></details>';
 		}
 		echo '<script>(function(){var d=location.hash&&document.getElementById(location.hash.slice(1));if(d&&d.tagName==="DETAILS"){d.open=true;d.scrollIntoView();}}());</script>';
+	}
+
+	/** Come arrivano i messaggi da ogni portale, e cosa resta fuori. */
+	private static function portals(): void {
+		$s = Service::status();
+		echo '<section class="cvm-card cvm-section"><h2>Come arrivano i messaggi</h2><p>Un solo percorso, uguale nei due sensi: portale, Beds24, qui. Quando un ospite scrive, Beds24 avvisa il sito e il messaggio compare subito, con la notifica sul telefono; quando rispondi da qui, o risponde l\'assistente, la risposta va sul portale. Se rispondi dall\'app del portale, la risposta compare anche qui.</p>';
+		if ( ! $s['ready'] ) {
+			echo '<p class="notice notice-warning inline">Beds24 non è collegato: senza, i messaggi dei portali non possono arrivare. <a href="' . esc_url( admin_url( 'admin.php?page=cvm-connections' ) ) . '">Vai a Collegamenti</a>.</p></section>';
+			return;
+		}
+		echo '<table class="widefat striped"><tbody>';
+		foreach ( $s['portals'] as $p ) {
+			if ( $p['direct'] ) {
+				$t = '✓ Collegato: i messaggi arrivano qui appena scritti e le risposte partono da qui.' . ( $p['calendar'] ? ' ' . $p['calendar'] . ' ' . ( 1 === $p['calendar'] ? 'prenotazione arriva' : 'prenotazioni arrivano' ) . ' però solo dal calendario: per quelle i messaggi restano nell\'app di ' . $p['label'] . '.' : '' );
+			} elseif ( $p['calendar'] ) {
+				$t = '⚠ Collegato solo con il calendario: passano le date, non i messaggi. Restano nell\'app di ' . $p['label'] . ' finché ' . $p['label'] . ' non sarà collegato direttamente a Beds24; da quel momento arrivano qui, per le prenotazioni fatte dopo.';
+			} else {
+				$t = 'Nessuna prenotazione in questo periodo.';
+			}
+			echo '<tr><td style="width:150px"><strong>' . esc_html( $p['label'] ) . '</strong></td><td>' . esc_html( $t ) . ( '' !== $p['last'] ? '<br><small>Ultimo messaggio di un ospite: ' . esc_html( Admin::format_dt( $p['last'] ) ) . '</small>' : '' ) . '</td></tr>';
+		}
+		echo '</tbody></table><dl class="cvm-dl">';
+		echo '<dt>Ultimo avviso di Beds24</dt><dd>' . esc_html( $s['webhook'] ? wp_date( 'j M Y, H:i', $s['webhook'] ) : 'ancora nessuno' ) . ( ! empty( $s['live']['at'] ) ? esc_html( ' · trattato in ' . number_format_i18n( max( 0.1, (int) $s['live']['ms'] / 1000 ), 1 ) . ' secondi' . ( empty( $s['live']['ok'] ) ? ', da ripetere al prossimo giro' : '' ) ) : '' ) . '</dd>';
+		echo '<dt>Controllo di riserva</dt><dd>' . esc_html( 'Ogni 5 minuti si rilegge tutto, nel caso un avviso si perda' . ( '' !== $s['read'] ? '. Ultimo: ' . Admin::format_dt( $s['read'] ) : '' ) ) . '</dd>';
+		if ( '' !== $s['error'] ) {
+			echo '<dt>Ultimo errore</dt><dd>' . esc_html( $s['error'] ) . '</dd>';
+		}
+		echo '</dl>';
+		if ( $s['outside']['n'] ) {
+			echo '<p class="notice notice-info inline">' . esc_html( sprintf( '%d %s prima del collegamento con Beds24 (ultima partenza: %s): Beds24 non le conosce, quindi i messaggi di quegli ospiti restano solo nell\'app del portale. Vale finché quegli ospiti possono ancora scrivere; da chi è arrivato dopo il collegamento in poi passa tutto di qui.', $s['outside']['n'], 1 === $s['outside']['n'] ? 'prenotazione recente è stata fatta' : 'prenotazioni recenti sono state fatte', Util::format_date_it( $s['outside']['until'], false ) ) ) . '</p>';
+		}
+		echo '</section>';
 	}
 
 	private static function assistant(): void {

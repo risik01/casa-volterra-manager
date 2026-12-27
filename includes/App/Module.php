@@ -59,6 +59,7 @@ final class Module {
 		add_action( 'login_footer', array( Page::class, 'remember' ) );
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
 		add_action( 'cvm_tick', array( Push::class, 'retry' ) );
+		add_action( 'cvm_tick', array( Push::class, 'watch' ), 30 );
 		add_action( 'cvm_daily', array( self::class, 'morning' ), 20 );
 		add_action( 'cvm_message_received', array( self::class, 'message' ), 20, 2 );
 		add_action( 'cvm_mail_received', static fn( int $id, string $who, string $sub, string $text ) => self::push( 'message', $who . ' · email', $sub . "\n" . mb_substr( $text, 0, 220 ), '#/messaggi/m' . $id, 'mail-' . $id, Assistant::urgent( $text ) ), 10, 4 );

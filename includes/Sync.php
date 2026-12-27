@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
 final class Sync {
 
 	public const STATE_OPTION = 'cvm_sync_state';
-	private const LOCK        = 'cvm_sync_lock';
+	private const LOCK        = 'sync';
 
 	/**
 	 * @return array<string,mixed>
@@ -51,11 +51,11 @@ final class Sync {
 	/**
 	 * @return array<string,mixed> Riepilogo per adattatore.
 	 */
-	public static function run( string $reason = 'manual', bool $force_rates = false ): array {
-		if ( get_transient( self::LOCK ) ) {
+	public static function run( string $reason = 'manual', bool $force_rates = false, int $wait = 0 ): array {
+		// $wait: quanti secondi aspettare se un altro giro è in corso (gli avvisi di Beds24 non devono andare persi).
+		if ( ! Lock::wait( self::LOCK, 5 * MINUTE_IN_SECONDS, $wait ) ) {
 			return array( 'skipped' => 'Una sincronizzazione è già in corso.' );
 		}
-		set_transient( self::LOCK, 1, 5 * MINUTE_IN_SECONDS );
 
 		$summary = array();
 		$started = microtime( true );
@@ -89,7 +89,7 @@ final class Sync {
 				self::save_state( array( 'last_success' => Util::now_mysql() ) );
 			}
 		} finally {
-			delete_transient( self::LOCK );
+			Lock::release( self::LOCK );
 		}
 		return $summary;
 	}

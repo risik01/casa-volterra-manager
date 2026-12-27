@@ -142,7 +142,9 @@ final class Service {
 				continue;
 			}
 			$key = 'cvm_police_warn_' . (int) $b['id'];
-			if ( Client::configured() && ( 'smoobu' !== $b['source'] || $s['submitted'] ) && ( $b['arrival'] < Util::today() || wp_date( 'H:i' ) >= '20:00' ) && ! get_transient( $key ) ) {
+			// Check-in fatto con un altro servizio (per esempio MyVikey): la schedina è partita da lì, niente falsi allarmi.
+			$other = ! $s['submitted'] && ( 'smoobu' === $b['source'] || \CVM\Checkin\Module::elsewhere( (int) $b['id'] ) );
+			if ( Client::configured() && ! $other && ( $b['arrival'] < Util::today() || wp_date( 'H:i' ) >= '20:00' ) && ! get_transient( $key ) ) {
 				set_transient( $key, 1, 12 * HOUR_IN_SECONDS );
 				Mailer::notice( 'Schedina da inviare alla Polizia', array( 'Un arrivo del ' . Util::format_date_it( (string) $b['arrival'] ) . ' non è ancora stato trasmesso ad Alloggiati Web. Il termine è di 24 ore dall\'arrivo.', '', admin_url( 'admin.php?page=cvm-checkin' ) ) );
 			}

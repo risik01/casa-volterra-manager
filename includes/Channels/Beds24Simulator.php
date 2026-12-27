@@ -342,6 +342,13 @@ final class Beds24Simulator {
 	}
 
 	/**
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function booking_messages( string $booking_id, int $max_age ): array {
+		return array_values( array_filter( $this->list_messages( '', $max_age ), static fn( $m ) => (string) $m['bookingId'] === $booking_id ) );
+	}
+
+	/**
 	 * @return array<string,mixed>
 	 */
 	public function send_message( string $booking_id, string $message ): array {

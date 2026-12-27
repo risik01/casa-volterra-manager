@@ -33,15 +33,52 @@ final class Service {
 		if ( 'block' === $b['status'] ) {
 			return null;
 		}
-		if ( 'beds24' === $b['source'] && in_array( $b['channel'], array( 'airbnb', 'booking', 'vrbo' ), true ) && '' !== (string) $b['external_id'] && Modules::enabled( 'beds24' ) ) {
+		if ( 'beds24' === $b['source'] && in_array( $b['channel'], array( 'airbnb', 'booking', 'vrbo' ), true ) && '' !== (string) $b['external_id'] && Modules::enabled( 'beds24' ) && ! self::calendar_only( $b ) ) {
 			return 'portal';
 		}
 		return is_email( (string) $b['email'] ) ? 'email' : null;
 	}
 
+	/**
+	 * Prenotazione che Beds24 ha letto da un calendario (iCal) e non da un collegamento diretto:
+	 * di lì passano solo le date, i messaggi no.
+	 *
+	 * @param array<string,mixed> $b
+	 */
+	public static function calendar_only( array $b ): bool {
+		if ( 'beds24' !== ( $b['source'] ?? '' ) ) {
+			return false;
+		}
+		$raw = $b['raw'] ?? array();
+		$raw = is_array( $raw ) ? $raw : (array) json_decode( (string) $raw, true );
+		$src = '';
+		foreach ( array( 'channel', 'apiSource', 'referer' ) as $k ) {
+			$src .= ' ' . ( is_scalar( $raw[ $k ] ?? null ) ? strtolower( (string) $raw[ $k ] ) : '' );
+		}
+		// Il riferimento di una riga di calendario è fatto di numero, date e nome: quello di un portale è un codice.
+		return str_contains( $src, 'ical' ) || 1 === preg_match( '/^\d+-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}(-|$)/', (string) ( $b['channel_ref'] ?? '' ) );
+	}
+
+	/**
+	 * Perché da qui non si può scrivere, in parole semplici. Vuoto se si può.
+	 *
+	 * @param array<string,mixed> $b
+	 */
+	public static function why_not( array $b ): string {
+		if ( null !== self::route( $b ) ) {
+			return '';
+		}
+		if ( self::calendar_only( $b ) ) {
+			return sprintf( '%1$s è collegato solo con il calendario: i messaggi di questo ospite restano nell\'app di %1$s. Qui arriveranno quando %1$s sarà collegato direttamente a Beds24.', \CVM\Channels::label( (string) $b['channel'] ) );
+		}
+		return 'Da qui non si può scrivere a questo ospite: non arriva da un portale collegato e manca l\'email.';
+	}
+
 	/* ---------- Lettura ---------- */
 
 	/**
+	 * Tutti i messaggi recenti della struttura: il giro di controllo.
+	 *
 	 * @return array{read:int,new:int,error:string}
 	 */
 	public static function pull(): array {
@@ -60,16 +97,61 @@ final class Service {
 			update_option( self::STATE, array( 'error' => $out['error'] ) + $state, false );
 			return $out;
 		}
-		$prefix  = $adapter->is_simulated() ? 'sim:' : '';
-		$waiting = false;
+		$r                    = self::ingest( $items, $adapter->is_simulated() ? 'sim:' : '', $initial );
+		$state['initialized'] = true;
+		$state['last']        = Util::now_mysql();
+		$state['waiting']     = $r['waiting'];
+		$state['error']       = '';
+		update_option( self::STATE, $state, false );
+		return array( 'read' => $r['read'], 'new' => $r['new'], 'error' => '' );
+	}
+
+	/**
+	 * La conversazione di una sola prenotazione, appena Beds24 avvisa: una chiamata e la notifica parte.
+	 *
+	 * @return array{read:int,new:int,waiting:bool,error:string}
+	 */
+	public static function pull_booking( string $beds24_id ): array {
+		$out     = array( 'read' => 0, 'new' => 0, 'waiting' => false, 'error' => '' );
+		$adapter = Modules::enabled( 'beds24' ) ? Beds24Adapter::make() : null;
+		if ( ! $adapter || ! $adapter->is_ready() || '' === $beds24_id ) {
+			return $out;
+		}
+		try {
+			$items = $adapter->fetch_booking_messages( $beds24_id );
+		} catch ( \Throwable $e ) {
+			$out['error'] = $e->getMessage();
+			Log::warning( 'messages', 'Messaggi non letti dopo l\'avviso di Beds24: ' . $e->getMessage() );
+			return $out;
+		}
+		$state = (array) get_option( self::STATE, array() );
+		// Prima del primo giro completo si legge in silenzio: sono messaggi vecchi.
+		$r     = self::ingest( $items, $adapter->is_simulated() ? 'sim:' : '', empty( $state['initialized'] ) );
+		return array( 'error' => '' ) + $r;
+	}
+
+	/**
+	 * Mette da parte quello che è nuovo e avvisa. Si può chiamare due volte insieme: ogni messaggio entra una volta sola.
+	 *
+	 * @param array<int,array{id:string,booking_id:string,source:string,body:string,read:bool,time:string}> $items
+	 * @return array{read:int,new:int,waiting:bool}
+	 */
+	private static function ingest( array $items, string $prefix, bool $initial ): array {
+		$out   = array( 'read' => 0, 'new' => 0, 'waiting' => false );
+		$known = array();
 		foreach ( $items as $m ) {
 			++$out['read'];
-			$b = Bookings::find_by_uid( 'beds24:' . $prefix . $m['booking_id'] );
+			$uid = 'beds24:' . $prefix . $m['booking_id'];
+			if ( ! array_key_exists( $uid, $known ) ) {
+				$known[ $uid ] = Bookings::find_by_uid( $uid );
+			}
+			$b = $known[ $uid ];
 			if ( ! $b ) {
-				$waiting = true; // La prenotazione arriverà con la prossima sincronizzazione.
+				$out['waiting'] = true; // La prenotazione arriva con la sincronizzazione: poi si rilegge.
 				continue;
 			}
-			$key = 'b24:' . $prefix . $m['id'];
+			$key   = 'b24:' . $prefix . $m['id'];
+			$guest = 'guest' === $m['source'];
 			if ( Messages::find_by_dedupe( $key ) ) {
 				continue;
 			}
@@ -84,8 +166,7 @@ final class Service {
 					continue;
 				}
 			}
-			$guest = 'guest' === $m['source'];
-			$id    = Messages::insert(
+			$id = Messages::insert(
 				array(
 					'booking_id'  => (int) $b['id'],
 					'external_id' => $m['id'],
@@ -97,21 +178,61 @@ final class Service {
 					'message_at'  => $m['time'],
 				)
 			);
-			if ( $id ) {
-				++$out['new'];
-				// Letto altrove, per esempio nell'app di Booking: se è di poco fa ti avviso lo stesso.
-				if ( $guest && ! $initial && ( ! $m['read'] || Util::mysql_to_ts( (string) $m['time'] ) > time() - 6 * HOUR_IN_SECONDS ) ) {
-					self::notify( $b, $m['body'] );
-					do_action( 'cvm_message_received', $b, $m['body'] );
-				}
+			if ( ! $id ) {
+				continue; // Lo ha appena messo da parte un altro giro: ha già avvisato lui.
+			}
+			++$out['new'];
+			if ( $initial ) {
+				continue;
+			}
+			// Letto altrove, per esempio nell'app di Booking: se è di poco fa ti avviso lo stesso.
+			if ( $guest && ( ! $m['read'] || Util::mysql_to_ts( (string) $m['time'] ) > time() - 6 * HOUR_IN_SECONDS ) ) {
+				self::notify( $b, $m['body'] );
+				do_action( 'cvm_message_received', $b, $m['body'] );
+			} elseif ( 'host' === $m['source'] ) {
+				// Risposta scritta dal portale (Pulse, app di Airbnb): la bozza dell'assistente non serve più.
+				// I messaggi dell'ospite restano "da leggere" finché non li apri qui: meglio un avviso in più che uno perso.
+				Assistant::drop( (int) $b['id'] );
 			}
 		}
-		$state['initialized'] = true;
-		$state['last']        = Util::now_mysql();
-		$state['waiting']     = $waiting;
-		$state['error']       = '';
-		update_option( self::STATE, $state, false );
 		return $out;
+	}
+
+	/**
+	 * Come arrivano i messaggi, portale per portale: quello che si vede nella scheda Portali.
+	 *
+	 * @return array{ready:bool,portals:array<string,array{label:string,direct:int,calendar:int,last:string}>,outside:array{n:int,until:string},webhook:int,live:array<string,mixed>,read:string,error:string}
+	 */
+	public static function status(): array {
+		$today   = Util::today();
+		$last    = Messages::last_guest_by_channel();
+		$portals = array();
+		foreach ( array( 'airbnb', 'booking', 'vrbo' ) as $ch ) {
+			$portals[ $ch ] = array( 'label' => \CVM\Channels::label( $ch ), 'direct' => 0, 'calendar' => 0, 'last' => (string) ( $last[ $ch ] ?? '' ) );
+		}
+		$outside = array( 'n' => 0, 'until' => '' );
+		// 66 giorni: per tanto tempo dopo la partenza un ospite di Booking.com può ancora scrivere.
+		foreach ( Bookings::in_range( Util::add_days( $today, -66 ), Util::add_days( $today, 540 ) ) as $b ) {
+			if ( ! isset( $portals[ $b['channel'] ] ) || 'confirmed' !== $b['status'] ) {
+				continue;
+			}
+			if ( 'beds24' !== $b['source'] ) {
+				++$outside['n'];
+				$outside['until'] = max( $outside['until'], (string) $b['departure'] );
+				continue;
+			}
+			++$portals[ $b['channel'] ][ self::calendar_only( $b ) ? 'calendar' : 'direct' ];
+		}
+		$state = (array) get_option( self::STATE, array() );
+		return array(
+			'ready'   => Modules::enabled( 'beds24' ) && Beds24Adapter::make()->is_ready(),
+			'portals' => $portals,
+			'outside' => $outside,
+			'webhook' => (int) ( \CVM\Channels\Beds24Client::state()['webhook_confirmed'] ?? 0 ),
+			'live'    => (array) get_option( \CVM\Live::STATE, array() ),
+			'read'    => (string) ( $state['last'] ?? '' ),
+			'error'   => (string) ( $state['error'] ?? '' ),
+		);
 	}
 
 	/**

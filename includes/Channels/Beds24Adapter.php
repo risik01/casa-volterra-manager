@@ -314,8 +314,25 @@ final class Beds24Adapter implements ChannelAdapter {
 	 * @return array<int,array{id:string,booking_id:string,source:string,body:string,read:bool,time:string}>
 	 */
 	public function fetch_messages( int $max_age ): array {
+		return self::map_messages( $this->api->list_messages( (string) Settings::get( 'beds24.property_id', '' ), $max_age ) );
+	}
+
+	/**
+	 * La conversazione di una sola prenotazione.
+	 *
+	 * @return array<int,array{id:string,booking_id:string,source:string,body:string,read:bool,time:string}>
+	 */
+	public function fetch_booking_messages( string $booking_id, int $max_age = 90 ): array {
+		return array_values( array_filter( self::map_messages( $this->api->booking_messages( $booking_id, $max_age ) ), static fn( $m ) => $m['booking_id'] === $booking_id ) );
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $rows
+	 * @return array<int,array{id:string,booking_id:string,source:string,body:string,read:bool,time:string}>
+	 */
+	public static function map_messages( array $rows ): array {
 		$out = array();
-		foreach ( $this->api->list_messages( (string) Settings::get( 'beds24.property_id', '' ), $max_age ) as $m ) {
+		foreach ( $rows as $m ) {
 			$id   = (string) ( $m['id'] ?? '' );
 			$body = trim( (string) ( $m['message'] ?? '' ) );
 			if ( '' === $body && ! empty( $m['attachmentName'] ) ) {

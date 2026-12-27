@@ -100,7 +100,7 @@ Quando cambi le regole dei portali, il plugin rimanda da solo i giorni interessa
 
 ## Messaggi
 
-*Casa Volterra → Messaggi*: conversazioni, coda "Da inviare", messaggi automatici. La lettura avviene ogni 5 minuti (o quando gira il cron). Gli automatismi si accendono da *Messaggi automatici → Prepara i messaggi automatici*, dopo aver spento quelli di Smoobu e MyVikey. "Esito incerto" vuol dire che la connessione è caduta durante l'invio: controlla sul portale prima di rimandare. Test: `php tests/messages.php /percorso/di/wp-load.php`, 37 controlli con un Beds24 finto.
+*Casa Volterra → Messaggi*: conversazioni, coda "Da inviare", messaggi automatici. Il percorso è uno solo, nei due sensi: portale, Beds24, plugin. Quando un ospite scrive, il webhook di Beds24 avvisa il sito, che legge subito quella conversazione nella stessa richiesta e manda la notifica; ogni 5 minuti un giro di controllo rilegge tutto, nel caso un avviso si perda. La scheda *Portali* dice per ogni portale se i messaggi passano di qui: da un portale collegato a Beds24 solo con il calendario (iCal) passano le date, non i messaggi. Gli automatismi si accendono da *Messaggi automatici → Prepara i messaggi automatici*, dopo aver spento quelli di Smoobu e MyVikey. "Esito incerto" vuol dire che la connessione è caduta durante l'invio: controlla sul portale prima di rimandare. Test: `php tests/messages.php /percorso/di/wp-load.php`, 37 controlli con un Beds24 finto.
 
 ## App per il telefono
 

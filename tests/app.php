@@ -220,10 +220,27 @@ check( 1 === count( $x ) && $x[0]['d'] === $dev && $x[0]['n'] === $l[0]['id'] &&
 check( '' === Push::health( Push::devices()[ $dev ] ), 'appena spedita: ancora nessun giudizio' );
 $v = Push::devices(); $v[ $dev ]['lost'] = time() - 3600; update_option( 'cvm_push', $v );
 check( 'quiet' === Push::health( Push::devices()[ $dev ] ) && true === rest( 'GET', 'app/home' )->get_data()['quiet'], 'spedita e mai ricevuta: l\'app lo dice' );
+$GLOBALS['warn'] = array();
+$wf = static function ( $n, $a ) { $GLOBALS['warn'][] = $a['subject']; return $n; };
+add_filter( 'pre_wp_mail', $wf, 5, 2 );
+$keep = get_option( Push::LOG );
+Push::watch();
+Push::watch();
+$last(); // L'avviso parte anche come notifica: fuori dal conto delle prove che seguono.
+update_option( Push::LOG, $keep, false );
+check( 1 === count( $GLOBALS['warn'] ) && str_contains( $GLOBALS['warn'][0], 'non conferma' ), 'telefono che non conferma: un\'email sola, non a ogni giro', $GLOBALS['warn'] );
 wp_set_current_user( 0 );
 check( 404 === $ackd( $x[0]['n'], 'inventato' ) && 200 === $ackd( $x[0]['n'], $dev ), 'ricevuta: solo da un telefono collegato' );
 wp_set_current_user( 1 );
 check( 'ok' === Push::health( Push::devices()[ $dev ] ) && isset( Push::log()[0]['got'][ $dev ] ), 'ricevuta registrata', Push::devices() );
+$v = Push::devices(); $v[ $dev ]['lost'] = time() - 3600; update_option( 'cvm_push', $v );
+$keep = get_option( Push::LOG );
+Push::watch();
+check( empty( Push::devices()[ $dev ]['warned'] ) === false && 2 === count( $GLOBALS['warn'] ), 'dopo una conferma, se si stacca di nuovo si avvisa di nuovo', $GLOBALS['warn'] );
+$v = Push::devices(); $v[ $dev ]['lost'] = 0; $v[ $dev ]['warned'] = 0; update_option( 'cvm_push', $v );
+remove_filter( 'pre_wp_mail', $wf, 5 );
+$last();
+update_option( Push::LOG, $keep, false );
 $nt = rest( 'GET', 'app/notices' )->get_data();
 check( $nt['list'][0]['got'] && $nt['list'][0]['new'] && ! rest( 'GET', 'app/notices' )->get_data()['list'][0]['new'], 'elenco avvisi: nuovi solo la prima volta' );
 $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cvm_office_%'" );

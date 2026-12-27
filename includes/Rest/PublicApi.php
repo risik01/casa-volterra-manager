@@ -118,23 +118,25 @@ final class PublicApi {
 	}
 
 	/**
-	 * Beds24 avvisa che qualcosa è cambiato: si pianifica subito una sincronizzazione
-	 * e si risponde in fretta.
+	 * Beds24 avvisa che qualcosa è cambiato su una prenotazione (anche un messaggio dell'ospite):
+	 * si risponde subito e si lavora appena chiusa la risposta, senza aspettare il giro pianificato.
 	 */
 	public static function beds24_webhook( \WP_REST_Request $req ): \WP_REST_Response {
-		if ( ! wp_next_scheduled( 'cvm_sync_now' ) ) {
-			wp_schedule_single_event( time(), 'cvm_sync_now' );
-		}
-		\CVM\Channels\Beds24Client::mark_webhook_received();
 		$body = $req->get_json_params();
+		$body = is_array( $body ) ? $body : array();
+		$id   = $body['booking']['id'] ?? $body['id'] ?? $body['bookingId'] ?? '';
+		\CVM\Channels\Beds24Client::mark_webhook_received();
+		// Nel registro solo il numero e la forma dell'avviso: mai nomi o testi.
 		Log::info(
 			'beds24',
 			'Webhook ricevuto',
-			array( 'booking' => is_array( $body ) ? ( $body['booking']['id'] ?? $body['id'] ?? null ) : null )
+			array(
+				'booking'  => is_scalar( $id ) && '' !== (string) $id ? $id : null,
+				'parts'    => array_slice( array_keys( $body ), 0, 12 ),
+				'messages' => is_array( $body['messages'] ?? null ) ? count( $body['messages'] ) : null,
+			)
 		);
-		if ( function_exists( 'spawn_cron' ) ) {
-			spawn_cron();
-		}
+		\CVM\Live::arrived( is_scalar( $id ) ? (string) $id : '' );
 		return new \WP_REST_Response( array( 'ok' => true ) );
 	}
 

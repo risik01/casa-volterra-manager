@@ -202,7 +202,7 @@ final class Push {
 		if ( ! isset( $all[ $device ] ) || ! preg_match( '/^[a-f0-9]{12}$/', $n ) ) {
 			return false;
 		}
-		$all[ $device ] = array( 'seen' => time(), 'ack' => true, 'lost' => 0 ) + $all[ $device ];
+		$all[ $device ] = array( 'seen' => time(), 'ack' => true, 'lost' => 0, 'warned' => 0 ) + $all[ $device ];
 		update_option( self::OPTION, $all, false );
 		$l = self::log();
 		foreach ( $l as $i => $x ) {
@@ -230,6 +230,37 @@ final class Push {
 			return 'quiet';
 		}
 		return empty( $d['seen'] ) ? '' : 'ok';
+	}
+
+	/**
+	 * Un telefono di chi gestisce ha smesso di confermare le notifiche: lo si dice per email, una volta sola,
+	 * perché sul telefono non c'è modo di accorgersene.
+	 */
+	public static function watch(): void {
+		wp_cache_delete( self::OPTION, 'options' );
+		$all = self::devices();
+		$bad = array();
+		foreach ( $all as $id => $d ) {
+			if ( 'quiet' === self::health( $d ) && empty( $d['warned'] ) && user_can( (int) $d['user'], Installer::CAP_MANAGE ) ) {
+				$bad[]                = (string) $d['label'];
+				$all[ $id ]['warned'] = time();
+			}
+		}
+		if ( ! $bad ) {
+			return;
+		}
+		update_option( self::OPTION, $all, false );
+		$lines = array(
+			'Le ultime notifiche spedite a ' . implode( ', ', array_unique( $bad ) ) . ' non risultano arrivate: il sito le ha consegnate al servizio del telefono, ma il telefono non ha confermato.',
+			'',
+			'Apri l\'app sul telefono e tocca lo schermo: si ricollega da sola. Poi, in Impostazioni, premi "Manda una prova" per controllare.',
+		);
+		if ( \CVM\Modules::enabled( 'messages' ) && \CVM\Settings::get( 'messages.notify_email', true ) ) {
+			$lines[] = '';
+			$lines[] = 'Nel frattempo i messaggi degli ospiti continuano ad arrivarti per email.';
+		}
+		\CVM\Direct\Mailer::notice( 'Il telefono non conferma più le notifiche', $lines );
+		Log::warning( 'app', 'Un telefono non conferma più le notifiche', array( 'dispositivo' => implode( ', ', array_unique( $bad ) ) ) );
 	}
 
 	/** Quello che non è partito per un guasto di rete si riprova per un'ora. */
@@ -315,7 +346,8 @@ final class Push {
 				update_option( self::RETRY, array_slice( $q, -20 ), false );
 			}
 		}
-		$all = self::devices(); // Riletti: nel frattempo il telefono può aver già risposto.
+		wp_cache_delete( self::OPTION, 'options' );
+		$all = self::devices(); // Riletti dal database: nel frattempo il telefono può aver già risposto.
 		$ch  = false;
 		foreach ( $lost as $id ) {
 			if ( ! empty( $all[ $id ]['ack'] ) && empty( $all[ $id ]['lost'] ) && (int) ( $all[ $id ]['seen'] ?? 0 ) < $start ) {

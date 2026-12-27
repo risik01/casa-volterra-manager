@@ -423,10 +423,27 @@ final class Beds24Client {
 	 * @return array<int,array<string,mixed>>
 	 */
 	public function list_messages( string $property_id, int $max_age ): array {
+		return $this->message_pages( array( 'propertyId' => $property_id, 'maxAge' => max( 1, min( 999, $max_age ) ) ) );
+	}
+
+	/**
+	 * Messaggi recenti di una sola prenotazione: una chiamata, quando Beds24 avvisa.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function booking_messages( string $booking_id, int $max_age ): array {
+		return $this->message_pages( array( 'bookingId' => $booking_id, 'maxAge' => max( 1, min( 999, $max_age ) ) ) );
+	}
+
+	/**
+	 * @param array<string,mixed> $query
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function message_pages( array $query ): array {
 		$items = array();
 		$page  = 1;
 		do {
-			$json = $this->request( 'GET', '/bookings/messages', array( 'propertyId' => $property_id, 'maxAge' => max( 1, min( 999, $max_age ) ), 'page' => $page ) );
+			$json = $this->request( 'GET', '/bookings/messages', $query + array( 'page' => $page ) );
 			foreach ( (array) ( $json['data'] ?? array() ) as $m ) {
 				if ( is_array( $m ) ) {
 					$items[] = $m;

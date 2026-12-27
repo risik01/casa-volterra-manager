@@ -63,21 +63,37 @@ final class Assistant {
 		if ( 'off' === Settings::get( 'messages.ai_mode', 'off' ) || ! GoLive::allows( $b ) ) {
 			return;
 		}
-		$q = (array) get_option( self::QUEUE, array() );
+		$q = self::queue();
 		$q[ (int) $b['id'] ] = 0;
+		update_option( self::QUEUE, $q, false );
+	}
+
+	/** Letta dal database e non dalla memoria: un avviso può averla cambiata mentre un altro giro lavora. @return array<int,int> */
+	private static function queue(): array {
+		wp_cache_delete( self::QUEUE, 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+		return (array) get_option( self::QUEUE, array() );
+	}
+
+	/** Toglie una voce, o la rimette in coda per un altro tentativo. */
+	private static function requeue( int $id, ?int $tries ): void {
+		$q = self::queue();
+		unset( $q[ $id ] );
+		if ( null !== $tries ) {
+			$q[ $id ] = $tries;
+		}
 		update_option( self::QUEUE, $q, false );
 	}
 
 	/** Pochi per giro: ogni bozza richiede qualche secondo. */
 	public static function run(): int {
-		$q = (array) get_option( self::QUEUE, array() );
 		$n = 0;
-		foreach ( $q as $id => $tries ) {
+		foreach ( self::queue() as $id => $tries ) {
 			if ( $n >= 3 ) {
 				break;
 			}
 			++$n;
-			unset( $q[ $id ] );
+			self::requeue( (int) $id, null ); // Subito fuori dalla coda: un messaggio arrivato intanto si rimette da solo.
 			$b = Bookings::find( (int) $id );
 			if ( ! $b ) {
 				continue;
@@ -92,12 +108,9 @@ final class Assistant {
 			} catch ( \Throwable $e ) {
 				Log::warning( 'messages', 'Assistente: ' . $e->getMessage(), array( 'booking_id' => (int) $id ) );
 				if ( (int) $tries < 2 ) {
-					$q[ $id ] = (int) $tries + 1;
+					self::requeue( (int) $id, (int) $tries + 1 );
 				}
 			}
-		}
-		if ( $n ) {
-			update_option( self::QUEUE, $q, false );
 		}
 		return $n;
 	}

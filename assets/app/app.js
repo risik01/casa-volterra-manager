@@ -196,7 +196,7 @@
 				var t = area(x.label, x.body);
 				out.push(h('div', { cls: 'box draft' }, h('h3', { text: x.label }), x.note ? h('p', { cls: 'why', text: x.note }) : null, t, h('div', { cls: 'acts' }, btn('Scarta', function (b) { act(b, post('messages/' + x.id + '/skip')); }), btn('Approva e invia', function (b) { act(b, post('messages/' + x.id + '/send', { body: t.value })); }, 'main'))));
 			});
-			if (!d.route) { out.push(h('p', { cls: 'note', text: 'Da qui non si può scrivere a questo ospite: non arriva da un portale collegato e manca l\'email.' })); return out; }
+			if (!d.route) { out.push(h('p', { cls: 'note', text: d.why || 'Da qui non si può scrivere a questo ospite: non arriva da un portale collegato e manca l\'email.' })); return out; }
 			var last = d.flow[d.flow.length - 1];
 			if (d.ai && !d.drafts.length && last && last.from === 'guest') {
 				out.push(h('div', { cls: 'acts' }, btn('Prepara una risposta', function (b) { b.textContent = 'Ci penso…'; act(b, post('messages/booking/' + id + '/suggest')); })));

@@ -111,6 +111,7 @@ final class Plugin {
 
 	public static function on_sync_tick(): void {
 		set_transient( 'cvm_cron_seen', 1, HOUR_IN_SECONDS );
+		Live::work( 0 ); // Avvisi di Beds24 rimasti indietro, se una richiesta è stata interrotta.
 		do_action( 'cvm_tick' );
 		$minutes = max( 5, (int) Settings::get( 'beds24.sync_minutes', 10 ) );
 		$state   = Sync::state();
@@ -121,7 +122,16 @@ final class Plugin {
 		Sync::run( 'cron' );
 	}
 
+	/** Riserva degli avvisi di Beds24: di solito hanno già lavorato da soli (vedi Live). */
 	public static function on_sync_now(): void {
+		if ( Live::queue() ) {
+			Live::work( 0 );
+			return;
+		}
+		$live = (array) get_option( Live::STATE, array() );
+		if ( ! empty( $live['ok'] ) && (int) ( $live['at'] ?? 0 ) > time() - 5 * MINUTE_IN_SECONDS ) {
+			return; // L'avviso ha già fatto tutto nella sua richiesta: questa era solo la riserva.
+		}
 		Sync::run( 'webhook' );
 	}
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.5
+- Messaggi dei portali: ogni avviso di Beds24 viene trattato nella stessa richiesta, senza aspettare il giro pianificato. Si legge subito la conversazione di quella prenotazione, parte la notifica sul telefono, poi prenotazioni, messaggi automatici e assistente. Più avvisi vicini diventano un lavoro solo; se Beds24 non risponde l'avviso resta in attesa e lo riprende il giro di controllo.
+- Messaggi nei due sensi: una risposta scritta dall'app del portale compare anche qui, e la bozza che l'assistente aveva preparato decade.
+- Aprendo i messaggi, dal sito o dall'app, parte una rilettura dietro le quinte (al massimo una al minuto).
+- Nuova scheda Messaggi → Portali: per ogni portale dice se i messaggi passano di qui, quando è arrivato l'ultimo, l'ultimo avviso di Beds24 e quali prenotazioni restano fuori.
+- Portale collegato solo con il calendario (iCal): da lì i messaggi non passano. Ora viene detto in chiaro, non si prova più a inviare a vuoto e il cruscotto ricorda che il link del check-in va mandato a mano.
+- Notifiche: se un telefono smette di confermarle arriva un'email, una volta sola.
+- Assistente: un messaggio arrivato mentre sta lavorando non si perde più.
+- Polizia: niente più promemoria "schedina da inviare" per chi ha fatto il check-in con un altro servizio.
+
 ## 1.3.4
 - App: nel messaggio per le pulizie si scelgono i mesi, uno o più; tolta la riga con il giorno della pulizia.
 

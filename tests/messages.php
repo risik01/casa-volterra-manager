@@ -349,5 +349,190 @@ foreach ( array( 'it', 'en', 'de', 'fr', 'es', 'nl' ) as $l ) {
 	$sw = $sw && ! $x['missing'] && str_contains( $x['body'], 'cvm_checkin=' ) && 2 === substr_count( $x['body'], 'MyVikey' );
 }
 check( $sw && null === CVM\Messages\Service::due_at( 'switch', array( 'arrival' => '2027-01-03', 'departure' => '2027-01-05' ) ) && ! isset( CVM\Messages\Templates::schema()['messages.switch_mode'] ), 'avviso nuovo check-in: sei lingue, mai da solo' );
+
+/* ---------- Avvisi di Beds24 trattati subito, nei due sensi ---------- */
+use CVM\Live;
+use CVM\Lock;
+
+check( Lock::take( 'prova', 60 ) && ! Lock::take( 'prova', 60 ) && Lock::held( 'prova' ), 'blocco: lo prende uno solo' );
+Lock::release( 'prova' );
+check( ! Lock::held( 'prova' ) && Lock::take( 'prova', -5 ) && Lock::take( 'prova', 60 ), 'blocco: libero dopo il rilascio, e se chi lo aveva è sparito' );
+Lock::release( 'prova' );
+
+$wpdb->query( 'DELETE FROM ' . Bookings::table() );
+$wpdb->query( 'DELETE FROM ' . Messages::table() );
+$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'cvm_whq_%'" );
+Secrets::set( 'beds24_refresh_token', 'finto' );
+Settings::update( array( 'beds24' => array( 'simulation' => false, 'room_id' => '777', 'property_id' => '55' ), 'messages' => array( 'ai_mode' => 'off', 'notify_email' => true ) ) );
+delete_option( CVM\Sync::STATE_OPTION );
+$GLOBALS['known24']    = array(); // Le prenotazioni che il Beds24 finto conosce.
+$GLOBALS['gets']   = array( 'bookings' => 0, 'messages' => 0 );
+$GLOBALS['broken'] = false;
+add_filter(
+	'pre_http_request',
+	static function ( $pre, $args, $url ) {
+		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+		if ( 'GET' !== $args['method'] || ! preg_match( '#/bookings(/messages)?$#', $path, $m ) ) {
+			return $pre;
+		}
+		++$GLOBALS['gets'][ empty( $m[1] ) ? 'bookings' : 'messages' ];
+		if ( $GLOBALS['broken'] ) {
+			return new WP_Error( 'http', 'timeout' );
+		}
+		$data = empty( $m[1] ) ? array_values( $GLOBALS['known24'] ) : $GLOBALS['inbox'];
+		return array( 'headers' => array(), 'body' => wp_json_encode( array( 'success' => true, 'data' => $data, 'pages' => array( 'nextPageExists' => false ) ) ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+	},
+	20,
+	3
+);
+$b24  = static fn( int $id, int $in, array $x = array() ) => $x + array( 'id' => $id, 'propertyId' => 55, 'roomId' => 777, 'status' => 'confirmed', 'arrival' => Util::add_days( $today, $in ), 'departure' => Util::add_days( $today, $in + 3 ), 'channel' => 'airbnb', 'apiReference' => 'HMTEST' . $id, 'firstName' => 'Luca', 'lastName' => 'Bianchi', 'numAdult' => 2, 'price' => 300 );
+$hook = static function ( $id ) {
+	$q = new WP_REST_Request( 'POST', '/cvm/v1/webhook/beds24' );
+	$q->set_query_params( array( 'key' => Secrets::get( 'webhook_key' ) ) );
+	$q->set_header( 'content-type', 'application/json' );
+	$q->set_body( wp_json_encode( null === $id ? array( 'altro' => 1 ) : array( 'booking' => array( 'id' => $id ), 'messages' => array() ) ) );
+	return rest_do_request( $q )->get_status();
+};
+$of   = static fn( int $id ) => Bookings::find_by_uid( 'beds24:' . $id );
+$mine = static fn( int $id ) => Messages::for_booking( (int) Bookings::find_by_uid( 'beds24:' . $id )['id'] );
+
+$GLOBALS['known24'][301] = $b24( 301, 10 );
+$GLOBALS['known24'][302] = $b24( 302, 20, array( 'channel' => 'booking', 'apiReference' => '4000001' ) );
+$dbg = CVM\Sync::run( 'test', true );
+CVM\Sync::run( 'test' ); // Il primo giro non avvisa nessuno: dal secondo il sito è a regime.
+update_option( Service::STATE, array( 'initialized' => true ), false );
+check( $of( 301 ) && $of( 302 ), 'prenotazioni lette dal Beds24 finto', $dbg );
+
+// Un ospite di Booking scrive: Beds24 avvisa, il messaggio c'è e la notifica parte, senza giro pianificato.
+wp_clear_scheduled_hook( 'cvm_sync_now' );
+$GLOBALS['mails'] = array();
+$GLOBALS['gets']  = array( 'bookings' => 0, 'messages' => 0 );
+$GLOBALS['inbox'] = array( $msg( 7001, 302, 'Buonasera, a che ora possiamo arrivare?' ) );
+$st = $hook( 302 );
+check( 200 === $st && 1 === count( Live::queue() ) && (bool) wp_next_scheduled( 'cvm_sync_now' ), 'avviso di Beds24: annotato, con il giro di riserva pianificato', Live::queue() );
+$w = Live::work();
+$m = $mine( 302 );
+check( $w['ok'] && 1 === $w['new'] && 1 === count( $m ) && 'guest' === $m[0]['direction'] && ! (int) $m[0]['is_read'] && 1 === count( $GLOBALS['mails'] ), 'avviso di Beds24: messaggio dentro e avviso a te nella stessa richiesta', array( $w, count( $GLOBALS['mails'] ) ) );
+CVM\Plugin::on_sync_now();
+check( array() === Live::queue() && 1 === $GLOBALS['gets']['bookings'], 'avviso trattato: niente resta in attesa, e il giro di riserva non rifà il lavoro', $GLOBALS['gets'] );
+update_option( Live::STATE, array( 'at' => time() - 600, 'ok' => true ), false );
+CVM\Plugin::on_sync_now();
+check( 2 === $GLOBALS['gets']['bookings'], 'giro di riserva senza un avviso appena trattato: sincronizza', $GLOBALS['gets'] );
+
+// Lo stesso avviso ripetuto, e il giro di controllo subito dopo: nessun doppione, nessun secondo avviso.
+$hook( 302 );
+Live::work();
+Module::tick();
+check( 1 === count( $mine( 302 ) ) && 1 === count( $GLOBALS['mails'] ), 'avviso ripetuto e giro di controllo: il messaggio entra una volta sola' );
+
+// Prenotazione nuova con già un messaggio: prima arriva la prenotazione, poi il messaggio.
+$GLOBALS['known24'][303] = $b24( 303, 30 );
+$GLOBALS['inbox'][]  = $msg( 7002, 303, 'Hello, is there a cot for the baby?' );
+$hook( 303 );
+$w = Live::work();
+check( $w['ok'] && $of( 303 ) && 1 === count( $mine( 303 ) ) && 2 === count( $GLOBALS['mails'] ), 'prenotazione appena arrivata: il suo messaggio non aspetta il giro dopo', $w );
+
+// Dieci avvisi in pochi secondi: una sola lettura delle prenotazioni.
+$GLOBALS['gets'] = array( 'bookings' => 0, 'messages' => 0 );
+$GLOBALS['inbox'][] = $msg( 7003, 301, 'Grazie, a presto!' );
+foreach ( array( 301, 302, 303, 301, 302 ) as $i ) {
+	$hook( $i );
+}
+$w = Live::work();
+check( 3 === $w['ids'] && 1 === $w['new'] && 1 === $GLOBALS['gets']['bookings'] && 3 === $GLOBALS['gets']['messages'] && array() === Live::queue(), 'avvisi a raffica: un lavoro solo, una lettura per prenotazione', array( $w, $GLOBALS['gets'] ) );
+
+// Beds24 non risponde: l'avviso non va perso, lo riprende il giro di riserva.
+$GLOBALS['inbox'][] = $msg( 7004, 301, 'Un\'ultima domanda: il parcheggio?' );
+$GLOBALS['broken']  = true;
+$hook( 301 );
+$w = Live::work();
+check( ! $w['ok'] && 1 === count( Live::queue() ) && (bool) wp_next_scheduled( 'cvm_sync_now' ) && 1 === count( $mine( 301 ) ), 'Beds24 non risponde: l\'avviso resta in attesa', $w );
+$wpdb->query( $wpdb->prepare( "INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES ('cvm_whq_399', %s, 'no')", sprintf( '%.6f', microtime( true ) - 1200 ) ) );
+Live::work();
+check( array( 'cvm_whq_301' ) === array_keys( Live::queue() ), 'un avviso che non si riesce a trattare non resta in attesa per sempre', Live::queue() );
+$GLOBALS['broken'] = false;
+CVM\Plugin::on_sync_now();
+check( array() === Live::queue() && 2 === count( $mine( 301 ) ), 'giro di riserva: recupera quello che era rimasto indietro' );
+
+// Avviso senza numero di prenotazione: si rilegge tutto.
+$GLOBALS['inbox'][] = $msg( 7005, 302, 'Arriviamo verso le 18.' );
+$hook( null );
+check( array( 'cvm_whq_all' ) === array_keys( Live::queue() ), 'avviso senza numero: annotato lo stesso' );
+Live::work();
+check( 2 === count( $mine( 302 ) ) && array() === Live::queue(), 'avviso senza numero: rilettura completa' );
+
+// Risposta scritta dall'app del portale: compare qui; i messaggi dell'ospite restano da leggere finché non li apri.
+$un = static fn( int $id ) => count( array_filter( $mine( $id ), static fn( $x ) => 'guest' === $x['direction'] && ! (int) $x['is_read'] ) );
+Settings::update( array( 'messages' => array( 'ai_mode' => 'suggest' ) ) );
+$draft = Messages::insert( array( 'booking_id' => (int) $of( 302 )['id'], 'dedupe' => 'ai:0:prova', 'template' => Assistant::TEMPLATE, 'body' => 'Bozza', 'status' => 'draft', 'is_read' => 1 ) );
+$GLOBALS['inbox'][] = array( 'id' => 7006, 'bookingId' => 302, 'message' => 'Va benissimo, vi aspetto alle 18.', 'source' => 'host', 'read' => true, 'time' => gmdate( 'Y-m-d\TH:i:s\Z', time() - 5 ) );
+$hook( 302 );
+Live::work();
+$m = array_values( array_filter( $mine( 302 ), static fn( $x ) => 'skipped' !== $x['status'] ) );
+check( 3 === count( $m ) && 'host' === end( $m )['direction'] && 'sent' === end( $m )['status'] && 2 === $un( 302 ) && 'skipped' === Messages::find( $draft )['status'], 'risposta data dal portale: compare qui, la bozza dell\'assistente decade, niente segnato letto da solo', array( count( $m ), $un( 302 ) ) );
+Settings::update( array( 'messages' => array( 'ai_mode' => 'off' ) ) );
+
+// Risposta scritta da qui: parte subito sul portale; quando torna indietro non si sdoppia.
+$GLOBALS['inbox'][] = $msg( 7007, 301, 'Possiamo lasciare le valigie prima?' );
+Service::pull_booking( '301' );
+$GLOBALS['posts'] = array();
+$r = Service::reply( $of( 301 ), 'Sì, dalle 12 potete lasciarle.' );
+check( $r['ok'] && 1 === count( $GLOBALS['posts'] ) && 301 === $GLOBALS['posts'][0][0]['bookingId'], 'risposta da qui: va subito sul portale', $r );
+$n0 = count( $mine( 301 ) );
+$GLOBALS['inbox'][] = array( 'id' => 7008, 'bookingId' => 301, 'message' => 'Sì, dalle 12 potete lasciarle.', 'source' => 'host', 'read' => true, 'time' => gmdate( 'Y-m-d\TH:i:s\Z' ) );
+$hook( 301 );
+Live::work();
+check( $n0 === count( $mine( 301 ) ), 'la risposta che torna da Beds24 non si sdoppia', array( $n0, count( $mine( 301 ) ) ) );
+
+// Vrbo arrivato dal calendario: i messaggi non passano, e lo si dice.
+$GLOBALS['known24'][304] = $b24( 304, 40, array( 'channel' => 'vrbo', 'apiReference' => '700001-' . Util::add_days( $today, 40 ) . '-' . Util::add_days( $today, 42 ) . '-Mario', 'firstName' => 'Mario', 'lastName' => '' ) );
+$GLOBALS['known24'][305] = $b24( 305, 50, array( 'channel' => 'vrbo', 'apiReference' => 'HA-TEST305' ) );
+$GLOBALS['known24'][306] = $b24( 306, 55, array( 'channel' => 'vrbo', 'apiReference' => 'X1', 'apiSource' => 'VRBO iCal' ) );
+CVM\Sync::run( 'test' );
+check( null === Service::route( $of( 304 ) ) && null === Service::route( $of( 306 ) ) && 'portal' === Service::route( $of( 305 ) ) && 'portal' === Service::route( $of( 302 ) ), 'Vrbo dal calendario: da qui non si scrive; Vrbo collegato davvero: sì' );
+check( str_contains( Service::why_not( $of( 304 ) ), 'calendario' ) && str_contains( Service::why_not( $of( 304 ) ), 'Vrbo' ) && '' === Service::why_not( $of( 302 ) ), 'Vrbo dal calendario: spiegato in chiaro', Service::why_not( $of( 304 ) ) );
+$hl = implode( ' | ', array_column( Module::health(), 'text' ) );
+check( str_contains( $hl, 'Mario' ) && str_contains( $hl, 'solo con il calendario' ) && str_contains( $hl, 'altri 1' ), 'Vrbo dal calendario: avviso che il link del check-in va mandato a mano', $hl );
+$r = Service::send_template( 'welcome', $of( 304 ), 'it' );
+check( ! $r['ok'], 'Vrbo dal calendario: nessun messaggio parte a vuoto', $r );
+
+// Stato dei portali: quello che si legge nella scheda.
+Bookings::upsert( array( 'uid' => 'smoobu:9001', 'source' => 'smoobu', 'channel' => 'booking', 'external_id' => '9001', 'channel_ref' => '4000009', 'status' => 'confirmed', 'arrival' => Util::add_days( $today, -9 ), 'departure' => Util::add_days( $today, -6 ), 'first_name' => 'Elena', 'last_name' => 'Verdi', 'unit_id' => 1 ) );
+$s = Service::status();
+check( $s['ready'] && 2 === $s['portals']['airbnb']['direct'] && 1 === $s['portals']['booking']['direct'] && 1 === $s['portals']['vrbo']['direct'] && 2 === $s['portals']['vrbo']['calendar'] && '' !== $s['portals']['booking']['last'] && '' === $s['portals']['vrbo']['last'], 'stato dei portali: chi è collegato e chi solo dal calendario', $s['portals'] );
+check( 1 === $s['outside']['n'] && Util::add_days( $today, -6 ) === $s['outside']['until'] && $s['webhook'] > time() - 60 && ! empty( $s['live']['at'] ), 'stato dei portali: prenotazioni di prima del collegamento e ultimo avviso', array( $s['outside'], $s['live'] ) );
+ob_start();
+$_GET['tab'] = 'portali';
+CVM\Admin\MessagesPage::render();
+unset( $_GET['tab'] );
+$html = (string) ob_get_clean();
+check( str_contains( $html, 'Come arrivano i messaggi' ) && str_contains( $html, 'solo dal calendario' ) && str_contains( $html, 'prima del collegamento con Beds24' ) && ! str_contains( $html, 'Verdi' ), 'scheda Portali: si legge tutto, senza nomi', strlen( $html ) );
+
+// L'assistente: un messaggio arrivato mentre lavora non si perde.
+Settings::update( array( 'messages' => array( 'ai_mode' => 'suggest' ) ) );
+CVM\Secrets::set( 'anthropic_api_key', 'finta' );
+$GLOBALS['ai_calls'] = 0;
+add_filter( 'cvm_anthropic_transport', static fn() => static function ( $u, $h, $body ) {
+	++$GLOBALS['ai_calls'];
+	if ( 1 === $GLOBALS['ai_calls'] ) {
+		do_action( 'cvm_message_received', Bookings::find_by_uid( 'beds24:302' ), 'altro' ); // Arriva un messaggio proprio adesso.
+	}
+	return array( 'status' => 200, 'body' => wp_json_encode( array( 'content' => array( array( 'type' => 'text', 'text' => '{"action":"none","reason":"prova","reply":"","missing":"","urgent":false}' ) ), 'usage' => array( 'input_tokens' => 1, 'output_tokens' => 1 ) ) ) );
+}, 99 );
+update_option( 'cvm_ai_queue', array(), false );
+do_action( 'cvm_message_received', $of( 303 ), 'x' );
+$n1 = Assistant::run();
+$q  = (array) get_option( 'cvm_ai_queue', array() );
+check( 1 === $n1 && 1 === $GLOBALS['ai_calls'] && array( (int) $of( 302 )['id'] ) === array_keys( $q ), 'assistente: la coda tiene il messaggio arrivato a metà lavoro', array( $n1, $GLOBALS['ai_calls'], $q ) );
+Assistant::run();
+check( array() === (array) get_option( 'cvm_ai_queue', array() ), 'assistente: coda vuota a lavoro finito' );
+Settings::update( array( 'messages' => array( 'ai_mode' => 'off' ) ) );
+CVM\Secrets::set( 'anthropic_api_key', '' );
+$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'cvm_whq_%'" );
+wp_clear_scheduled_hook( 'cvm_sync_now' );
+Secrets::set( 'beds24_refresh_token', '' );
+Settings::update( array( 'beds24' => array( 'simulation' => true, 'room_id' => $room, 'property_id' => $prop ) ) );
+delete_option( CVM\Sync::STATE_OPTION );
+
 echo "\n{$GLOBALS['p']} superati, {$GLOBALS['f']} falliti\n";
 exit( $GLOBALS['f'] ? 1 : 0 );

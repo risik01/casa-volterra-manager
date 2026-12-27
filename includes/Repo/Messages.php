@@ -186,6 +186,17 @@ final class Messages {
 	}
 
 	/**
+	 * Ultimo messaggio ricevuto da un ospite per ogni portale, tra quelli arrivati da Beds24.
+	 *
+	 * @return array<string,string> portale => data e ora
+	 */
+	public static function last_guest_by_channel(): array {
+		global $wpdb;
+		$rows = (array) $wpdb->get_results( 'SELECT b.channel AS c, MAX(m.message_at) AS t FROM ' . self::table() . ' m JOIN ' . Bookings::table() . " b ON b.id = m.booking_id WHERE m.direction = 'guest' AND m.dedupe LIKE 'b24:%' GROUP BY b.channel", ARRAY_A ); // phpcs:ignore
+		return array_column( $rows, 't', 'c' );
+	}
+
+	/**
 	 * Un invio interrotto a metà (server riavviato) non va ripetuto da solo: potrebbe essere partito.
 	 */
 	public static function release_stuck(): void {

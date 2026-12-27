@@ -163,6 +163,7 @@ final class Rest {
 		if ( ! Modules::enabled( 'messages' ) ) {
 			return self::ok( array( 'threads' => array(), 'off' => true ) );
 		}
+		\CVM\Live::nudge();
 		$draft = array();
 		foreach ( Messages::by_status( array( 'draft' ) ) as $m ) {
 			$draft[ (int) $m['booking_id'] ] = true;
@@ -220,7 +221,7 @@ final class Rest {
 		}
 		Service::mark_read( $id );
 		$route = Service::route( $b );
-		return self::ok( array( 'booking' => self::card( $b ), 'flow' => $flow, 'drafts' => $drafts, 'route' => 'email' === $route ? 'email' : ( $route ? Channels::label( (string) $b['channel'] ) : '' ), 'ai' => Claude::configured(), 'templates' => array_map( static fn( $t ) => $t['label'], $tpl ), 'count' => Module::count() ) );
+		return self::ok( array( 'booking' => self::card( $b ), 'flow' => $flow, 'drafts' => $drafts, 'route' => 'email' === $route ? 'email' : ( $route ? Channels::label( (string) $b['channel'] ) : '' ), 'why' => Service::why_not( $b ), 'ai' => Claude::configured(), 'templates' => array_map( static fn( $t ) => $t['label'], $tpl ), 'count' => Module::count() ) );
 	}
 
 	/** Conversazione per email. @return \WP_REST_Response|\WP_Error */

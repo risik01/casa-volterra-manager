@@ -192,6 +192,18 @@ $old = $mk( 't:4', -3, array( $main ) );
 $fut = $mk( 't:5', 9, array( $main ) );
 Service::tick();
 check( '' === $st( $old ) . $st( $fut ), 'fuori dai termini non si invia' );
+// Arrivo di ieri senza check-in qui: l'avviso parte, tranne se il check-in è stato fatto con un altro servizio.
+$r6 = Bookings::upsert( array( 'uid' => 't:6', 'source' => 'beds24', 'external_id' => '606', 'channel' => 'booking', 'status' => 'confirmed', 'first_name' => 'Ada', 'adults' => 2, 'arrival' => Util::add_days( Util::today(), -1 ), 'departure' => Util::add_days( Util::today(), 2 ) ) );
+delete_transient( 'cvm_police_warn_' . (int) $r6['id'] );
+CVM\Checkin\Module::set_elsewhere( (int) $r6['id'], true );
+$w6 = static fn() => count( array_filter( $GLOBALS['mails'], static fn( $x ) => str_contains( (string) $x['subject'], 'Schedina da inviare' ) ) );
+$n6 = $w6();
+Service::tick();
+check( $n6 === $w6(), 'check-in fatto con un altro servizio: nessun falso allarme sulla schedina' );
+CVM\Checkin\Module::set_elsewhere( (int) $r6['id'], false );
+Service::tick();
+check( $n6 + 1 === $w6(), 'senza quel segno l\'avviso della schedina parte' );
+$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . Bookings::table() . ' WHERE id = %d', (int) $r6['id'] ) );
 Checkin::test_booking( true );
 $tb = Checkin::test_booking();
 check( $tb && str_contains( Service::blocker( $tb, Checkin::state( $tb ) ), 'prova' ), 'la prenotazione di prova non va alla Polizia' );
