@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.46.3
+- Casella che spedisce: la prova di accesso si fermava prima di controllare la password.
+
 ## 0.46.2
 - Gli indirizzi con sigle aggiunte da Bing, newsletter, app e social aprono la pagina giusta.
 

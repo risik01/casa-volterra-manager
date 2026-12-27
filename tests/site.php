@@ -248,6 +248,23 @@ $r1 = wp_mail( 'x@example.com', 'Prova', 'Ciao', array( 'From: Altro <altro@exam
 check( ! $r1 && array( 'smtp', 'info@example.it', 'Altro', 'smtps.aruba.it', 465, 'ssl', false, array( 'altro@example.com' ) ) === $seen && '' !== CVM\Direct\Smtp::data()['error'], 'email dalla casella, anche con un altro plugin di posta; se non parte lo dice', $seen );
 ob_start(); CVM\Direct\Smtp::card(); $c = ob_get_clean();
 check( ! str_contains( $c, 'zz-parola' ), 'la password della casella non si vede' );
+// Prova di accesso con un server finto: deve arrivare fino alla password.
+$py = tempnam( sys_get_temp_dir(), 'smtp' );
+file_put_contents( $py, 'import socket
+s=socket.socket(); s.setsockopt(1,2,1); s.bind(("127.0.0.1",2587)); s.listen(1); s.settimeout(15); c,_=s.accept(); f=c.makefile("rwb",0); f.write(b"220 ok\\r\\n")
+for l in f:
+    u=l.strip().upper()
+    if u.startswith(b"EHLO"): f.write(b"250-ok\\r\\n250 AUTH LOGIN\\r\\n")
+    elif u.startswith(b"AUTH"): f.write(b"334 VXNlcm5hbWU6\\r\\n"); f.readline(); f.write(b"334 UGFzc3dvcmQ6\\r\\n"); f.readline(); f.write(b"535 no\\r\\n")
+    elif u.startswith(b"QUIT"): f.write(b"221 ok\\r\\n"); break
+    else: f.write(b"250 ok\\r\\n")
+' );
+$pr = proc_open( array( 'python3', $py ), array(), $pp );
+usleep( 700000 );
+$try = new ReflectionMethod( CVM\Direct\Smtp::class, 'try_login' );
+$err = $try->invoke( null, static function ( $m ) { $m->Host = '127.0.0.1'; $m->Port = 2587; $m->SMTPSecure = ''; $m->SMTPAutoTLS = false; } );
+proc_terminate( $pr ); unlink( $py );
+check( 'La casella o la password non sono giuste.' === $err, 'prova di accesso: arriva al server e capisce la password sbagliata', $err );
 delete_option( 'cvm_smtp' ); CVM\Secrets::set( 'smtp_password', '' );
 // Testi per chi cerca casa.
 $h = Page::html( 'it', $u, false, 'casa' );

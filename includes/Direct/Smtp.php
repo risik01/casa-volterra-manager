@@ -56,7 +56,7 @@ final class Smtp {
 	public static function setup( $m ): void {
 		// phpcs:disable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 		$d = self::data();
-		if ( strcasecmp( (string) $m->From, $d['user'] ) && ! $m->getReplyToAddresses() && ! preg_match( '/^wordpress@/i', (string) $m->From ) ) {
+		if ( is_email( (string) $m->From ) && strcasecmp( (string) $m->From, $d['user'] ) && ! $m->getReplyToAddresses() && ! preg_match( '/^wordpress@/i', (string) $m->From ) ) {
 			$m->addReplyTo( $m->From, $m->FromName );
 		}
 		$m->isSMTP();
@@ -115,14 +115,17 @@ final class Smtp {
 		$back( '' === $err ? 'ok:Accesso riuscito: da adesso le email partono da ' . $user . '. Mandati una prova qui sotto.' : 'no:Accesso non riuscito, non è cambiato nulla nelle email. ' . $err );
 	}
 
-	/** @return string errore, oppure vuoto */
-	private static function try_login(): string {
+	/** @return string errore, oppure vuoto. @param callable|null $adjust per i test */
+	private static function try_login( ?callable $adjust = null ): string {
 		require_once ABSPATH . WPINC . '/PHPMailer/PHPMailer.php';
 		require_once ABSPATH . WPINC . '/PHPMailer/SMTP.php';
 		require_once ABSPATH . WPINC . '/PHPMailer/Exception.php';
 		$m = new \PHPMailer\PHPMailer\PHPMailer( true );
 		try {
 			self::setup( $m );
+			if ( $adjust ) {
+				$adjust( $m );
+			}
 			$ok = $m->smtpConnect();
 			$m->smtpClose();
 			return $ok ? '' : 'Il server non risponde.';
