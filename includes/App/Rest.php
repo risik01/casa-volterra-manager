@@ -394,13 +394,18 @@ final class Rest {
 		$cols  = array();
 		$slept = Report::slept();
 		if ( '' !== $y ) {
-			for ( $i = 1; $i <= 12; $i++ ) {
+			// Dal mese più recente al più vecchio, con l'anno accanto. I mesi futuri ancora vuoti non si elencano.
+			$this_month = substr( Util::today(), 0, 7 );
+			for ( $i = 12; $i >= 1; $i-- ) {
 				$m = sprintf( '%s-%02d', $y, $i );
 				$x = Report::sum( Report::pick( $rows, $m ) );
-				$cols[] = array( 'label' => ucfirst( wp_date( 'F', (int) strtotime( $m . '-15 12:00 UTC' ) ) ), 'gross' => $x['gross'], 'text' => Util::money( $x['gross'] ), 'n' => $x['n'], 'pct' => (int) round( 100 * ( $slept[ $m ] ?? 0 ) / (int) gmdate( 't', (int) strtotime( $m . '-01 UTC' ) ) ), 'now' => $m === substr( Util::today(), 0, 7 ) );
+				if ( $m > $this_month && ! $x['n'] && empty( $slept[ $m ] ) ) {
+					continue;
+				}
+				$cols[] = array( 'label' => ucfirst( wp_date( 'F Y', (int) strtotime( $m . '-15 12:00 UTC' ) ) ), 'gross' => $x['gross'], 'text' => Util::money( $x['gross'] ), 'n' => $x['n'], 'pct' => (int) round( 100 * ( $slept[ $m ] ?? 0 ) / (int) gmdate( 't', (int) strtotime( $m . '-01 UTC' ) ) ), 'now' => $m === $this_month );
 			}
 		} else {
-			foreach ( array_reverse( $years ) as $o ) {
+			foreach ( $years as $o ) {
 				$x      = Report::sum( Report::pick( $rows, (string) $o ) );
 				$cols[] = array( 'label' => (string) $o, 'gross' => $x['gross'], 'text' => Util::money( $x['gross'] ), 'n' => $x['n'], 'pct' => null, 'now' => (string) $o === $now );
 			}

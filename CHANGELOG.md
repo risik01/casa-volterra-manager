@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2
+- Messaggi: quando Beds24 manda per la prima volta tutta la conversazione di una prenotazione, i messaggi vecchi dell'ospite entrano in archivio già letti e non fanno più partire avvisi. Vale per quelli scritti da più di tre giorni, e per quelli di più di due ore a cui hai già risposto. Un messaggio appena scritto avvisa come prima.
+- App, Statistiche: i mesi sono in ordine dal più recente al più vecchio e ognuno porta il suo anno. I mesi futuri ancora senza arrivi non si elencano. Anche «Tutti gli anni» parte dal più recente.
+
 ## 1.4.1
 - Recensioni: si rileggono da Beds24 ogni ora (prima una volta al giorno, alle 7) e quando ne arriva una nuova parte l'avviso sul telefono, con voto e ospite. L'avviso si sceglie tra gli altri in App per il telefono; chi ha già l'app lo trova acceso.
 - Recensioni: quelle degli ultimi due mesi si chiedono sempre a parte. Beds24 ne restituisce al massimo 100 per volta a partire dalla data chiesta, e con uno storico lungo le più recenti potevano restare fuori.

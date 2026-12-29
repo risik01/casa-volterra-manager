@@ -21,6 +21,9 @@ final class Service {
 	public const STATE = 'cvm_messages_state';
 	/** Un messaggio programmato che ha più di un giorno di ritardo non si manda più. */
 	private const GRACE = DAY_IN_SECONDS;
+
+	/** Oltre questo tempo un messaggio dell'ospite è storia: niente avviso. È lo stesso arco del giro di controllo. */
+	private const OLD = 3 * DAY_IN_SECONDS;
 	/** Limite di sicurezza per ogni giro automatico. */
 	private const MAX_PER_RUN = 10;
 
@@ -155,6 +158,9 @@ final class Service {
 			if ( Messages::find_by_dedupe( $key ) ) {
 				continue;
 			}
+			// La conversazione di una prenotazione arriva intera, anche con i messaggi di settimane prima:
+			// quelli entrano in archivio già letti, senza avvisi.
+			$old = $guest && self::history( $m, (int) $b['id'], $items );
 			if ( 'host' === $m['source'] ) {
 				$echo = Messages::find_echo( (int) $b['id'], $m['body'] );
 				if ( $echo ) {
@@ -174,7 +180,7 @@ final class Service {
 					'direction'   => $m['source'],
 					'body'        => $m['body'],
 					'status'      => $guest || 'system' === $m['source'] ? 'received' : 'sent',
-					'is_read'     => ! $guest || $m['read'],
+					'is_read'     => ! $guest || $m['read'] || $old,
 					'message_at'  => $m['time'],
 				)
 			);
@@ -182,7 +188,7 @@ final class Service {
 				continue; // Lo ha appena messo da parte un altro giro: ha già avvisato lui.
 			}
 			++$out['new'];
-			if ( $initial ) {
+			if ( $initial || $old ) {
 				continue;
 			}
 			// Letto altrove, per esempio nell'app di Booking: se è di poco fa ti avviso lo stesso.
@@ -196,6 +202,32 @@ final class Service {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Un messaggio dell'ospite che è già storia: scritto da più di tre giorni, oppure da più di due ore
+	 * e seguito da una tua risposta. Succede quando Beds24 manda per la prima volta tutta la conversazione
+	 * di una prenotazione: senza questo controllo ogni vecchio messaggio farebbe partire un avviso.
+	 *
+	 * @param array{id:string,booking_id:string,source:string,body:string,read:bool,time:string} $m
+	 * @param array<int,array{id:string,booking_id:string,source:string,body:string,read:bool,time:string}> $items
+	 */
+	private static function history( array $m, int $booking_id, array $items ): bool {
+		$at  = Util::mysql_to_ts( (string) $m['time'] );
+		$age = time() - $at;
+		if ( $age > self::OLD ) {
+			return true;
+		}
+		if ( $age <= 2 * HOUR_IN_SECONDS ) {
+			return false;
+		}
+		foreach ( $items as $o ) {
+			if ( 'host' === $o['source'] && $o['booking_id'] === $m['booking_id'] && Util::mysql_to_ts( (string) $o['time'] ) > $at ) {
+				return true;
+			}
+		}
+		global $wpdb;
+		return (bool) $wpdb->get_var( $wpdb->prepare( 'SELECT 1 FROM ' . Messages::table() . " WHERE booking_id = %d AND direction = 'host' AND status IN ('sent','unknown') AND message_at > %s LIMIT 1", $booking_id, (string) $m['time'] ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 	}
 
 	/**

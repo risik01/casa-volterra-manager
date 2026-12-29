@@ -297,6 +297,16 @@ check( str_contains( $tx, '2 persone' ) && ! str_contains( $tx, 'Pulizia' ) && s
 CVM\Stats\Report::reset();
 $st = $get( 'stats', array( 'year' => 'tutto' ) );
 check( $st['n'] >= 2 && 'Booking.com' === $st['by'][0]['label'] && abs( array_sum( array_column( $st['by'], 'gross' ) ) - array_sum( array_column( $st['cols'], 'gross' ) ) ) < 0.01, 'statistiche: la torta e i mesi hanno lo stesso totale', $st );
+$sy = $get( 'stats', array( 'year' => substr( $today, 0, 4 ) ) );
+$labels = array_column( $sy['cols'], 'label' );
+$months = array_map( static fn( string $l ) => (int) wp_date( 'n', (int) strtotime( '1 ' . str_replace( array( 'Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre' ), array( 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December' ), $l ) . ' UTC' ) ), $labels );
+$sorted = $months;
+rsort( $sorted );
+check( $labels && $months === $sorted && 1 === end( $months ) && ! array_filter( $labels, static fn( $l ) => ! str_ends_with( $l, ' ' . substr( $today, 0, 4 ) ) ), 'statistiche: mesi dal più recente al più vecchio, ognuno con il suo anno', $labels );
+$all = array_column( $st['cols'], 'label' );
+$desc = $all;
+rsort( $desc );
+check( $all === $desc, 'statistiche: anche gli anni dal più recente', $all );
 ob_start();
 $sw = (string) file_get_contents( CVM_DIR . 'includes/App/Page.php' );
 ob_end_clean();

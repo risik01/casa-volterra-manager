@@ -100,6 +100,40 @@ check( 1 === $r['new'] && 1 === count( $GLOBALS['mails'] ) && str_contains( $GLO
 check( 0 === Service::pull()['new'] && 1 === count( $GLOBALS['mails'] ), 'stesso messaggio riletto: niente doppioni' );
 check( 2 === Messages::counts()['unread'], 'due da leggere', Messages::counts() );
 
+/* La conversazione intera di una prenotazione: i messaggi vecchi entrano in silenzio */
+$h_book  = book( '150', Util::add_days( $today, 1 ), Util::add_days( $today, 4 ) );
+$h_at    = static fn( int $ago ) => gmdate( 'Y-m-d\TH:i:s\Z', time() - $ago );
+$h_msg   = static fn( $id, $t, int $ago, $s = 'guest', $read = false ) => array( 'id' => $id, 'bookingId' => 150, 'message' => $t, 'source' => $s, 'read' => $read, 'time' => $h_at( $ago ) );
+$h_keep = $GLOBALS['inbox'];
+$h_n = count( $GLOBALS['mails'] );
+$GLOBALS['inbox'] = array(
+	$h_msg( 501, 'Ci sono le lenzuola?', 9 * DAY_IN_SECONDS ),
+	$h_msg( 502, 'Sì, incluse.', 9 * DAY_IN_SECONDS - 600, 'host', true ),
+	$h_msg( 503, 'A che ora si entra?', 5 * HOUR_IN_SECONDS ),
+	$h_msg( 504, 'Dalle 15.', 4 * HOUR_IN_SECONDS, 'host', true ),
+	$h_msg( 505, 'Promemoria della partenza', 60, 'host', true ),
+);
+$r    = Service::pull_booking( '150' );
+$h_rows = Messages::for_booking( (int) $h_book['id'] );
+check( 5 === $r['new'] && 5 === count( $h_rows ) && $h_n === count( $GLOBALS['mails'] ) && 0 === count( array_filter( $h_rows, static fn( $x ) => 'guest' === $x['direction'] && ! (int) $x['is_read'] ) ), 'conversazione arrivata intera: messaggi vecchi in archivio, già letti e senza avvisi', array( $r, count( $GLOBALS['mails'] ) - $h_n ) );
+// Uno scritto adesso avvisa, anche in mezzo alla storia.
+$GLOBALS['inbox'][] = $h_msg( 506, 'Siamo arrivati, grazie!', 30 );
+$r = Service::pull_booking( '150' );
+check( 1 === $r['new'] && $h_n + 1 === count( $GLOBALS['mails'] ) && str_contains( $GLOBALS['mails'][ $h_n ]['message'], 'Siamo arrivati' ), 'messaggio appena scritto: avviso subito', array( $r, count( $GLOBALS['mails'] ) - $h_n ) );
+// Di qualche ora fa, non letto e senza una tua risposta dopo: avvisa ancora (un avviso perso si recupera).
+$h_late = book( '151', Util::add_days( $today, 6 ), Util::add_days( $today, 8 ) );
+$GLOBALS['inbox'] = array( array( 'id' => 510, 'bookingId' => 151, 'message' => 'Si può parcheggiare vicino?', 'source' => 'guest', 'read' => false, 'time' => $h_at( 5 * HOUR_IN_SECONDS ) ) );
+$r = Service::pull_booking( '151' );
+check( 1 === $r['new'] && $h_n + 2 === count( $GLOBALS['mails'] ) && 1 === count( array_filter( Messages::for_booking( (int) $h_late['id'] ), static fn( $x ) => ! (int) $x['is_read'] ) ), 'messaggio di qualche ora fa rimasto senza risposta: avviso e resta da leggere', $r );
+// Più vecchio di tre giorni: mai un avviso, anche se sul portale risulta non letto.
+$GLOBALS['inbox'] = array( array( 'id' => 511, 'bookingId' => 151, 'message' => 'Messaggio di una settimana fa', 'source' => 'guest', 'read' => false, 'time' => $h_at( 7 * DAY_IN_SECONDS ) ) );
+$r = Service::pull_booking( '151' );
+check( 1 === $r['new'] && $h_n + 2 === count( $GLOBALS['mails'] ), 'messaggio di una settimana fa: in archivio senza avviso', $r );
+$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . Messages::table() . ' WHERE booking_id IN (%d, %d)', (int) $h_book['id'], (int) $h_late['id'] ) );
+$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . Bookings::table() . ' WHERE id IN (%d, %d)', (int) $h_book['id'], (int) $h_late['id'] ) );
+$GLOBALS['inbox'] = $h_keep;
+$GLOBALS['mails'] = array_slice( $GLOBALS['mails'], 0, $h_n );
+
 /* Risposta */
 $GLOBALS['posts'] = array();
 $r = rest( 'booking/' . $a['id'], array( 'body' => "Sì!\nA 100 metri." ) );
