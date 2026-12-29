@@ -50,6 +50,8 @@ final class Installer {
 			Repo\Bookings::inherit_lang();
 			if ( $installed && $installed < 28 ) {
 				App\Module::migrate();
+			} elseif ( 28 === $installed ) {
+				App\Module::migrate_rating();
 			}
 		}
 	}

@@ -303,7 +303,7 @@ ob_end_clean();
 check( ! str_contains( $sw, "'var VERSION=" ), 'il file delle notifiche non cambia a ogni aggiornamento' );
 Settings::update( array( 'app' => array( 'events' => array( 'message' ) ) ) );
 Module::migrate();
-check( array( 'message', 'checkin', 'late', 'sent', 'prices' ) == Settings::get( 'app.events' ) || 5 === count( Settings::get( 'app.events' ) ), 'avvisi nuovi accesi per chi aveva già scelto', Settings::get( 'app.events' ) );
+check( array( 'message', 'checkin', 'late', 'sent', 'prices', 'rating' ) == Settings::get( 'app.events' ) || 6 === count( Settings::get( 'app.events' ) ), 'avvisi nuovi accesi per chi aveva già scelto', Settings::get( 'app.events' ) );
 Settings::update( array( 'app' => array( 'events' => array_keys( Module::EVENTS ) ) ) );
 delete_option( Push::LOG );
 

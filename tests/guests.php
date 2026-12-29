@@ -183,6 +183,88 @@ rest_do_request( new WP_REST_Request( 'POST', '/cvm/v1/offers/out/' . $cla['toke
 check( array() === Store::sendable( 0, false ) || ! in_array( (int) $cla['id'], Store::sendable( 0, false ), true ), 'cancellato: non riceve più' );
 wp_set_current_user( 0 );
 check( 401 === rest_do_request( new WP_REST_Request( 'POST', '/cvm/v1/admin/guests' ) )->get_status(), 'solo chi gestisce' );
+
+/* Recensioni lette da Beds24: ogni ora, le ultime chieste a parte, avviso solo per quelle nuove */
+wp_set_current_user( 1 );
+$rv_secret = CVM\Secrets::has( 'beds24_refresh_token' );
+CVM\Secrets::set( 'beds24_refresh_token', 'finto' );
+Settings::update( array( 'modules' => array( 'beds24' => true, 'guests' => true ), 'beds24' => array( 'simulation' => false, 'room_id' => '777', 'property_id' => '55' ) ) );
+$wpdb->query( 'DELETE FROM ' . Store::table( 'reviews' ) );
+delete_option( Reviews::STATE );
+delete_transient( 'cvm_reviews_tick' );
+$GLOBALS['rv_calls'] = array();
+$GLOBALS['rv_new']   = array();
+$GLOBALS['rv_down']  = false;
+$rv_row = static fn( string $id, int $days_ago, string $name = 'Ospite', float $score = 9 ) => array( 'review_id' => $id, 'reviewer' => array( 'name' => $name ), 'scoring' => array( 'review_score' => $score ), 'content' => array( 'headline' => 'Titolo ' . $id, 'positive' => 'Bene', 'negative' => '' ), 'created_timestamp' => gmdate( 'Y-m-d H:i:s', time() - $days_ago * DAY_IN_SECONDS ) );
+$rv_old = array();
+for ( $i = 0; $i < 100; $i++ ) {
+	$rv_old[] = $rv_row( 'old' . $i, 900 - $i );
+}
+$rv_http = static function ( $pre, $args, $url ) use ( $rv_old ) {
+	$b = array( 'token' => 't', 'expiresIn' => 86400 );
+	if ( str_contains( $url, '/reviews' ) ) {
+		if ( $GLOBALS['rv_down'] ) {
+			return new WP_Error( 'http', 'timeout' );
+		}
+		parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $q );
+		$GLOBALS['rv_calls'][] = ( str_contains( $url, '/booking/' ) ? 'booking' : 'airbnb' ) . ':' . ( $q['from'] ?? '' );
+		$data = array();
+		if ( str_contains( $url, '/booking/' ) ) {
+			// Come Beds24: al massimo 100, a partire dalla data chiesta. Lo storico lungo taglia fuori le ultime.
+			$long = ( $q['from'] ?? '' ) < gmdate( 'Y-m-d', time() - 400 * DAY_IN_SECONDS );
+			$data = $long ? $rv_old : array_values( array_filter( $GLOBALS['rv_new'], static fn( $r ) => $r['created_timestamp'] >= ( $q['from'] ?? '' ) ) );
+		}
+		$b = array( 'success' => true, 'type' => 'bookingReview', 'count' => count( $data ), 'pages' => array( 'nextPageExists' => false ), 'data' => $data );
+	}
+	return array( 'headers' => array(), 'body' => wp_json_encode( $b ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+};
+add_filter( 'pre_http_request', $rv_http, 40, 3 );
+$GLOBALS['rv_told'] = array();
+add_action( 'cvm_review_received', static function ( array $r ): void { $GLOBALS['rv_told'][] = $r; } );
+$GLOBALS['rv_new'] = array( $rv_row( 'n0', 10, 'Primo' ) );
+$r = Reviews::pull();
+check( 101 === $r['read'] && 101 === $r['new'] && ! $GLOBALS['rv_told'] && 3 === count( $GLOBALS['rv_calls'] ), 'prima lettura: tutto in archivio, storico e ultime, nessun avviso a raffica', array( $r, count( $GLOBALS['rv_told'] ), $GLOBALS['rv_calls'] ) );
+// Arriva una recensione di un soggiorno che Beds24 non conosce: lo storico da 100 non la contiene, la finestra recente sì.
+$up( '4471', gmdate( 'Y-m-d', time() - 6 * DAY_IN_SECONDS ), 'Giulia', array( 'uid' => 'smoobu:4471', 'source' => 'smoobu', 'last_name' => 'Verdi' ) );
+Store::from_bookings();
+$GLOBALS['rv_new'][]  = $rv_row( 'n1', 1, 'Giulia', 10 ) + array( 'reservation_id' => 'R4471' );
+$GLOBALS['rv_calls'] = array();
+$r = Reviews::pull( true );
+$got = $wpdb->get_row( 'SELECT * FROM ' . Store::table( 'reviews' ) . " WHERE ext_id = 'n1'", ARRAY_A );
+check( 1 === $r['new'] && 2 === count( $GLOBALS['rv_calls'] ) && $got && null !== $got['arrival'] && 1 === count( $GLOBALS['rv_told'] ) && 'n1' === $GLOBALS['rv_told'][0]['ext_id'], 'recensione nuova di un soggiorno fatto prima di Beds24: arriva, collegata all\'ospite, con un avviso', array( $r, $got, count( $GLOBALS['rv_told'] ), $GLOBALS['rv_calls'] ) );
+check( str_contains( (string) ( $GLOBALS['rv_told'][0]['guest'] ?? '' ), 'Giulia' ) && 10.0 === (float) $GLOBALS['rv_told'][0]['score'], 'l\'avviso porta ospite e voto', $GLOBALS['rv_told'][0] );
+$r = Reviews::pull( true );
+check( 0 === $r['new'] && 1 === count( $GLOBALS['rv_told'] ), 'riletta: nessun doppione, nessun secondo avviso', $r );
+$GLOBALS['rv_new'][] = $rv_row( 'n2', 40, 'Vecchia' );
+$r = Reviews::pull( true );
+check( 1 === $r['new'] && 1 === count( $GLOBALS['rv_told'] ), 'recensione scritta più di tre settimane fa: in archivio, senza avviso', $r );
+// Giro di ogni ora: una lettura sola finché non passa l'ora.
+$GLOBALS['rv_calls'] = array();
+Reviews::tick();
+Reviews::tick();
+check( 2 === count( $GLOBALS['rv_calls'] ) && str_starts_with( $GLOBALS['rv_calls'][0], 'booking:' . gmdate( 'Y-m-d', time() - 60 * DAY_IN_SECONDS ) ), 'giro di ogni ora: una lettura sola, delle ultime', $GLOBALS['rv_calls'] );
+// Beds24 non risponde: niente si perde e nel registro l'avviso compare una volta.
+$GLOBALS['rv_down'] = true;
+$rv_logs = static fn() => count( array_filter( CVM\Log::query( 'warning', '', 1, 100 )['items'], static fn( $l ) => str_contains( (string) $l['message'], 'Recensioni' ) ) );
+$l0 = $rv_logs();
+$r1 = Reviews::pull( true );
+$r2 = Reviews::pull( true );
+check( $r1['errors'] && $r2['errors'] && 2 === $rv_logs() - $l0 && 103 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Store::table( 'reviews' ) ), 'Beds24 giù: archivio intatto, nel registro un avviso per portale e non uno a ogni giro', array( $r1['errors'], $rv_logs() - $l0 ) );
+$GLOBALS['rv_down'] = false;
+// L'avviso sul telefono.
+$chosen = Settings::get( 'app.events', null );
+Settings::update( array( 'app' => array( 'events' => array( 'message' ) ) ) );
+CVM\App\Module::migrate_rating();
+check( in_array( 'rating', (array) Settings::get( 'app.events' ), true ) && in_array( 'message', (array) Settings::get( 'app.events' ), true ) && 2 === count( (array) Settings::get( 'app.events' ) ), 'avviso delle recensioni acceso per chi ha già l\'app, senza toccare gli altri' );
+check( isset( CVM\App\Module::EVENTS['rating'] ), 'le recensioni sono tra gli avvisi che si possono scegliere' );
+remove_filter( 'pre_http_request', $rv_http, 40 );
+if ( ! $rv_secret ) {
+	CVM\Secrets::set( 'beds24_refresh_token', '' );
+}
+delete_option( Reviews::STATE );
+delete_transient( 'cvm_reviews_tick' );
+$wpdb->query( 'DELETE FROM ' . Store::table( 'reviews' ) );
+
 update_option( 'cvm_settings', $keep );
 unlink( $tmp );
 echo "\n{$GLOBALS['p']} superati, {$GLOBALS['f']} falliti\n";

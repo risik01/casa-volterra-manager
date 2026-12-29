@@ -24,6 +24,7 @@ final class Module {
 		'late'      => 'Ospite in arrivo che non ha finito il check-in',
 		'sent'      => 'Schedina e dati al Comune inviati',
 		'prices'    => 'Prezzi cambiati o da approvare',
+		'rating'    => 'Nuove recensioni',
 		'alert'     => 'Problemi con Polizia, Comune o sicurezza',
 		'clean'     => 'Pulizia finita',
 		'today'     => 'Riepilogo del mattino, se arriva o parte qualcuno',
@@ -35,7 +36,15 @@ final class Module {
 
 	/** Avvisi nuovi: chi aveva già scelto i suoi li trova accesi. */
 	public static function migrate(): void {
-		Settings::update( array( 'app' => array( 'events' => array_values( array_unique( array_merge( (array) Settings::get( 'app.events', array_keys( self::EVENTS ) ), array( 'checkin', 'late', 'sent', 'prices' ) ) ) ) ) ) );
+		Settings::update( array( 'app' => array( 'events' => array_values( array_unique( array_merge( (array) Settings::get( 'app.events', array_keys( self::EVENTS ) ), array( 'checkin', 'late', 'sent', 'prices', 'rating' ) ) ) ) ) ) );
+	}
+
+	/** Avviso delle recensioni, nato dopo: acceso per chi aveva già scelto i suoi, senza toccare gli altri. */
+	public static function migrate_rating(): void {
+		$chosen = Settings::get( 'app.events', null );
+		if ( is_array( $chosen ) && ! in_array( 'rating', $chosen, true ) ) {
+			Settings::update( array( 'app' => array( 'events' => array_values( array_merge( $chosen, array( 'rating' ) ) ) ) ) );
+		}
 	}
 
 	/** Gli avvisi scelti, nell'ordine di partenza. @return string[] */
@@ -70,6 +79,7 @@ final class Module {
 		add_action( 'cvm_checkin_paid', static fn( array $b, float $eur ) => self::push( 'checkin', 'Tassa di soggiorno pagata', self::name( $b ) . ', ' . Util::money( $eur ), '#/ospiti/' . (int) $b['id'], 'tax-' . (int) $b['id'] ), 10, 2 );
 		add_action( 'cvm_office', array( self::class, 'office' ), 10, 4 );
 		add_action( 'cvm_prices', array( self::class, 'prices' ), 10, 2 );
+		add_action( 'cvm_review_received', array( self::class, 'rating' ) );
 		add_action( 'cvm_cleaning_done', static fn( string $day, string $who ) => self::push( 'clean', 'Pulizia fatta', "{$day}, {$who}", '#/pulizie', 'clean-done' ), 10, 2 );
 		add_action( 'cvm_cleaning_issue', static fn( string $day, string $who, string $what ) => self::push( 'alert', 'Problema segnalato dalle pulizie', "{$day}, {$who}: {$what}", '#/pulizie', 'clean-issue' ), 10, 3 );
 		add_action( 'cvm_notice', array( self::class, 'notice' ), 10, 3 );
@@ -102,7 +112,7 @@ final class Module {
 		}
 		if ( Settings::get( 'app.private', false ) ) {
 			$title = $urgent ? 'Serve subito la tua attenzione' : 'Casa Volterra';
-			$body  = array( 'message' => 'Nuovo messaggio da un ospite', 'created' => 'Nuova prenotazione', 'updated' => 'Prenotazione modificata', 'cancelled' => 'Prenotazione cancellata', 'review' => 'Documenti da accettare', 'today' => 'Il programma di oggi', 'clean' => 'Pulizia fatta', 'checkin' => 'Un ospite ha compilato il check-in', 'late' => 'Un ospite non ha finito il check-in', 'sent' => 'Invio riuscito', 'prices' => 'Novità sui prezzi' )[ $event ] ?? 'C\'è qualcosa da controllare';
+			$body  = array( 'message' => 'Nuovo messaggio da un ospite', 'created' => 'Nuova prenotazione', 'updated' => 'Prenotazione modificata', 'cancelled' => 'Prenotazione cancellata', 'review' => 'Documenti da accettare', 'today' => 'Il programma di oggi', 'clean' => 'Pulizia fatta', 'checkin' => 'Un ospite ha compilato il check-in', 'late' => 'Un ospite non ha finito il check-in', 'sent' => 'Invio riuscito', 'prices' => 'Novità sui prezzi', 'rating' => 'Nuova recensione' )[ $event ] ?? 'C\'è qualcosa da controllare';
 		}
 		Push::queue( array( 'title' => $title, 'body' => $body, 'url' => self::url( $hash ), 'tag' => $tag, 'urgent' => $urgent ) );
 	}
@@ -164,6 +174,15 @@ final class Module {
 			set_transient( $k, 1, 12 * HOUR_IN_SECONDS );
 		}
 		self::push( $ok ? 'sent' : 'alert', $ok ? "Inviato: {$where}" : "Non inviato: {$where}", self::name( $b ) . ', ' . self::dates( $b ) . "\n" . mb_substr( $note, 0, 200 ), '#/ospiti/' . (int) $b['id'], 'office-' . md5( $where . $b['id'] ) );
+	}
+
+	/** Una recensione appena arrivata da un portale. @param array<string,mixed> $r */
+	public static function rating( array $r ): void {
+		$score = null === ( $r['score'] ?? null ) ? '' : rtrim( rtrim( number_format( (float) $r['score'], 1, ',', '' ), '0' ), ',' );
+		$low   = '' !== $score && (float) $r['score'] < 8;
+		$who   = (string) ( ( $r['guest'] ?? '' ) ?: ( ( $r['name'] ?? '' ) ?: 'Un ospite' ) );
+		$text  = trim( (string) ( $r['title'] ?? '' ) . "\n" . (string) ( $r['good'] ?? '' ) . ( ! empty( $r['bad'] ) ? "\nDa migliorare: " . $r['bad'] : '' ) );
+		self::push( 'rating', ( $low ? '⚠️ ' : '' ) . 'Nuova recensione' . ( '' !== $score ? ': ' . $score : '' ) . ' · ' . Channels::label( (string) $r['channel'] ), $who . ( '' !== $text ? "\n" . mb_substr( $text, 0, 260 ) : '' ), '#/recensioni', 'rating-' . md5( (string) $r['channel'] . ( $r['ext_id'] ?? '' ) ) );
 	}
 
 	/** Dopo il calcolo della notte. */

@@ -29,6 +29,18 @@ final class Reviews {
 		return '';
 	}
 
+	/** Recensioni scritte da poco: sono le sole per cui parte l'avviso. */
+	private const FRESH_DAYS = 21;
+
+	/** Ogni quanto si rilegge da Beds24, in secondi. */
+	private const EVERY = HOUR_IN_SECONDS;
+
+	/** Righe nuove dell'ultima lettura. @var array<int,array<string,mixed>> */
+	private static array $fresh = array();
+
+	/** Recensioni già in archivio prima della lettura in corso (portale:id). @var array<string,bool>|null */
+	private static ?array $known = null;
+
 	/** @param array<string,mixed> $r */
 	public static function store( string $channel, array $r ): bool {
 		global $wpdb;
@@ -59,6 +71,14 @@ final class Reviews {
 				Util::ts_to_mysql( $ts ? $ts : time() )
 			)
 		);
+		if ( null !== self::$known && $ok && ! isset( self::$known[ "{$channel}:{$id}" ] ) ) {
+			// Non era in archivio prima di questa lettura: è una recensione nuova.
+			self::$known[ "{$channel}:{$id}" ] = true;
+			self::$fresh[]                     = array(
+				'channel' => $channel,
+				'ext_id'  => $id,
+			);
+		}
 		if ( $arr ) {
 			foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SELECT guest_id FROM ' . Store::table( 'guest_stays' ) . ' WHERE arrival = %s', $arr ) ) as $g ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 				Store::refresh( (int) $g );
@@ -92,22 +112,47 @@ final class Reviews {
 		}
 	}
 
-	/** @return array{read:int,errors:array<string,string>,at:string} */
-	public static function pull(): array {
-		$out = array( 'read' => 0, 'errors' => array(), 'at' => Util::now_mysql() );
-		$a   = Modules::enabled( 'beds24' ) ? Beds24Adapter::make() : null;
+	/** Ogni ora, dal giro dei 5 minuti: le recensioni non hanno un avviso immediato da Beds24. */
+	public static function tick(): void {
+		if ( get_transient( 'cvm_reviews_tick' ) ) {
+			return;
+		}
+		set_transient( 'cvm_reviews_tick', 1, self::EVERY - 2 * MINUTE_IN_SECONDS );
+		self::pull( true );
+	}
+
+	/**
+	 * Legge le recensioni da Beds24. Con $recent solo quelle degli ultimi due mesi (giro di ogni ora);
+	 * senza, anche lo storico di tre anni (una volta al giorno e da "Leggi adesso").
+	 *
+	 * Booking ne restituisce al massimo 100 per richiesta, partendo dalla data chiesta: per questo
+	 * le ultime si chiedono sempre a parte, così non restano fuori quando lo storico è lungo.
+	 *
+	 * @return array{read:int,new:int,channels:array<string,int>,errors:array<string,string>,at:string}
+	 */
+	public static function pull( bool $recent = false ): array {
+		$before = (array) get_option( self::STATE, array() );
+		$out    = array( 'read' => 0, 'new' => 0, 'channels' => array(), 'errors' => array(), 'at' => Util::now_mysql() );
+		$a      = Modules::enabled( 'beds24' ) ? Beds24Adapter::make() : null;
 		if ( ! $a || ! $a->is_ready() || $a->is_simulated() ) {
 			$out['errors']['beds24'] = 'Beds24 non è collegato.';
 			return $out;
 		}
-		$q = array(
-			'booking' => array( 'propertyId' => (string) Settings::get( 'beds24.property_id', '' ), 'from' => gmdate( 'Y-m-d', time() - 3 * YEAR_IN_SECONDS ) ),
-			'airbnb'  => array( 'roomId' => (string) Settings::get( 'beds24.room_id', '' ) ),
+		global $wpdb;
+		self::$fresh = array();
+		self::$known = array_fill_keys( (array) $wpdb->get_col( "SELECT CONCAT(channel, ':', ext_id) FROM " . Store::table( 'reviews' ) ), true ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$prop        = (string) Settings::get( 'beds24.property_id', '' );
+		$q           = array(
+			array( 'booking', array( 'propertyId' => $prop, 'from' => gmdate( 'Y-m-d', time() - 60 * DAY_IN_SECONDS ) ) ),
+			array( 'airbnb', array( 'roomId' => (string) Settings::get( 'beds24.room_id', '' ) ) ),
 		);
-		foreach ( $q as $ch => $args ) {
+		if ( ! $recent ) {
+			$q[] = array( 'booking', array( 'propertyId' => $prop, 'from' => gmdate( 'Y-m-d', time() - 3 * YEAR_IN_SECONDS ) ) );
+		}
+		$seen = array();
+		foreach ( $q as [ $ch, $args ] ) {
 			try {
 				$page = 1;
-				$seen = array();
 				do {
 					$new  = 0;
 					$j    = $a->api()->request( 'GET', "/channels/{$ch}/reviews", $args + ( $page > 1 ? array( 'page' => $page ) : array() ) );
@@ -116,23 +161,59 @@ final class Reviews {
 					foreach ( (array) $list as $r ) {
 						foreach ( is_array( $r ) && isset( $r['reviews'] ) && is_array( $r['reviews'] ) ? $r['reviews'] : array( $r ) as $x ) {
 							$k = is_array( $x ) ? self::pick( $x, 'review_id', 'reviewId', 'id' ) : '';
-							if ( '' !== $k && ! isset( $seen[ $k ] ) ) {
-								$seen[ $k ] = true;
+							if ( '' !== $k && ! isset( $seen[ "{$ch}:{$k}" ] ) ) {
+								$seen[ "{$ch}:{$k}" ] = true;
 								self::store( $ch, $x );
 								++$new;
 								++$out['read'];
+								$out['channels'][ $ch ] = ( $out['channels'][ $ch ] ?? 0 ) + 1;
 							}
 						}
 					}
-				} while ( $new >= 50 && ++$page <= 20 ); // Beds24 non sempre dice se c'è un'altra pagina: ci si ferma quando non arriva niente di nuovo.
+					// Beds24 dice se c'è un'altra pagina; dove non lo dice ci si ferma quando non arriva niente di nuovo.
+					$more = isset( $j['pages']['nextPageExists'] ) ? (bool) $j['pages']['nextPageExists'] && $new > 0 : $new >= 50;
+				} while ( $more && ++$page <= 20 );
 			} catch ( \Throwable $e ) {
 				$out['errors'][ $ch ] = $e->getMessage();
-				Log::warning( 'guests', "Recensioni {$ch} non lette: " . $e->getMessage() );
+				if ( ( $before['errors'][ $ch ] ?? '' ) !== $e->getMessage() ) {
+					Log::warning( 'guests', "Recensioni {$ch} non lette: " . $e->getMessage() );
+				}
 			}
 		}
+		self::$known = null;
 		self::relink();
+		$out['new'] = count( self::$fresh );
 		update_option( self::STATE, $out, false );
+		if ( $out['new'] ) {
+			Log::info( 'guests', 'Recensioni nuove', array( 'nuove' => $out['new'], 'lette' => $out['channels'] ) );
+		}
+		// Alla prima lettura in assoluto arrivano tutte insieme: niente avvisi. Poi solo per quelle scritte da poco.
+		if ( ! empty( $before['at'] ) ) {
+			self::announce();
+		}
+		self::$fresh = array();
 		return $out;
+	}
+
+	/** Avvisa delle recensioni appena arrivate, al massimo tre per lettura. */
+	private static function announce(): void {
+		global $wpdb;
+		$told = 0;
+		foreach ( self::$fresh as $f ) {
+			$r = $wpdb->get_row( $wpdb->prepare( 'SELECT r.*, (SELECT g.name FROM ' . Store::table() . ' g INNER JOIN ' . Store::table( 'guest_stays' ) . ' s ON s.guest_id = g.id WHERE s.arrival = r.arrival LIMIT 1) guest FROM ' . Store::table( 'reviews' ) . ' r WHERE r.channel = %s AND r.ext_id = %s', $f['channel'], $f['ext_id'] ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			if ( ! $r || strtotime( (string) $r['reviewed_at'] . ' UTC' ) < time() - self::FRESH_DAYS * DAY_IN_SECONDS ) {
+				continue;
+			}
+			if ( ++$told > 3 ) {
+				break;
+			}
+			/**
+			 * Una recensione nuova è arrivata da un portale.
+			 *
+			 * @param array<string,mixed> $r Riga della recensione, con "guest" se è collegata a un ospite.
+			 */
+			do_action( 'cvm_review_received', $r );
+		}
 	}
 
 	/** @return array<int,array<string,mixed>> */

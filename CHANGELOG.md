@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1
+- Recensioni: si rileggono da Beds24 ogni ora (prima una volta al giorno, alle 7) e quando ne arriva una nuova parte l'avviso sul telefono, con voto e ospite. L'avviso si sceglie tra gli altri in App per il telefono; chi ha già l'app lo trova acceso.
+- Recensioni: quelle degli ultimi due mesi si chiedono sempre a parte. Beds24 ne restituisce al massimo 100 per volta a partire dalla data chiesta, e con uno storico lungo le più recenti potevano restare fuori.
+- Recensioni: valgono per l'alloggio, non per la singola prenotazione, quindi arrivano anche quelle di chi ha soggiornato prima del collegamento con Beds24.
+
 ## 1.4.0
 - Anticipo minimo anche sui portali: nei giorni in cui non si può più arrivare (oggi, con un giorno di anticipo) il plugin chiude l'arrivo sul calendario di Beds24, che lo passa a Booking e Airbnb. Lo fa a mezzanotte e lo ricontrolla ogni sei ore; non tocca prezzi, notti minime né i blocchi messi a mano su Beds24. Si spegne da Prenotazione diretta → Soggiorno.
 - Notti isolate: il soggiorno minimo scende alla lunghezza del buco ma mai sotto il soggiorno minimo generale. Con minimo 2, due notti libere in una stagione da 3 si vendono a 2; una notte singola resta a 2 e non viene più mandata ai portali con minimo 1.

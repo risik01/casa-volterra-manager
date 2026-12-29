@@ -63,7 +63,7 @@ final class GuestsPage {
 
 	private static function recensioni(): void {
 		$s = (array) get_option( Reviews::STATE, array() );
-		echo '<section class="cvm-card cvm-section"><h2>Recensioni di Booking.com e Airbnb</h2><p>Si leggono da Beds24 una volta al giorno. Il numero di prenotazione le collega all\'ospite. Il voto di Airbnb è raddoppiato, per averlo su 10.</p><p>' . self::button( 'reviews', 'Leggi adesso' ) . ( empty( $s['at'] ) ? '' : ' <span class="cvm-muted">Ultima lettura: ' . esc_html( Admin::format_dt( (string) $s['at'] ) ) . '</span>' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<section class="cvm-card cvm-section"><h2>Recensioni di Booking.com e Airbnb</h2><p>Si leggono da Beds24 ogni ora e quando ne arriva una nuova parte l\'avviso sul telefono. Le recensioni sono dell\'alloggio, non della singola prenotazione: arrivano anche quelle di chi ha soggiornato prima del collegamento con Beds24. Il numero di prenotazione le collega all\'ospite. Il voto di Airbnb è raddoppiato, per averlo su 10.</p><p>' . self::button( 'reviews', 'Leggi adesso' ) . ( empty( $s['at'] ) ? '' : ' <span class="cvm-muted">Ultima lettura: ' . esc_html( Admin::format_dt( (string) $s['at'] ) ) . '</span>' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		foreach ( (array) ( $s['errors'] ?? array() ) as $e ) {
 			echo '<p class="cvm-tpl-off">' . esc_html( (string) $e ) . '</p>';
 		}

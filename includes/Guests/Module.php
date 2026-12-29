@@ -13,6 +13,8 @@ final class Module {
 		add_action( 'rest_api_init', array( self::class, 'routes' ) );
 		add_action( 'cvm_sync_tick', array( Offers::class, 'tick' ), 40 );
 		add_action( 'cvm_daily_tasks', array( self::class, 'daily' ), 40 );
+		// Le recensioni si rileggono ogni ora: Beds24 non avvisa quando ne arriva una.
+		add_action( 'cvm_tick', array( Reviews::class, 'tick' ), 60 );
 		add_action( 'admin_post_cvm_guests_import', array( self::class, 'import' ) );
 		\CVM\Checkin\History::init();
 	}
